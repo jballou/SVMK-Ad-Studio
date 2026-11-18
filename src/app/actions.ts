@@ -12,6 +12,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
+import { importCalendar, importDamAds, importLandingPages } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -397,4 +398,35 @@ export async function importPerformance(input: { platform: string; rows: unknown
 /** Shows or hides the demo ads and numbers for this browser only. */
 export async function setDummyData(on: boolean): Promise<void> {
   (await cookies()).set(DUMMY_COOKIE, on ? "on" : "off", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+}
+
+// ---- DAM sheet import ----
+const slide = z.object({ n: z.number(), fileId: z.string().optional(), url: z.string().optional() });
+const damAdInput = z.array(z.object({
+  name: z.string().min(1), conceptKey: z.string().min(1), platform: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
+  adType: z.string(), stage: z.string().optional(), geo: z.string().optional(), status: z.enum(["draft", "live", "paused", "retired"]),
+  launchedAt: z.string().optional(), pausedAt: z.string().optional(), campaign: z.string().optional(), contentTag: z.string().optional(),
+  fileUrl: z.string().optional(), srtUrl: z.string().optional(), driveFileId: z.string().optional(), slides: z.array(slide).optional(),
+  tags: z.object({ persona: z.array(z.string()), funnel: z.string().optional(), icp: z.array(z.string()).optional(), geo: z.array(z.string()).optional(), ssScs: z.string().optional(), source: z.string() }),
+})).max(1000);
+const damLandingInput = z.array(z.object({ url: z.string().url(), geo: z.string().optional(), funnel: z.string().optional(), tier: z.string().optional(), intent: z.string().optional(), goal: z.string().optional(), platform: z.string().optional(), status: z.string() })).max(5000);
+const damPlanInput = z.array(z.object({
+  year: z.string(), launch: z.string().optional(), campaign: z.string(), channel: z.string().optional(), platform: z.string().optional(), funnel: z.string().optional(), format: z.string().optional(),
+  ssScs: z.string().optional(), icp: z.string().optional(), geo: z.string().optional(), vendor: z.string().optional(), notes: z.string().optional(), variants: z.number().optional(), totalAds: z.number().optional(), status: z.string().optional(),
+})).max(5000);
+
+export async function importDamAdsAction(ads: unknown) {
+  const res = await importDamAds(await getDb(), damAdInput.parse(ads));
+  revalidatePath("/", "layout");
+  return res;
+}
+export async function importLandingPagesAction(pages: unknown) {
+  const res = await importLandingPages(await getDb(), damLandingInput.parse(pages));
+  revalidatePath("/", "layout");
+  return res;
+}
+export async function importCalendarAction(plans: unknown) {
+  const res = await importCalendar(await getDb(), damPlanInput.parse(plans));
+  revalidatePath("/", "layout");
+  return res;
 }

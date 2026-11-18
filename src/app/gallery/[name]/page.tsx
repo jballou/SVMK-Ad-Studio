@@ -64,6 +64,8 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
             <StatusChip status={ad.status} /><PlatformBadge platform={ad.platform} />
             <span className="text-sm text-brand-neutral-650">{placement?.label ?? ad.placement} · {ad.width}×{ad.height}</span>
             <span className="text-sm text-brand-neutral-650">{ad.campaign}</span>
+            {ad.fileUrl && <a href={ad.fileUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open file</a>}
+            {ad.srtUrl && <a href={ad.srtUrl} target="_blank" rel="noreferrer" className="text-sm underline">Captions (SRT)</a>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

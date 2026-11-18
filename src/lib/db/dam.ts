@@ -1,0 +1,104 @@
+// Writes what the DAM sheet importer reads, and reads back the campaign calendar and landing pages.
+import { eq, inArray, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import * as t from "@/db/schema";
+import { driveThumb, type DamAd, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
+import { placementsFor } from "@/lib/specs/platforms";
+
+const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+export interface DamAdSummary { created: number; updated: number; withThumbnail: number }
+
+/**
+ * Adds ads from the sheet, or fills in the file, captions, campaign and tags of ads Ad Studio already has.
+ * An existing ad keeps its status and platform (performance imports know those better than a hand-kept sheet).
+ */
+export async function importDamAds(db: Db, ads: DamAd[]): Promise<DamAdSummary> {
+  if (!ads.length) return { created: 0, updated: 0, withThumbnail: 0 };
+  return db.transaction(async (tx) => {
+    const names = ads.map((a) => a.name);
+    const existing = new Set<string>();
+    for (const part of chunk(names, 1000)) for (const r of await tx.select({ n: t.ads.name }).from(t.ads).where(inArray(t.ads.name, part))) existing.add(r.n);
+
+    const conceptKeys = [...new Set(ads.map((a) => a.conceptKey))];
+    for (const part of chunk(conceptKeys, 500)) await tx.insert(t.concepts).values(part.map((k) => ({ conceptKey: k, tags: { persona: [] } }))).onConflictDoNothing();
+    const conceptId = new Map<string, number>();
+    for (const part of chunk(conceptKeys, 500)) for (const c of await tx.select({ id: t.concepts.id, key: t.concepts.conceptKey }).from(t.concepts).where(inArray(t.concepts.conceptKey, part))) conceptId.set(c.key, c.id);
+
+    const sizes = [...new Map(ads.map((a) => [`${a.conceptKey}|${a.width}|${a.height}`, a])).values()];
+    for (const part of chunk(sizes, 400)) {
+      await tx.insert(t.creatives).values(part.map((a) => ({ conceptId: conceptId.get(a.conceptKey)!, figmaNodeId: `dam:${a.conceptKey}:${a.width}x${a.height}`, width: a.width, height: a.height, imageUrl: a.driveFileId ? driveThumb(a.driveFileId) : null })))
+        .onConflictDoUpdate({ target: [t.creatives.conceptId, t.creatives.width, t.creatives.height], set: { imageUrl: sql`coalesce(excluded.image_url, ${t.creatives.imageUrl})` } });
+    }
+    const ids = [...new Set(conceptId.values())];
+    const creativeId = new Map<string, number>();
+    for (const part of chunk(ids, 500)) for (const c of await tx.select().from(t.creatives).where(inArray(t.creatives.conceptId, part))) creativeId.set(`${c.conceptId}|${c.width}|${c.height}`, c.id);
+
+    for (const part of chunk(ads, 300)) {
+      await tx.insert(t.ads).values(part.map((a) => {
+        const list = placementsFor(a.platform);
+        return {
+          creativeId: creativeId.get(`${conceptId.get(a.conceptKey)}|${a.width}|${a.height}`)!,
+          name: a.name, platform: a.platform,
+          placement: (list.find((p) => p.sizes.some((s) => s.w === a.width && s.h === a.height)) ?? list[0])?.key ?? `${a.platform}-default`,
+          adType: a.adType, stage: a.stage ?? null, geo: a.geo ?? null, status: a.status, launchedAt: a.launchedAt ?? null, pausedAt: a.pausedAt ?? null,
+          tags: a.tags, fileUrl: a.fileUrl ?? null, srtUrl: a.srtUrl ?? null, driveFileId: a.driveFileId ?? null, campaign: a.campaign ?? null, contentTag: a.contentTag ?? null, slides: a.slides ?? null,
+        };
+      })).onConflictDoUpdate({
+        target: t.ads.name,
+        set: {
+          fileUrl: sql`coalesce(excluded.file_url, ${t.ads.fileUrl})`,
+          srtUrl: sql`coalesce(excluded.srt_url, ${t.ads.srtUrl})`,
+          driveFileId: sql`coalesce(excluded.drive_file_id, ${t.ads.driveFileId})`,
+          campaign: sql`coalesce(excluded.campaign, ${t.ads.campaign})`,
+          contentTag: sql`coalesce(excluded.content_tag, ${t.ads.contentTag})`,
+          slides: sql`coalesce(excluded.slides, ${t.ads.slides})`,
+          launchedAt: sql`coalesce(${t.ads.launchedAt}, excluded.launched_at)`,
+          stage: sql`coalesce(${t.ads.stage}, excluded.stage)`,
+          geo: sql`coalesce(${t.ads.geo}, excluded.geo)`,
+          // Sheet values fill gaps; what is already stored wins.
+          tags: sql`excluded.tags || ${t.ads.tags}`,
+        },
+      });
+    }
+    return { created: ads.filter((a) => !existing.has(a.name)).length, updated: ads.filter((a) => existing.has(a.name)).length, withThumbnail: ads.filter((a) => a.driveFileId).length };
+  });
+}
+
+export async function importLandingPages(db: Db, pages: DamLandingPage[]): Promise<{ saved: number }> {
+  for (const part of chunk(pages, 500)) {
+    await db.insert(t.landingPages).values(part.map((p) => ({ url: p.url, geo: p.geo ?? null, funnel: p.funnel ?? null, tier: p.tier ?? null, intent: p.intent ?? null, goal: p.goal ?? null, platform: p.platform ?? null, status: p.status })))
+      .onConflictDoUpdate({ target: t.landingPages.url, set: { geo: sql`excluded.geo`, funnel: sql`excluded.funnel`, tier: sql`excluded.tier`, intent: sql`excluded.intent`, goal: sql`excluded.goal`, platform: sql`excluded.platform`, status: sql`excluded.status` } });
+  }
+  return { saved: pages.length };
+}
+
+/** Replaces one year's calendar with the file's, so deleted rows go away too. */
+export async function importCalendar(db: Db, plans: DamPlan[]): Promise<{ saved: number }> {
+  const years = [...new Set(plans.map((p) => p.year))];
+  await db.transaction(async (tx) => {
+    if (years.length) await tx.delete(t.campaignPlans).where(inArray(t.campaignPlans.year, years));
+    for (const part of chunk(plans, 500)) {
+      await tx.insert(t.campaignPlans).values(part.map((p) => ({ year: p.year, launch: p.launch ?? null, campaign: p.campaign, channel: p.channel ?? null, platform: p.platform ?? null, funnel: p.funnel ?? null, format: p.format ?? null, ssScs: p.ssScs ?? null, icp: p.icp ?? null, geo: p.geo ?? null, vendor: p.vendor ?? null, notes: p.notes ?? null, variants: p.variants ?? null, totalAds: p.totalAds ?? null, status: p.status ?? null }))).onConflictDoNothing();
+    }
+  });
+  return { saved: plans.length };
+}
+
+export type LandingPageRow = typeof t.landingPages.$inferSelect;
+export type CampaignPlanRow = typeof t.campaignPlans.$inferSelect;
+
+export const listLandingPages = (db: Db) => db.select().from(t.landingPages).orderBy(t.landingPages.url);
+export const listCampaignPlans = (db: Db) => db.select().from(t.campaignPlans).orderBy(t.campaignPlans.id);
+export const countAds = async (db: Db) => (await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(eq(t.ads.isSample, false)))[0].n;
+
+export interface Coverage { platform: string; planned: number; actual: number }
+
+/** Planned ads (live calendar rows) against live ads, per platform. */
+export function coverage(plans: Pick<CampaignPlanRow, "platform" | "totalAds" | "status">[], ads: { platform: string; status: string }[]): Coverage[] {
+  const out = new Map<string, Coverage>();
+  const row = (p: string) => out.get(p) ?? out.set(p, { platform: p, planned: 0, actual: 0 }).get(p)!;
+  for (const p of plans) if (p.platform && /live/i.test(p.status ?? "")) row(p.platform).planned += p.totalAds ?? 0;
+  for (const a of ads) if (a.status === "live") row(a.platform).actual += 1;
+  return [...out.values()].sort((a, b) => b.planned - a.planned || b.actual - a.actual);
+}

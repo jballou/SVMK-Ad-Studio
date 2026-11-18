@@ -71,6 +71,13 @@
       "when": 1794877130233,
       "tag": "0009_sample_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794964629715,
+      "tag": "0010_even_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

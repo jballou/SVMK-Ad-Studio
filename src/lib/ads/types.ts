@@ -21,8 +21,13 @@ export interface AdRecord {
   launchedAt?: string; // ISO date
   pausedAt?: string;
   imageUrl?: string;
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string };
+  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string; ssScs?: string };
   campaign?: string;
+  /** Finished file (Drive) and captions, with carousel slides in order. */
+  fileUrl?: string;
+  srtUrl?: string;
+  contentTag?: string;
+  slides?: { n: number; fileId?: string; url?: string }[];
   copy?: AdCopy;
   art?: AdArtSpec;
   composition?: Composition;

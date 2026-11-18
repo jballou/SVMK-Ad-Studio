@@ -100,6 +100,15 @@ export const ads = pgTable("ads", {
   composition: jsonb("composition").$type<import("@/lib/composition/types").Composition>(),
   /** Demo data from the seed. The "Dummy data" switch hides these. */
   isSample: boolean("is_sample").default(false).notNull(),
+  /** Where the finished file lives (Drive link) and its captions file, from the DAM sheet or an upload. */
+  fileUrl: text("file_url"),
+  srtUrl: text("srt_url"),
+  /** Google Drive file ID, used to show a thumbnail. */
+  driveFileId: text("drive_file_id"),
+  campaign: text("campaign"),
+  contentTag: text("content_tag"),
+  /** Carousel slides: [{n, fileId}] in order. */
+  slides: jsonb("slides").$type<{ n: number; fileId?: string; url?: string }[]>(),
 });
 
 export const metricsDaily = pgTable(
@@ -216,4 +225,38 @@ export const assets = pgTable("assets", {
   approved: boolean("approved").default(false).notNull(),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// The campaign calendar: one row per planned launch (a campaign on a platform, funnel and geo).
+export const campaignPlans = pgTable("campaign_plans", {
+  id: serial("id").primaryKey(),
+  year: text("year").notNull(),
+  launch: text("launch"),
+  campaign: text("campaign").notNull(),
+  channel: text("channel"),
+  platform: text("platform"),
+  funnel: text("funnel"),
+  format: text("format"),
+  ssScs: text("ss_scs"),
+  icp: text("icp"),
+  geo: text("geo"),
+  vendor: text("vendor"),
+  notes: text("notes"),
+  variants: integer("variants"),
+  totalAds: integer("total_ads"),
+  status: text("status"),
+}, (t) => [uniqueIndex("campaign_plans_row").on(t.year, t.campaign, sql`coalesce(${t.platform}, '')`, sql`coalesce(${t.funnel}, '')`, sql`coalesce(${t.geo}, '')`, sql`coalesce(${t.format}, '')`)]);
+
+// Where ads send people.
+export const landingPages = pgTable("landing_pages", {
+  id: serial("id").primaryKey(),
+  url: text("url").notNull().unique(),
+  geo: text("geo"),
+  funnel: text("funnel"),
+  /** Top / Middle / Bottom of funnel. */
+  tier: text("tier"),
+  intent: text("intent"),
+  goal: text("goal"),
+  platform: text("platform"),
+  status: text("status").default("active").notNull(),
 });

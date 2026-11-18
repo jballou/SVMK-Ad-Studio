@@ -12,6 +12,7 @@ import { COPY_DECKS, DECK_LIMITS, TEMPLATE_FILES } from "@/lib/dummy/library";
 import { fmtDate } from "@/lib/format";
 import { allPlacements } from "@/lib/specs/platforms";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
+import { ImportDam } from "@/components/settings/ImportDam";
 import { Loadable } from "@/components/ui/loadable";
 
 export const metadata = { title: "Library · Ad Studio" };
@@ -35,7 +36,7 @@ async function Assets() {
 export default function Library() {
   return (
     <div className="space-y-8">
-      <PageHeader title="Library" description="The Figma templates and copy decks that batches are generated from, and the conventions that connect them." />
+      <PageHeader title="Library" description="The Figma templates and copy decks that batches are generated from, and the conventions that connect them." actions={<ImportDam />} />
 
       <section aria-labelledby="tpl" className="space-y-4"><h2 id="tpl" className="text-base font-semibold">Figma templates</h2><TemplateGrid templates={TEMPLATE_FILES} /><TemplateChecker /></section>
 
