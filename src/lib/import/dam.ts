@@ -2,7 +2,7 @@
 // the Ad Repository (joined to "For Thumbnail Previews" for Drive file IDs), the Landing Page Repository and the campaign calendar.
 import { DEFAULT_TAXONOMY } from "@/lib/settings";
 
-export type Sheet = "ads" | "thumbs" | "landing" | "calendar";
+export type Sheet = "ads" | "thumbs" | "landing" | "calendar" | "index";
 export type Obj = Record<string, string>;
 
 const key = (h: string) => h.trim().toLowerCase();
@@ -26,12 +26,14 @@ export function detectSheet(headers: string[]): Sheet | null {
   if (has("file id") && has("file name clean")) return "thumbs";
   if (has("page intent") && has("url")) return "landing";
   if (has("launch") && has("campaign") && has("total ads")) return "calendar";
+  if (has("campaign name") && has("ads") && has("funnels")) return "index";
   return null;
 }
 
 const get = (o: Obj, name: string) => o[Object.keys(o).find((k) => key(k) === key(name)) ?? ""] ?? "";
 
-export const driveThumb = (id: string) => `https://drive.google.com/thumbnail?id=${id}&sz=w640`;
+/** Pictures go through our own route, which reads Drive with the service account (see /api/drive/[id]). */
+export const driveThumb = (id: string) => `/api/drive/${id}`;
 export const driveFile = (id: string) => `https://drive.google.com/file/d/${id}/view`;
 
 const stripExt = (s: string) => s.replace(/\.(png|jpe?g|gif|webp|mp4|mov|pdf|svg)$/i, "");
@@ -197,4 +199,28 @@ export function parseCalendar(rows: Obj[], year: string): DamPlan[] {
     seen.set([p.campaign, p.platform ?? "", p.funnel ?? "", p.geo ?? "", p.format ?? ""].join("|"), p);
   }
   return [...seen.values()];
+}
+
+export interface DamIndexRow { campaign: string; ssScs?: string; geo?: string; month?: string; year?: string; funnel?: string; abTest?: string; icp?: string; platforms?: string; format?: string; placement?: string; adNames: string[] }
+
+/** "Name - C1-C3" is carousel cards of "Name"; trailing notes and spacing don't belong to the ad name. */
+export const indexAdName = (raw: string) => raw.replace(/\s+-\s+C\d+(\s*-\s*C?\d+)*\s*$/i, "").replace(/\s+/g, "");
+/** An ad name with its size suffix removed (Ad Studio names ads `{Ad Name}_{W}x{H}`). */
+export const baseAdName = (name: string) => name.replace(/_\d{2,5}x\d{2,5}$/i, "");
+
+/** Campaign Index rows that point at the Ad Repository (other repositories' rows are counted, not imported). */
+export function parseCampaignIndex(rows: Obj[]): { rows: DamIndexRow[]; otherTabs: number } {
+  const out: DamIndexRow[] = [];
+  let otherTabs = 0;
+  for (const r of rows) {
+    const campaign = get(r, "Campaign Name");
+    if (!campaign) continue;
+    const tab = get(r, "Tab");
+    if (tab && !/ad repository/i.test(tab)) { otherTabs += 1; continue; }
+    const adNames = [...new Set(get(r, "Ads").split(/\n+/).map(indexAdName).filter(Boolean))];
+    if (!adNames.length) continue;
+    const opt = (n: string) => get(r, n).trim() || undefined;
+    out.push({ campaign, ssScs: opt("SS/SCS"), geo: opt("Geo"), month: opt("Assets Recieved (Month)") ?? opt("Assets Received (Month)"), year: opt("Assets Received (Year)"), funnel: opt("Funnels"), abTest: opt("A/B Tests"), icp: opt("ICP"), platforms: opt("Platforms/Vendors"), format: opt("Ad Format"), placement: opt("Placement (If necessary)"), adNames });
+  }
+  return { rows: out, otherTabs };
 }

@@ -260,3 +260,21 @@ export const landingPages = pgTable("landing_pages", {
   platform: text("platform"),
   status: text("status").default("active").notNull(),
 });
+
+// The Campaign Index tab: one row per campaign + funnel + audience, listing the ad names that ran in it.
+export const campaignIndex = pgTable("campaign_index", {
+  id: serial("id").primaryKey(),
+  campaign: text("campaign").notNull(),
+  ssScs: text("ss_scs"),
+  geo: text("geo"),
+  month: text("month"),
+  year: text("year"),
+  funnel: text("funnel"),
+  abTest: text("ab_test"),
+  icp: text("icp"),
+  platforms: text("platforms"),
+  format: text("format"),
+  placement: text("placement"),
+  /** Ad names as the sheet writes them (no size suffix). */
+  adNames: jsonb("ad_names").$type<string[]>().notNull(),
+});

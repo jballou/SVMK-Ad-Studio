@@ -79,3 +79,19 @@ export async function downloadDrive(id: string): Promise<{ bytes: Uint8Array; na
     friendly(e);
   }
 }
+
+/** A small preview of any Drive file (image, video, PDF), fetched with the service account so viewers don't need Drive access. */
+export async function driveThumbnail(id: string, size = 640): Promise<{ bytes: Uint8Array; type: string } | null> {
+  const c = await client();
+  try {
+    const meta = await c.request<{ thumbnailLink?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=thumbnailLink&${COMMON}` });
+    const link = meta.data.thumbnailLink;
+    if (!link) return null;
+    // The link ends in =s220 (a size); the host serves any size up to the original.
+    const res = await fetch(link.replace(/=s\d+$/, `=s${size}`));
+    if (!res.ok) return null;
+    return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "image/jpeg" };
+  } catch (e) {
+    friendly(e);
+  }
+}

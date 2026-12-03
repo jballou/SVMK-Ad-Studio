@@ -5,19 +5,35 @@ import { Gallery, type AdStat } from "@/components/gallery/Gallery";
 import { PageHeader } from "@/components/ui/primitives";
 import { rates, totalsByAd } from "@/lib/analytics/aggregate";
 import { loadWorkspace } from "@/lib/db/workspace";
+import { getDb } from "@/db";
+import { groupByCampaign, listCampaignIndex } from "@/lib/db/dam";
+import { CampaignGallery } from "@/components/gallery/CampaignGallery";
+import { EmptyState } from "@/components/ui/primitives";
+import { ImportDam } from "@/components/settings/ImportDam";
+import Link from "next/link";
 import { Loadable } from "@/components/ui/loadable";
 
 export const metadata = { title: "Ad gallery · Ad Studio" };
 
-async function Content({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string }> }) {
-  await connection();
-  const [params, ws] = await Promise.all([searchParams, loadWorkspace()]);
-  const stats: Record<string, AdStat> = {};
-  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr };
-  return <><PlatformRegistry platforms={customPlatforms()} /><Gallery initial={ws.ads} stats={stats} initialFilters={params} /></>;
+function ViewTabs({ view }: { view: "all" | "campaigns" }) {
+  const item = (href: string, label: string, on: boolean) => <Link href={href} aria-current={on ? "page" : undefined} className="seg-item">{label}</Link>;
+  return <nav suppressHydrationWarning aria-label="Gallery view" className="seg seg-md mb-4 w-fit">{item("/gallery", "All ads", view === "all")}{item("/gallery?view=campaigns", "By campaign", view === "campaigns")}</nav>;
 }
 
-export default function GalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string }> }) {
+async function Content({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
+  await connection();
+  const [params, ws] = await Promise.all([searchParams, loadWorkspace()]);
+  if (params.view === "campaigns") {
+    const index = await listCampaignIndex(ws.db ?? (await getDb()));
+    if (!index.length) return <><ViewTabs view="campaigns" /><EmptyState title="No Campaign Index yet" body="Import the Campaign Index and Ad Repository tabs from the DAM sheet to browse ads by campaign." action={<ImportDam />} /></>;
+    return <><ViewTabs view="campaigns" /><CampaignGallery groups={groupByCampaign(index, ws.ads)} /></>;
+  }
+  const stats: Record<string, AdStat> = {};
+  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr };
+  return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} /><Gallery initial={ws.ads} stats={stats} initialFilters={params} /></>;
+}
+
+export default function GalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
   return (
     <>
       <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." />

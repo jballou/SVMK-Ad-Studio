@@ -78,6 +78,13 @@
       "when": 1794964629715,
       "tag": "0010_even_gamma_corps",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796320739963,
+      "tag": "0011_serious_bishop",
+      "breakpoints": true
     }
   ]
 }

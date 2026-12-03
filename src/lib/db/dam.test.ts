@@ -4,8 +4,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
-import { detectSheet, parseAdRepository, parseCalendar, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
-import { coverage, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
+import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
+import { coverage, groupByCampaign, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
 import { listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -75,5 +75,31 @@ describe("DAM import", () => {
     const plans = await listCampaignPlans(db);
     expect(plans).toHaveLength(1);
     expect(coverage(plans, [{ platform: "linkedin", status: "live" }, { platform: "linkedin", status: "live" }])).toEqual([{ platform: "linkedin", planned: 5, actual: 2 }]);
+  });
+});
+
+describe("Campaign Index", () => {
+  const rows: Record<string, string>[] = [
+    { "Campaign Name": "Feb RR 2025", "Assets Received (Month)": "April ", "Assets Received (Year)": "2025", Funnels: "Interest", "A/B Tests": "N/A", ICP: "Marketer", "Platforms/Vendors": "LinkedIn", Tab: "Ad Repository", "Ad Format": "Single Image", Ads: "CreationFasterV1042025\nOnePlaceV1042025 - C1-C3\nGhost042025" },
+    { "Campaign Name": "Today's SVMK", Funnels: "Awareness", Tab: "Sponsorship/Direct Buy Repository", Ads: "AdminPlace112026" },
+  ];
+  it("is detected and keeps only Ad Repository rows", () => {
+    expect(detectSheet(["Campaign Name", "Funnels", "Ads", "Tab"])).toBe("index");
+    const r = parseCampaignIndex(rows);
+    expect(r.otherTabs).toBe(1);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0].adNames).toEqual(["CreationFasterV1042025", "OnePlaceV1042025", "Ghost042025"]);
+    expect(r.rows[0].month).toBe("April");
+  });
+  it("groups ads by campaign, folding sizes into one tile", () => {
+    const parsed = parseCampaignIndex(rows).rows;
+    const idx = parsed.map((p, i) => ({ id: i, ssScs: null, geo: null, month: null, year: null, funnel: p.funnel ?? null, abTest: null, icp: null, platforms: null, format: null, placement: null, campaign: p.campaign, adNames: p.adNames }));
+    const ad = (name: string, w: number, h: number, imageUrl?: string) => ({ name, width: w, height: h, imageUrl, status: "live", platform: "linkedin" });
+    const [g] = groupByCampaign(idx, [ad("CreationFasterV1042025_1200x1200", 1200, 1200), ad("CreationFasterV1042025_1200x628", 1200, 628, "/api/drive/abc"), ad("OnePlaceV1042025_1200x1200", 1200, 1200)]);
+    expect(g.adCount).toBe(2);
+    expect(g.pictureCount).toBe(1);
+    expect(g.rows[0].ads[0].sizes).toBe(2);
+    expect(g.rows[0].ads[0].cover.imageUrl).toBe("/api/drive/abc");
+    expect(g.rows[0].missing).toBe(1);
   });
 });

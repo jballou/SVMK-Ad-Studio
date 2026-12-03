@@ -2,7 +2,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
-import { driveThumb, type DamAd, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
+import { baseAdName, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
 import { placementsFor } from "@/lib/specs/platforms";
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -101,4 +101,43 @@ export function coverage(plans: Pick<CampaignPlanRow, "platform" | "totalAds" | 
   for (const p of plans) if (p.platform && /live/i.test(p.status ?? "")) row(p.platform).planned += p.totalAds ?? 0;
   for (const a of ads) if (a.status === "live") row(a.platform).actual += 1;
   return [...out.values()].sort((a, b) => b.planned - a.planned || b.actual - a.actual);
+}
+
+/** Replaces the whole Campaign Index with the file's, so campaigns removed from the sheet go away too. */
+export async function importCampaignIndex(db: Db, rows: DamIndexRow[]): Promise<{ saved: number; adsMatched: number; adsMissing: string[] }> {
+  const present = new Set((await db.select({ n: t.ads.name }).from(t.ads)).map((r) => baseAdName(r.n).toLowerCase()));
+  await db.transaction(async (tx) => {
+    await tx.delete(t.campaignIndex);
+    for (const part of chunk(rows, 200)) await tx.insert(t.campaignIndex).values(part.map((r) => ({ campaign: r.campaign, ssScs: r.ssScs ?? null, geo: r.geo ?? null, month: r.month ?? null, year: r.year ?? null, funnel: r.funnel ?? null, abTest: r.abTest ?? null, icp: r.icp ?? null, platforms: r.platforms ?? null, format: r.format ?? null, placement: r.placement ?? null, adNames: r.adNames })));
+  });
+  const names = [...new Set(rows.flatMap((r) => r.adNames))];
+  const missing = names.filter((n) => !present.has(n.toLowerCase()));
+  return { saved: rows.length, adsMatched: names.length - missing.length, adsMissing: missing };
+}
+
+export type CampaignIndexRow = typeof t.campaignIndex.$inferSelect;
+export const listCampaignIndex = (db: Db) => db.select().from(t.campaignIndex).orderBy(t.campaignIndex.id);
+
+export interface CampaignAdGroup { name: string; sizes: number; cover: { name: string; width: number; height: number; imageUrl?: string; status: string; platform: string }; hasPicture: boolean }
+export interface CampaignGroup { campaign: string; rows: { row: CampaignIndexRow; ads: CampaignAdGroup[]; missing: number }[]; adCount: number; pictureCount: number }
+
+/** Campaign Index rows -> campaigns -> ads (all sizes of an ad folded into one tile), matched on the ad name. */
+export function groupByCampaign(index: CampaignIndexRow[], ads: { name: string; width: number; height: number; imageUrl?: string; status: string; platform: string }[]): CampaignGroup[] {
+  const byBase = new Map<string, typeof ads>();
+  for (const a of ads) { const k = baseAdName(a.name).toLowerCase(); byBase.set(k, [...(byBase.get(k) ?? []), a]); }
+  const out = new Map<string, CampaignGroup>();
+  for (const row of index) {
+    const g = out.get(row.campaign) ?? out.set(row.campaign, { campaign: row.campaign, rows: [], adCount: 0, pictureCount: 0 }).get(row.campaign)!;
+    const tiles: CampaignAdGroup[] = [];
+    let missing = 0;
+    for (const n of row.adNames) {
+      const sizes = byBase.get(n.toLowerCase());
+      if (!sizes?.length) { missing += 1; continue; }
+      const cover = sizes.find((s) => s.imageUrl) ?? sizes[0];
+      tiles.push({ name: n, sizes: sizes.length, cover, hasPicture: !!cover.imageUrl });
+    }
+    g.rows.push({ row, ads: tiles, missing });
+    g.adCount += tiles.length; g.pictureCount += tiles.filter((x) => x.hasPicture).length;
+  }
+  return [...out.values()];
 }

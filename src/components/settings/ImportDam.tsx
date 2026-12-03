@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import { FileUp, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { importCalendarAction, importDamAdsAction, importLandingPagesAction } from "@/app/actions";
+import { importCalendarAction, importCampaignIndexAction, importDamAdsAction, importLandingPagesAction } from "@/app/actions";
 import { decodeExport, detectDelimiter, parseCsv } from "@/lib/metrics/csv";
-import { detectSheet, parseAdRepository, parseCalendar, parseLandingPages, thumbIndex, toObjects, type Obj, type Sheet, type Skipped } from "@/lib/import/dam";
+import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects, type Obj, type Sheet, type Skipped } from "@/lib/import/dam";
 
 type Stage = { name: "idle" } | { name: "working"; text: string } | { name: "done"; lines: string[]; skipped: Skipped[] } | { name: "error"; text: string };
-const NAMES: Record<Sheet, string> = { ads: "Ad Repository", thumbs: "For Thumbnail Previews", landing: "Landing Page Repository", calendar: "Campaign Calendar" };
+const NAMES: Record<Sheet, string> = { ads: "Ad Repository", thumbs: "For Thumbnail Previews", landing: "Landing Page Repository", calendar: "Campaign Calendar", index: "Campaign Index" };
 const batches = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const n = (x: number) => x.toLocaleString("en-US");
 
@@ -31,7 +31,7 @@ export function ImportDam() {
         const kind = detectSheet(headers);
         if (kind) found[kind] = { rows, file: f.name }; else unknown.push(f.name);
       }
-      if (!Object.keys(found).length) return setStage({ name: "error", text: `I couldn't tell which sheet tab ${unknown.join(", ")} is. Download the Ad Repository, For Thumbnail Previews, Landing Page Repository or a Campaign Calendar tab as CSV.` });
+      if (!Object.keys(found).length) return setStage({ name: "error", text: `I couldn't tell which sheet tab ${unknown.join(", ")} is. Download the Ad Repository, For Thumbnail Previews, Campaign Index, Landing Page Repository or a Campaign Calendar tab as CSV.` });
       const lines: string[] = [];
       let skipped: Skipped[] = [];
       if (found.ads) {
@@ -46,6 +46,12 @@ export function ImportDam() {
         }
         lines.push(`${n(created)} ads added, ${n(updated)} existing ads filled in; ${n(pics)} have a thumbnail${found.thumbs ? "" : " (add the For Thumbnail Previews tab to get pictures)"}.`);
       } else if (found.thumbs) lines.push("The thumbnail tab only adds pictures to ads; drop it together with the Ad Repository tab.");
+      if (found.index) {
+        setStage({ name: "working", text: "Importing the Campaign Index…" });
+        const parsed = parseCampaignIndex(found.index.rows);
+        const r = await importCampaignIndexAction(parsed.rows);
+        lines.push(`${n(r.saved)} campaign rows saved; ${n(r.adsMatched)} of their ads are in Ad Studio${r.adsMissing.length ? `, ${n(r.adsMissing.length)}${r.adsMissing.length === 20 ? "+" : ""} are not (e.g. ${r.adsMissing.slice(0, 3).join(", ")})` : ""}.${parsed.otherTabs ? ` ${n(parsed.otherTabs)} rows point at other repositories and were left out.` : ""}`);
+      }
       if (found.landing) {
         setStage({ name: "working", text: "Importing landing pages…" });
         const pages = parseLandingPages(found.landing.rows);
@@ -90,6 +96,7 @@ export function ImportDam() {
               </label>
               <ul className="mt-4 list-disc space-y-2 pl-4 text-xs text-muted">
                 <li><b className="font-medium text-ink">{NAMES.ads}</b> + <b className="font-medium text-ink">{NAMES.thumbs}</b>: ads with their pictures, campaign, file links, tags and status. Carousel slides become one ad.</li>
+                <li><b className="font-medium text-ink">{NAMES.index}</b> (with the Ad Repository): groups ads into campaigns for the gallery.</li>
                 <li><b className="font-medium text-ink">{NAMES.landing}</b>: the landing page list. <b className="font-medium text-ink">{NAMES.calendar}</b>: planned launches.</li>
                 <li>Safe to repeat. Ads already in Ad Studio keep their status and platform; the sheet only fills in what&apos;s missing.</li>
               </ul>

@@ -12,7 +12,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
-import { importCalendar, importDamAds, importLandingPages } from "@/lib/db/dam";
+import { importCalendar, importDamAds, importLandingPages, importCampaignIndex } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -429,4 +429,15 @@ export async function importCalendarAction(plans: unknown) {
   const res = await importCalendar(await getDb(), damPlanInput.parse(plans));
   revalidatePath("/", "layout");
   return res;
+}
+
+const damIndexInput = z.array(z.object({
+  campaign: z.string().min(1).max(200), ssScs: z.string().max(40).optional(), geo: z.string().max(80).optional(), month: z.string().max(20).optional(), year: z.string().max(10).optional(),
+  funnel: z.string().max(80).optional(), abTest: z.string().max(200).optional(), icp: z.string().max(120).optional(), platforms: z.string().max(200).optional(), format: z.string().max(120).optional(), placement: z.string().max(200).optional(),
+  adNames: z.array(z.string().min(1).max(200)).min(1).max(300),
+})).max(2000);
+export async function importCampaignIndexAction(rows: unknown) {
+  const res = await importCampaignIndex(await getDb(), damIndexInput.parse(rows));
+  revalidatePath("/", "layout");
+  return { ...res, adsMissing: res.adsMissing.slice(0, 20) };
 }

@@ -37,7 +37,7 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     geo: ad.geo ?? undefined,
     launchedAt: ad.launchedAt ?? undefined,
     pausedAt: ad.pausedAt ?? undefined,
-    imageUrl: creative.imageUrl ?? undefined,
+    imageUrl: creative.imageUrl?.replace(/^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+).*$/, "/api/drive/$1") ?? undefined,
     tags: { ...(ad.tags as AdRecord["tags"]), persona: (ad.tags as Partial<AdRecord["tags"]>)?.persona ?? [] },
     campaign: ad.campaign ?? concept.campaign ?? undefined,
     fileUrl: ad.fileUrl ?? undefined,
