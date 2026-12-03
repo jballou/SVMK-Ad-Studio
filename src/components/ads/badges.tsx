@@ -3,7 +3,8 @@ import type { AdStatus } from "@/lib/ads/types";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import type { PlatformKey } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
-import { Dot, Pause, Archive, FileEdit } from "lucide-react";
+import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
+import type { AdRecord } from "@/lib/ads/types";
 
 const STATUS: Record<AdStatus, { variant: ChipVariant; label: string }> = {
   live: { variant: "completed", label: "Live" },
@@ -16,7 +17,7 @@ export function StatusChip({ status, className }: { status: AdStatus; className?
   const s = STATUS[status];
   const icon = status === "paused" ? Pause : status === "retired" ? Archive : status === "draft" ? FileEdit : undefined;
   return (
-    <Chip variant={s.variant} icon={icon} chevron={false} className={`!px-2 !py-0 !text-xs ${className ?? ""}`}>
+    <Chip variant={s.variant} icon={icon} chevron={false} className={`!px-2 !py-2 !text-xs [&_svg]:!size-3 ${className ?? ""}`}>
       {s.label}
     </Chip>
   );
@@ -26,14 +27,14 @@ const BAND: Record<Band, ChipVariant> = { "keep-scale": "completed", "monitor-op
 
 export function BandChip({ band, percent, className }: { band: Band; percent: number; className?: string }) {
   return (
-    <Chip variant={BAND[band]} className={`!px-2 !py-0 !text-xs ${className ?? ""}`}>
+    <Chip variant={BAND[band]} className={`!px-2 !py-2 !text-xs [&_svg]:!size-3 ${className ?? ""}`}>
       {percent}% · {BAND_LABEL[band]}
     </Chip>
   );
 }
 
 export function TooEarlyChip({ className }: { className?: string }) {
-  return <Chip variant="label" icon={Dot} chevron={false} className={`!px-2 !py-0 !text-xs ${className ?? ""}`}>Too early</Chip>;
+  return <Chip variant="label" icon={Dot} chevron={false} className={`!px-2 !py-2 !text-xs [&_svg]:!size-3 ${className ?? ""}`}>Too early</Chip>;
 }
 
 export function PlatformBadge({ platform }: { platform: PlatformKey }) {
@@ -43,4 +44,23 @@ export function PlatformBadge({ platform }: { platform: PlatformKey }) {
       {PLATFORM_LABEL[platform]}
     </span>
   );
+}
+
+export type FormatKind = "Static" | "Video" | "CTV" | "Streaming" | "OOH";
+const FORMAT_ICON: Record<FormatKind, LucideIcon> = { Static: MonitorPlay, Video: Clapperboard, CTV: Tv, Streaming: MonitorPlay, OOH: Doghouse };
+
+/** What kind of creative an ad is, from its platform and format. */
+export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement">): FormatKind {
+  const p = `${ad.platform} ${ad.placement}`.toLowerCase();
+  if (/ooh|dooh|billboard/.test(p)) return "OOH";
+  if (/ctv/.test(p)) return "CTV";
+  if (/stream/.test(p)) return "Streaming";
+  if (/video/i.test(ad.adType ?? "")) return "Video";
+  return "Static";
+}
+
+export function FormatIcon({ ad }: { ad: Pick<AdRecord, "platform" | "adType" | "placement"> }) {
+  const kind = formatKind(ad);
+  const Icon = FORMAT_ICON[kind];
+  return <span title={kind} className="inline-flex items-center text-brand-neutral-650"><Icon aria-hidden className="size-4" /><span className="sr-only">{kind}</span></span>;
 }

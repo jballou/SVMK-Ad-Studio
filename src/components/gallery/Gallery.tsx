@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Download, LayoutGrid, List, Rows3, Search, X } from "lucide-react";
 import { updateAdStatus } from "@/app/actions";
 import { AdArt } from "@/components/ads/AdArt";
-import { PlatformBadge, StatusChip } from "@/components/ads/badges";
+import { FormatIcon, PlatformBadge, StatusChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
 import { distinct, filterAds, setStatus, sortAds } from "@/lib/ads/query";
@@ -53,7 +53,7 @@ function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
 function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
   const r = ad.width / ad.height;
   const w = r >= 1 ? max : Math.round(max * r);
-  return <div style={{ width: w }} className="overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
+  return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
 }
 
 export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
@@ -134,15 +134,18 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
       {shown.length === 0 && <EmptyState title="No ads match these filters" body="Try removing a filter or searching for a different concept." action={<Button variant="outline" onClick={clear}>Clear filters</Button>} />}
 
       {view === "grid" && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {visible.map((ad) => (
-            <li key={ad.id} className="group flex flex-col gap-2 rounded-loose border border-brand-neutral-200 bg-white p-2">
+            <li key={ad.id} className="group flex flex-col gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
               <div className="relative flex h-36 items-center justify-center rounded-tight bg-brand-neutral-100 p-2">
                 <Link href={`/gallery/${ad.name}`} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={110} /></Link>
                 <span className="absolute left-2 top-2 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">{pick(ad)}</span>
               </div>
-              <Link href={`/gallery/${ad.name}`} className="truncate text-xs font-medium hover:underline" title={ad.name}>{ad.name}</Link>
-              <div className="flex items-center justify-between gap-2"><StatusChip status={ad.status} /><span className="text-xs tabular-nums text-brand-neutral-650">{fmtPct(stats[ad.name]?.ctr)}</span></div>
+              <div className="min-w-0 space-y-2">
+                <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
+              </div>
+              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><span className="text-xs tabular-nums text-brand-neutral-650">{fmtPct(stats[ad.name]?.ctr)}</span></div>
             </li>
           ))}
         </ul>
@@ -155,14 +158,14 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
               <div className="flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><Link href={`/gallery/${ad.name}`} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={260} /></Link></div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline">{ad.name}</Link>
-                  <p className="mt-0 text-xs text-brand-neutral-650">{ad.campaign} · {ad.launchedAt ? `launched ${fmtDate(ad.launchedAt)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
+                  <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
+                  <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtDate(ad.launchedAt)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
                 </div>
                 {pick(ad)}
               </div>
-              <div className="flex items-center gap-4"><PlatformBadge platform={ad.platform} /><span className="text-xs text-brand-neutral-650">{fmtCompact(stats[ad.name]?.impressions ?? 0)} impr · CTR {fmtPct(stats[ad.name]?.ctr)}</span></div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-0"><FormatIcon ad={ad} /><span className="text-xs tabular-nums text-brand-neutral-650">{ad.width}×{ad.height}</span><PlatformBadge platform={ad.platform} /><span className="text-xs text-brand-neutral-650">{fmtCompact(stats[ad.name]?.impressions ?? 0)} impr · CTR {fmtPct(stats[ad.name]?.ctr)}</span></div>
               <Tags ad={ad} />
-              <div className="mt-auto flex items-center justify-between"><StatusChip status={ad.status} /><StatusSelect ad={ad} onChange={(s) => update(ad, s)} /></div>
+              <div className="mt-auto"><StatusChip status={ad.status} /></div>
             </li>
           ))}
         </ul>

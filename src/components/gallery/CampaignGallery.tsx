@@ -23,7 +23,7 @@ export function CampaignGallery({ groups }: { groups: CampaignGroup[] }) {
                       const r = a.cover.width / a.cover.height;
                       return (
                         <li key={a.name} style={{ width: TILE }} className="flex flex-col gap-2">
-                          <Link href={`/gallery/${encodeURIComponent(a.cover.name)}`} className="block overflow-hidden rounded-tight border border-brand-neutral-200" style={{ aspectRatio: r >= 1 ? "1 / 1" : undefined }}>
+                          <Link href={`/gallery/${encodeURIComponent(a.cover.name)}`} className="block overflow-hidden" style={{ aspectRatio: r >= 1 ? "1 / 1" : undefined }}>
                             <AdArt width={a.cover.width} height={a.cover.height} imageUrl={a.cover.imageUrl} showCta={false} />
                           </Link>
                           <span className="break-words text-xs font-medium">{a.name}</span>
