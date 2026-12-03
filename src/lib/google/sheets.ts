@@ -1,4 +1,5 @@
 import "server-only";
+import { parseCopyRepository, type CopyRow } from "@/lib/import/copy";
 import { client } from "@/lib/import/drive";
 import { parseDriveId } from "@/lib/import/drive";
 import { parseAdRepository, toObjects, type DamAd, type Obj, type Skipped } from "@/lib/import/dam";
@@ -27,8 +28,8 @@ async function grid(ranges: string[]): Promise<Record<string, Cell[][]>> {
 const toTable = (rows: Cell[][]) => rows.map((r) => r.map((c) => (c.formattedValue ?? "").trim()));
 
 /** Ad Repository + Campaign Index straight from the sheet, with each ad's Drive file taken from its "Link to File" link. */
-export async function readDamSheet(): Promise<{ ads: DamAd[]; skipped: Skipped[]; index: Obj[] }> {
-  const g = await grid(["'Ad Repository'!A1:T5000", "'Campaign Index'!A1:L500"]);
+export async function readDamSheet(): Promise<{ ads: DamAd[]; skipped: Skipped[]; index: Obj[]; copy: CopyRow[] }> {
+  const g = await grid(["'Ad Repository'!A1:T5000", "'Campaign Index'!A1:L500", "'Copy & LP Repository'!A1:L3000"]);
   const repo = g["Ad Repository"] ?? [];
   const header = toTable(repo.slice(0, 1))[0] ?? [];
   const col = (n: string) => header.findIndex((h) => h.toLowerCase() === n.toLowerCase());
@@ -45,5 +46,5 @@ export async function readDamSheet(): Promise<{ ads: DamAd[]; skipped: Skipped[]
     return o;
   }).filter((o) => Object.values(o).some(Boolean));
   const { ads, skipped } = parseAdRepository(rows, files);
-  return { ads, skipped, index: toObjects(toTable(g["Campaign Index"] ?? [])).rows };
+  return { ads, skipped, index: toObjects(toTable(g["Campaign Index"] ?? [])).rows, copy: parseCopyRepository(toObjects(toTable(g["Copy & LP Repository"] ?? [])).rows) };
 }

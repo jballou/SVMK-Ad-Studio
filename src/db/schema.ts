@@ -278,3 +278,19 @@ export const campaignIndex = pgTable("campaign_index", {
   /** Ad names as the sheet writes them (no size suffix). */
   adNames: jsonb("ad_names").$type<string[]>().notNull(),
 });
+
+// The copy that runs around an ad on each platform (headline, primary text, CTA, URL), from the sheet's Copy & LP Repository tab.
+export const adCopy = pgTable("ad_copy", {
+  id: serial("id").primaryKey(),
+  /** The ad's name without its size suffix, e.g. PowerfulInsights062025. */
+  adName: text("ad_name").notNull(),
+  platform: text("platform").notNull(),
+  copyType: text("copy_type").notNull(),
+  carousel: integer("carousel"),
+  text: text("text").notNull(),
+  charLimit: integer("char_limit"),
+  cta: text("cta"),
+  geo: text("geo"),
+  url: text("url"),
+  campaign: text("campaign"),
+});

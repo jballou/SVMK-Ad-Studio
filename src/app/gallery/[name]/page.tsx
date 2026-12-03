@@ -18,8 +18,12 @@ import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 import { MAX_POINTS, type Criterion } from "@/lib/scorecard/score";
 import { allPlacements, customPlatforms } from "@/lib/specs/platforms";
-import { PLATFORM_COLOR } from "@/lib/ui/colors";
+import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Loadable } from "@/components/ui/loadable";
+import { getDb } from "@/db";
+import { listAdCopy } from "@/lib/db/dam";
+import { copyPlatformKey, stripSize } from "@/lib/import/copy";
+import type { AdRecord } from "@/lib/ads/types";
 
 const CRITERIA: [Criterion, string][] = [
   ["campaignActive", "Part of an active campaign"], ["landingPageClear", "Landing page messaging is clear"], ["ctaMatch", "CTA matches landing page"], ["icpMatch", "Messaging is ICP-specific and targeting matches"],
@@ -28,6 +32,24 @@ const CRITERIA: [Criterion, string][] = [
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
   return { title: `${decodeURIComponent((await params).name)} · Ad Studio` };
+}
+
+type CopyLine = Awaited<ReturnType<typeof listAdCopy>>[number];
+
+function CopyList({ rows, showPlatform }: { rows: CopyLine[]; showPlatform?: boolean }) {
+  const cta = rows.find((r) => r.cta)?.cta, url = rows.find((r) => r.url)?.url, geo = rows.find((r) => r.geo)?.geo;
+  return (
+    <dl className="space-y-4 text-sm">
+      {rows.map((r) => (
+        <div key={r.id}>
+          <dt className="text-xs font-medium text-brand-neutral-650">{[showPlatform ? r.platform : "", r.copyType || "Copy", r.carousel ? `card ${r.carousel}` : ""].filter(Boolean).join(" · ")}</dt>
+          <dd className="mt-0 whitespace-pre-line">{r.text}{r.charLimit ? <span className={`ml-2 text-xs tabular-nums ${r.text.length > r.charLimit ? "text-brand-red-500" : "text-brand-neutral-550"}`}>{r.text.length}/{r.charLimit}</span> : null}</dd>
+        </div>
+      ))}
+      {cta && <div><dt className="text-xs font-medium text-brand-neutral-650">CTA</dt><dd className="mt-0">{cta}</dd></div>}
+      {url && <div><dt className="text-xs font-medium text-brand-neutral-650">Landing page{geo ? ` · ${geo}` : ""}</dt><dd className="mt-0 break-all"><a href={url} target="_blank" rel="noreferrer" className="underline">{url}</a></dd></div>}
+    </dl>
+  );
 }
 
 async function Content({ params }: { params: Promise<{ name: string }> }) {
@@ -45,7 +67,16 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
   const card = scoreAll(ws.ads, totalsByAd(ws.daily), ws.benchmarks, checks, ws.today, ws.gate).get(name);
   const siblings = ws.ads.filter((a) => a.conceptKey === ad.conceptKey && a.name !== name);
   const placement = allPlacements().find((p) => p.key === ad.placement);
-  const copy = ad.copy;
+  const sheetCopy = await listAdCopy(ws.db ?? (await getDb()), stripSize(name));
+  const own = sheetCopy.filter((c) => copyPlatformKey(c.platform) === ad.platform);
+  const others = sheetCopy.filter((c) => copyPlatformKey(c.platform) !== ad.platform);
+  // Platform text for the preview comes from the sheet when it has this ad; the concept's own copy fills the rest.
+  const pick = (re: RegExp) => own.find((c) => re.test(c.copyType) && !/carousel|offer/i.test(c.copyType));
+  const sheetHeadline = pick(/headline|subject/i), sheetIntro = pick(/primary|intro|caption|body|description/i);
+  const copy: AdRecord["copy"] = own.length
+    ? { headline: ad.copy?.headline ?? "", intro: sheetIntro?.text ?? ad.copy?.intro ?? "", platformHeadline: sheetHeadline?.text ?? ad.copy?.platformHeadline ?? "", cta: own.find((c) => c.cta)?.cta ?? ad.copy?.cta ?? "", landing: own.find((c) => c.url)?.url ?? ad.copy?.landing ?? "" }
+    : ad.copy;
+  const previewAd = { ...ad, copy };
   const limit = placement?.copyLimits ?? [];
   const lim = (f: string) => limit.find((l) => l.field === f)?.max;
 
@@ -76,7 +107,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="min-w-0 space-y-6">
-          <Card title="Preview" description="The creative inside the platform UI. Platform text comes from the copy deck."><PreviewSwitcher ad={ad} /></Card>
+          <Card title="Preview" description="The creative inside the platform UI. Platform text comes from the copy deck."><PreviewSwitcher ad={previewAd} /></Card>
           {siblings.length > 0 && (
             <Card title={`Other sizes of ${ad.conceptKey}`} description="Same concept, other platforms and sizes">
               <ul className="flex flex-wrap items-end gap-4">
@@ -136,8 +167,14 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Copy" description={`From the copy deck · ${ad.campaign}`}>
-          {copy ? (
+        <Card title="Copy" description={sheetCopy.length ? `From the Copy & LP Repository · ${ad.campaign ?? sheetCopy[0].campaign ?? ""}` : `From the copy deck · ${ad.campaign}`}>
+          {sheetCopy.length ? (
+            <div className="space-y-6">
+              <CopyList rows={own} />
+              {!own.length && <p className="text-sm text-brand-neutral-650">The sheet has no copy for {PLATFORM_LABEL[ad.platform] ?? ad.platform}; here is what it lists for this ad on other platforms.</p>}
+              {others.length > 0 && <details className="text-sm" open={!own.length}><summary className="cursor-pointer text-xs font-medium text-brand-neutral-650">{own.length ? `Also on ${[...new Set(others.map((o) => o.platform))].join(", ")}` : "Other platforms"}</summary><div className="mt-4"><CopyList rows={others} showPlatform /></div></details>}
+            </div>
+          ) : copy ? (
             <dl className="space-y-4 text-sm">
               {([["In-image headline", copy.headline, undefined], ["Intro text", copy.intro, lim("intro")], ["Platform headline", copy.platformHeadline, lim("headline")], ["CTA", copy.cta, undefined], ["Landing page", copy.landing, undefined]] as [string, string, number | undefined][]).map(([k, v, max]) => (
                 <div key={k}><dt className="text-xs font-medium text-brand-neutral-650">{k}</dt><dd className="mt-0">{v}{max !== undefined && <span className={`ml-2 text-xs tabular-nums ${v.length > max ? "text-brand-red-500" : "text-brand-neutral-550"}`}>{v.length}/{max}</span>}</dd></div>

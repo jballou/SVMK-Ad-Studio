@@ -22,7 +22,7 @@ export function Reload() {
         found += r.found; after = r.nextAfter;
         if (r.done) break;
       }
-      setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link${found ? `, ${found} more found in Drive` : ""}.` });
+      setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}.` });
       router.refresh();
     } catch {
       setState({ working: false, text: "Something went wrong. Running it again is safe." });

@@ -172,3 +172,16 @@ export async function attachDrivePictures(db: Db, search: (conceptKey: string) =
   }));
   return { searched: rows.length, found, done: false, nextAfter: Math.max(...ids) };
 }
+
+/** Replaces the stored ad copy with the sheet's current rows (the sheet is the source, so a re-read is exact). */
+export async function replaceAdCopy(db: Db, rows: import("@/lib/import/copy").CopyRow[]) {
+  await db.transaction(async (tx) => {
+    await tx.delete(t.adCopy);
+    for (const part of chunk(rows, 500)) await tx.insert(t.adCopy).values(part.map((r) => ({ ...r, carousel: r.carousel ?? null, charLimit: r.charLimit ?? null, cta: r.cta ?? null, geo: r.geo ?? null, url: r.url ?? null, campaign: r.campaign ?? null })));
+  });
+  return rows.length;
+}
+
+export async function listAdCopy(db: Db, adName: string) {
+  return db.select().from(t.adCopy).where(eq(t.adCopy.adName, adName)).orderBy(t.adCopy.id);
+}

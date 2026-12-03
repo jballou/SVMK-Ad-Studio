@@ -13,7 +13,7 @@ import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
 import { parseCampaignIndex } from "@/lib/import/dam";
-import { importCalendar, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures } from "@/lib/db/dam";
+import { importCalendar, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -467,8 +467,9 @@ export async function syncDamSheetAction() {
       created += r.created; updated += r.updated; pictures += r.withThumbnail;
     }
     const idx = await importCampaignIndex(db, parseCampaignIndex(sheet.index).rows);
+    const copyRows = sheet.copy.length ? await replaceAdCopy(db, sheet.copy) : 0;
     revalidatePath("/", "layout");
-    return { ok: true as const, created, updated, pictures, skipped: sheet.skipped.length, campaigns: idx.saved, adsMissing: idx.adsMissing.length };
+    return { ok: true as const, copyRows, created, updated, pictures, skipped: sheet.skipped.length, campaigns: idx.saved, adsMissing: idx.adsMissing.length };
   } catch (e) {
     const status = (e as { status?: number }).status;
     return { ok: false as const, error: status === 503 ? "Connect Google Drive under Settings first." : e instanceof Error && "status" in e && status && status < 500 ? e.message : "Couldn't read the sheet. Try again in a moment." };
