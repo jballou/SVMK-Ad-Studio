@@ -1,6 +1,10 @@
 import { Chip } from "@/components/ui/chip";
 import type { ChipVariant } from "@/components/ui/chip";
+import { Loadable } from "@/components/ui/loadable";
 import { Card } from "@/components/ui/primitives";
+import { connection } from "next/server";
+import { driveConfigured } from "@/lib/import/drive";
+import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 
 export const metadata = { title: "Integrations · Ad Studio" };
 
@@ -16,9 +20,28 @@ const INTEGRATIONS: { name: string; blurb: string; status: Status; detail: strin
 
 const BADGE: Record<Status, { v: ChipVariant; label: string }> = { connected: { v: "completed", label: "Connected" }, pending: { v: "pending", label: "Pending approval" }, off: { v: "information", label: "Not connected" } };
 
-export default function Integrations() {
+async function GoogleDrive({ flag }: { flag?: string }) {
+  await connection();
+  const person = await getDriveConnection();
+  const ready = driveConfigured() || (oauthConfigured() && !!person);
+  const msg: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Drive access wasn't granted. Tick the Drive permission and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
+  return (
+    <Card title="Google Drive" description="Shows ad creative pictures in the gallery." actions={<Chip variant={ready ? "completed" : "information"} chevron={false} className="!px-2 !py-0 !text-xs">{ready ? "Connected" : "Not connected"}</Chip>}>
+      <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading Drive as ${person.email} until a service account is set up.` : "Connect your Google account to read Drive until a service account is set up. Only files you can open appear."}</p>
+      {flag && msg[flag] && <p className="mt-2 text-sm" role="status">{msg[flag]}</p>}
+      {!driveConfigured() && <a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a>}
+    </Card>
+  );
+}
+
+async function GoogleDriveWrap({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  return <GoogleDrive flag={(await searchParams).google} />;
+}
+
+export default function Integrations({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   return (
     <div className="space-y-4">
+      <Loadable><GoogleDriveWrap searchParams={searchParams} /></Loadable>
       <p className="text-sm text-brand-neutral-650">Until a platform API is approved, upload its CSV export on the Scorecards page; it uses the same schema.</p>
       <ul className="grid gap-4 lg:grid-cols-2">
         {INTEGRATIONS.map((i) => (

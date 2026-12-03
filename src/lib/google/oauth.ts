@@ -1,0 +1,31 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { OAuth2Client } from "google-auth-library";
+import { getDb } from "@/db";
+import * as t from "@/db/schema";
+
+// Placeholder until a service account exists: one person connects their Google account and the app reads Drive as them.
+const KEY = "google_drive";
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+export const oauthConfigured = () => !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
+export const oauthClient = (redirectUri?: string) => new OAuth2Client(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, redirectUri);
+
+export interface DriveConnection { refreshToken: string; email: string }
+
+export async function getDriveConnection(): Promise<DriveConnection | null> {
+  const [row] = await (await getDb()).select().from(t.appSettings).where(eq(t.appSettings.key, KEY));
+  const v = row?.value as Partial<DriveConnection> | undefined;
+  return v?.refreshToken ? { refreshToken: v.refreshToken, email: v.email ?? "" } : null;
+}
+
+export async function saveDriveConnection(c: DriveConnection) {
+  await (await getDb()).insert(t.appSettings).values({ key: KEY, value: c }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: c, updatedAt: new Date() } });
+}
+
+export async function oauthDriveClient(): Promise<OAuth2Client | null> {
+  const c = oauthConfigured() ? await getDriveConnection() : null;
+  if (!c) return null;
+  const client = oauthClient();
+  client.setCredentials({ refresh_token: c.refreshToken });
+  return client;
+}

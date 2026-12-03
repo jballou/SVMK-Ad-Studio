@@ -1,7 +1,7 @@
 import { eq, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
-import { driveConfigured, driveThumbnail } from "@/lib/import/drive";
+import { driveThumbnail } from "@/lib/import/drive";
 
 const ID = /^[\w-]{10,100}$/;
 
@@ -16,12 +16,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const db = await getDb();
   const known = await db.select({ id: t.ads.id }).from(t.ads).where(or(eq(t.ads.driveFileId, id), sql`${t.ads.slides} @> ${JSON.stringify([{ fileId: id }])}::jsonb`)).limit(1);
   if (!known.length) return new Response("Not found", { status: 404 });
-  if (!driveConfigured()) return Response.redirect(`https://drive.google.com/thumbnail?id=${id}&sz=w640`, 302);
   try {
     const img = await driveThumbnail(id);
     if (!img) return new Response("No preview", { status: 404 });
     return new Response(img.bytes as BodyInit, { headers: { "Content-Type": img.type, "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400", "X-Content-Type-Options": "nosniff" } });
-  } catch {
+  } catch (e) {
+    // Not connected yet: let the browser try Drive itself.
+    if ((e as { status?: number }).status === 503) return Response.redirect(`https://drive.google.com/thumbnail?id=${id}&sz=w640`, 302);
     return new Response("Drive didn't respond", { status: 502 });
   }
 }

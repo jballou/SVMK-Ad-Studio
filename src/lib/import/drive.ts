@@ -1,5 +1,6 @@
 import "server-only";
 import { GoogleAuth } from "google-auth-library";
+import { oauthDriveClient } from "@/lib/google/oauth";
 import { AssetError, MAX_BYTES } from "@/lib/assets/validate";
 
 const FOLDER = "application/vnd.google-apps.folder";
@@ -38,8 +39,11 @@ export const driveServiceEmail = () => credentials()?.client_email;
 
 async function client() {
   const creds = credentials();
-  if (!creds) throw new AssetError("Google Drive isn't connected yet. Add GOOGLE_SERVICE_ACCOUNT_JSON (see the README).", 503);
-  return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive.readonly"] }).getClient();
+  // A service account is the real setup; until it exists, a connected person's Google account stands in.
+  if (creds) return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive.readonly"] }).getClient();
+  const person = await oauthDriveClient();
+  if (person) return person;
+  throw new AssetError("Google Drive isn't connected yet. Connect it under Settings, or add GOOGLE_SERVICE_ACCOUNT_JSON.", 503);
 }
 
 const API = "https://www.googleapis.com/drive/v3/files";
