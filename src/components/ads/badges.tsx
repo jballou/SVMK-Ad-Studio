@@ -70,3 +70,12 @@ export function FormatIcon({ ad }: { ad: Pick<AdRecord, "platform" | "adType" | 
 
 /** Ads that play: video, CTV and streaming (YouTube counts as video). */
 export const isVideoAd = (ad: Pick<AdRecord, "platform" | "adType" | "placement">) => ["Video", "CTV", "Streaming"].includes(formatKind(ad));
+
+export const MEDIA = ["Static", "Video", "OOH", "Audio"] as const;
+export type Media = (typeof MEDIA)[number];
+/** The broad media bucket used by the gallery filter: CTV, streaming and YouTube count as Video. */
+export function mediaOf(ad: Pick<AdRecord, "platform" | "adType" | "placement">): Media {
+  if (/audio|podcast|radio/i.test(`${ad.platform} ${ad.adType ?? ""} ${ad.placement}`)) return "Audio";
+  const k = formatKind(ad);
+  return k === "OOH" ? "OOH" : k === "Static" ? "Static" : "Video";
+}

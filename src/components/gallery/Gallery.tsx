@@ -6,7 +6,7 @@ import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePoi
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
-import { FormatIcon, PlatformBadge, StatusChip } from "@/components/ads/badges";
+import { FormatIcon, MEDIA, PlatformBadge, StatusChip, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
 import { distinct, filterAds, sortAds } from "@/lib/ads/query";
@@ -81,6 +81,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
   const [q, setQ] = useState(initialFilters.q ?? "");
   const [platform, setPlatform] = useState(initialFilters.platform ?? "");
   const [status, setStatusFilter] = useState(initialFilters.status ?? "");
+  const [media, setMedia] = useState("");
   const [persona, setPersona] = useState("");
   const [funnel, setFunnel] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -93,14 +94,14 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
   }, [ads]);
 
   const shown = useMemo(() => {
-    const filtered = filterAds(ads, { q, platform: platform || undefined, status: (status || undefined) as AdStatus | undefined, persona: persona || undefined, funnel: funnel || undefined });
+    const filtered = filterAds(media ? ads.filter((a) => mediaOf(a) === media) : ads, { q, platform: platform || undefined, status: (status || undefined) as AdStatus | undefined, persona: persona || undefined, funnel: funnel || undefined });
     if (sort === "ctr") return [...filtered].sort((a, b) => (stats[b.name]?.ctr ?? -1) - (stats[a.name]?.ctr ?? -1));
     if (sort === "impressions") return [...filtered].sort((a, b) => (stats[b.name]?.impressions ?? -1) - (stats[a.name]?.impressions ?? -1));
     return sortAds(filtered, sort as SortKey);
-  }, [ads, q, platform, status, persona, funnel, sort, stats]);
+  }, [ads, q, platform, media, status, persona, funnel, sort, stats]);
 
-  const filtersActive = !!(q || platform || status || persona || funnel);
-  const clear = () => { setQ(""); setPlatform(""); setStatusFilter(""); setPersona(""); setFunnel(""); setLimit(PAGE); };
+  const filtersActive = !!(q || platform || media || status || persona || funnel);
+  const clear = () => { setQ(""); setPlatform(""); setMedia(""); setStatusFilter(""); setPersona(""); setFunnel(""); setLimit(PAGE); };
   const visible = shown.slice(0, limit);
   const toggle = (name: string) => setPicked((s) => { const n = new Set(s); if (n.has(name)) n.delete(name); else n.add(name); return n; });
   const exportHref = `/export?ads=${encodeURIComponent([...picked].slice(0, 60).join(","))}`;
@@ -117,6 +118,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
           <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Ad or concept" className={`${selectCls} w-48 pl-8`} /></span>
         </label>
         <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className="text-xs font-medium text-brand-neutral-650">Media<select value={media} onChange={(e) => { setMedia(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Status<select value={status} onChange={(e) => { setStatusFilter(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Persona<select value={persona} onChange={(e) => { setPersona(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Funnel<select value={funnel} onChange={(e) => { setFunnel(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
