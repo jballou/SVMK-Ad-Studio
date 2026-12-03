@@ -99,3 +99,18 @@ export async function driveThumbnail(id: string, size = 640): Promise<{ bytes: U
     friendly(e);
   }
 }
+
+export interface FoundFile { id: string; name: string; mimeType: string; modifiedTime?: string }
+
+/** Image and video files whose name contains the concept (every size and month), across the drives the connected account can see. */
+export async function findCreativeFiles(conceptKey: string): Promise<FoundFile[]> {
+  const c = await client();
+  const esc = conceptKey.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const q = encodeURIComponent(`name contains '${esc}' and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')`);
+  try {
+    const r = await c.request<{ files?: FoundFile[] }>({ url: `${API}?q=${q}&fields=files(id,name,mimeType,modifiedTime)&pageSize=200&corpora=allDrives&includeItemsFromAllDrives=true&${COMMON}` });
+    return r.data.files ?? [];
+  } catch (e) {
+    friendly(e);
+  }
+}

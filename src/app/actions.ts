@@ -12,7 +12,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
-import { importCalendar, importDamAds, importLandingPages, importCampaignIndex } from "@/lib/db/dam";
+import { importCalendar, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -440,4 +440,16 @@ export async function importCampaignIndexAction(rows: unknown) {
   const res = await importCampaignIndex(await getDb(), damIndexInput.parse(rows));
   revalidatePath("/", "layout");
   return { ...res, adsMissing: res.adsMissing.slice(0, 20) };
+}
+
+/** One slice of "find the pictures in Drive"; the page calls it again with `nextAfter` until `done`. */
+export async function findDrivePicturesAction(afterId: number) {
+  const { findCreativeFiles } = await import("@/lib/import/drive");
+  try {
+    const res = await attachDrivePictures(await getDb(), findCreativeFiles, z.number().int().min(0).parse(afterId));
+    if (res.found) revalidatePath("/", "layout");
+    return { ok: true as const, ...res };
+  } catch (e) {
+    return { ok: false as const, error: (e as { status?: number }).status === 503 ? "Connect Google Drive under Settings first." : "Drive didn't respond. Try again in a moment." };
+  }
 }

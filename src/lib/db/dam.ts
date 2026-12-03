@@ -141,3 +141,34 @@ export function groupByCampaign(index: CampaignIndexRow[], ads: { name: string; 
   }
   return [...out.values()];
 }
+
+/** The file for one size of a concept: its name ends `_{W}x{H}` before the extension; the newest wins. */
+export function pickFile<F extends { name: string; modifiedTime?: string }>(files: F[], w: number, h: number): F | undefined {
+  const re = new RegExp(`[_\\s-]${w}\\s?x\\s?${h}(\\.[a-z0-9]+)?$`, "i");
+  return files.filter((f) => re.test(f.name)).sort((a, b) => (b.modifiedTime ?? "").localeCompare(a.modifiedTime ?? ""))[0];
+}
+
+export interface PictureSearch { searched: number; found: number; done: boolean; nextAfter: number }
+
+/** Looks up Drive files for creatives that have no picture yet, a slice of concepts at a time (`afterConceptId` is the cursor). `search` finds a concept's files (injectable for tests). */
+export async function attachDrivePictures(db: Db, search: (conceptKey: string) => Promise<{ id: string; name: string; modifiedTime?: string }[]>, afterConceptId = 0, concepts = 25): Promise<PictureSearch> {
+  const missing = sql`${t.creatives.imageUrl} is null and exists (select 1 from ${t.ads} where ${t.ads.creativeId} = ${t.creatives.id} and ${t.ads.isSample} = false)`;
+  const ids = (await db.selectDistinct({ id: t.creatives.conceptId }).from(t.creatives).where(sql`${missing} and ${t.creatives.conceptId} > ${afterConceptId}`).orderBy(t.creatives.conceptId).limit(concepts)).map((r) => r.id);
+  if (!ids.length) return { searched: 0, found: 0, done: true, nextAfter: afterConceptId };
+  const rows = await db.select({ id: t.creatives.id, w: t.creatives.width, h: t.creatives.height, conceptId: t.creatives.conceptId, key: t.concepts.conceptKey })
+    .from(t.creatives).innerJoin(t.concepts, eq(t.concepts.id, t.creatives.conceptId)).where(sql`${missing} and ${inArray(t.creatives.conceptId, ids)}`);
+  const byConcept = new Map<number, typeof rows>();
+  for (const r of rows) byConcept.set(r.conceptId, [...(byConcept.get(r.conceptId) ?? []), r]);
+  let found = 0;
+  await Promise.all([...byConcept.values()].map(async (group) => {
+    const files = await search(group[0].key);
+    for (const c of group) {
+      const f = pickFile(files, c.w, c.h);
+      if (!f) continue;
+      found += 1;
+      await db.update(t.creatives).set({ imageUrl: driveThumb(f.id) }).where(eq(t.creatives.id, c.id));
+      await db.update(t.ads).set({ driveFileId: sql`coalesce(${t.ads.driveFileId}, ${f.id})`, fileUrl: sql`coalesce(${t.ads.fileUrl}, ${"https://drive.google.com/file/d/" + f.id + "/view"})` }).where(eq(t.ads.creativeId, c.id));
+    }
+  }));
+  return { searched: rows.length, found, done: false, nextAfter: Math.max(...ids) };
+}

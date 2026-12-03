@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
-import { coverage, groupByCampaign, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
+import { attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
 import { listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -101,5 +101,20 @@ describe("Campaign Index", () => {
     expect(g.rows[0].ads[0].sizes).toBe(2);
     expect(g.rows[0].ads[0].cover.imageUrl).toBe("/api/drive/abc");
     expect(g.rows[0].missing).toBe(1);
+  });
+});
+
+describe("Drive picture lookup", () => {
+  it("picks the newest file for a size and attaches it to creatives without a picture", async () => {
+    const f: { name: string; modifiedTime?: string }[] = [{ name: "SS_Gen Biz_US_LI_P2T_Static_PicLookup112026_1200x1200.png", modifiedTime: "2026-10-01" }, { name: "SS_Gen Biz_US_LI_P2T_Static_PicLookup112026_1200x1200.png", modifiedTime: "2026-11-01" }, { name: "x_PicLookup112026_1200x628.png" }];
+    expect(pickFile(f, 1200, 1200)?.modifiedTime).toBe("2026-11-01");
+    expect(pickFile(f, 300, 250)).toBeUndefined();
+    await importDamAds(db, [{ name: "PicLookup112026_1200x1200", conceptKey: "PicLookup", platform: "linkedin", width: 1200, height: 1200, adType: "image", status: "live", tags: { persona: [], source: "dam" } }]);
+    const r1 = await attachDrivePictures(db, async () => [{ id: "FILEID12345678", name: "SS_x_PicLookup112026_1200x1200.png" }]);
+    expect(r1.found).toBe(1);
+    const ad = (await listAds(db)).find((a) => a.name === "PicLookup112026_1200x1200")!;
+    expect(ad.imageUrl).toBe("/api/drive/FILEID12345678");
+    expect(ad.fileUrl).toContain("FILEID12345678");
+    expect((await attachDrivePictures(db, async () => [], r1.nextAfter)).done).toBe(true);
   });
 });
