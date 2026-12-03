@@ -72,6 +72,8 @@ function Fit({ ad, height }: { ad: AdRecord; height: number }) {
   return <div style={{ width: `min(100%, ${Math.round(height * r)}px)` }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
 }
 
+const card = (selected: boolean) => `rounded-loose border bg-white transition-colors ${selected ? "border-ink ring-1 ring-ink" : "border-brand-neutral-200 hover:border-brand-green-500"}`;
+
 export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>("grid");
@@ -144,10 +146,10 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
       {view === "grid" && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {visible.map((ad) => (
-            <li key={ad.id} className="group flex flex-col gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+            <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
               <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
                 <Link href={`/gallery/${ad.name}`} className="flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" aria-label={`Open ${ad.name}`}><Fit ad={ad} height={192} /></Link>
-                <span className="absolute left-2 top-2 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">{pick(ad)}</span>
+                <span className={`absolute left-2 top-2 ${picked.has(ad.name) ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"}`}>{pick(ad)}</span>
               </div>
               <div className="min-w-0 space-y-2">
                 <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
@@ -163,7 +165,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
       {view === "gallery" && (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((ad) => (
-            <li key={ad.id} className="flex flex-col gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+            <li key={ad.id} className={`flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
               <div className="flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><Link href={`/gallery/${ad.name}`} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={260} /></Link></div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
