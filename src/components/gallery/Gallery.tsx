@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, Search, X } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
+import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
 import { FormatIcon, PlatformBadge, StatusChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
@@ -128,8 +129,9 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
 
       <div className="flex min-h-9 flex-wrap items-center gap-4">
         <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length} of {ads.length} ads</p>
+        <div className="ml-auto"><Reload /></div>
         {picked.size > 0 && (
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <span className="text-sm text-brand-neutral-750">{picked.size} selected</span>
             <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
             <Button size="sm" asChild><Link href={exportHref}><Download /> Export</Link></Button>

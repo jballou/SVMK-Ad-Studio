@@ -18,7 +18,12 @@ export const metadata = { title: "Ad gallery · Ad Studio" };
 
 function ViewTabs({ view }: { view: "all" | "campaigns" }) {
   const item = (href: string, label: string, on: boolean) => <Link href={href} aria-current={on ? "page" : undefined} className="seg-item">{label}</Link>;
-  return <nav suppressHydrationWarning aria-label="Gallery view" className="seg seg-md mb-4 w-fit">{item("/gallery", "All ads", view === "all")}{item("/gallery?view=campaigns", "By campaign", view === "campaigns")}</nav>;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+      <nav suppressHydrationWarning aria-label="Gallery view" className="seg seg-md w-fit">{item("/gallery", "All ads", view === "all")}{item("/gallery?view=campaigns", "By campaign", view === "campaigns")}</nav>
+      {view === "campaigns" && <Reload />}
+    </div>
+  );
 }
 
 async function Content({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
@@ -37,7 +42,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ q?: string; s
 export default function GalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
   return (
     <>
-      <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." actions={<Reload />} />
+      <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." />
       <Loadable>
         <Content searchParams={searchParams} />
       </Loadable>

@@ -31,7 +31,7 @@ export function Reload() {
   return (
     <div className="flex items-center gap-4">
       {state.text && <span className="text-sm text-muted" role="status">{state.text}</span>}
-      <button type="button" onClick={run} disabled={state.working} className="btn btn-md btn-secondary">{state.working ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />} Reload</button>
+      <button type="button" onClick={run} disabled={state.working} className="btn btn-sm btn-ghost">{state.working ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />} Reload</button>
     </div>
   );
 }
