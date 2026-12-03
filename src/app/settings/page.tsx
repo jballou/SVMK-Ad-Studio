@@ -1,63 +1,79 @@
-import { Chip } from "@/components/ui/chip";
-import type { ChipVariant } from "@/components/ui/chip";
-import { Loadable } from "@/components/ui/loadable";
-import { Card } from "@/components/ui/primitives";
+import Link from "next/link";
 import { connection } from "next/server";
-import { driveConfigured } from "@/lib/import/drive";
+import { getDb } from "@/db";
+import { Chip } from "@/components/ui/chip";
+import { Card } from "@/components/ui/primitives";
+import { Loadable } from "@/components/ui/loadable";
+import { Reload } from "@/components/gallery/FindPictures";
+import { ImportDam } from "@/components/settings/ImportDam";
+import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
+import { listCampaignIndex, listCampaignPlans, listLandingPages } from "@/lib/db/dam";
+import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
+import { driveConfigured } from "@/lib/import/drive";
+import { fmtCompact, fmtDate, fmtInt } from "@/lib/format";
 
-export const metadata = { title: "Integrations · Ad Studio" };
+export const metadata = { title: "Data management · Ad Studio" };
 
-type Status = "connected" | "pending" | "off";
-const INTEGRATIONS: { name: string; blurb: string; status: Status; detail: string; needs?: string[] }[] = [
-  { name: "Figma", blurb: "Reads template frames and exports PNGs.", status: "connected", detail: "Connected with a personal access token (read only). Token is stored server-side." },
-  { name: "Google Sheets", blurb: "Reads copy decks.", status: "connected", detail: "Service account shared on 6 spreadsheets." },
-  { name: "Meta Marketing API", blurb: "Performance for Facebook, Instagram and Threads.", status: "off", detail: "Not connected.", needs: ["A Meta developer app attached to the company Business Manager", "A system user with the ad accounts assigned", "A system-user token with ads_read", "Business verification, if Meta prompts for it"] },
-  { name: "LinkedIn Marketing API", blurb: "Performance for LinkedIn campaigns.", status: "pending", detail: "Advertising API access requested; waiting on approval (can take weeks).", needs: ["A developer app linked to the company page", "The Advertising API product approved", "Scopes r_ads and r_ads_reporting", "Account Viewer or Manager role on the ad account"] },
-  { name: "Google Ads API", blurb: "Performance for Display campaigns.", status: "off", detail: "Not connected.", needs: ["A developer token from the manager (MCC) account", "An OAuth client in Google Cloud", "Customer IDs and the MCC login-customer-id", "Read-only access"] },
-  { name: "Newsletter partners", blurb: "Placement reports.", status: "off", detail: "No API. Upload the partner's CSV on the Scorecards page.", needs: ["Ask each partner for a recurring CSV or email report", "Make sure the ad name appears in the report"] },
-];
-
-const BADGE: Record<Status, { v: ChipVariant; label: string }> = { connected: { v: "completed", label: "Connected" }, pending: { v: "pending", label: "Pending approval" }, off: { v: "information", label: "Not connected" } };
-
-async function GoogleDrive({ flag }: { flag?: string }) {
-  await connection();
-  const person = await getDriveConnection();
-  const ready = driveConfigured() || (oauthConfigured() && !!person);
-  const msg: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Both Drive and Sheets permissions are needed. Tick them and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
+function Facts({ items }: { items: { label: string; value: string; note?: string }[] }) {
   return (
-    <Card title="Google Drive" description="Shows ad creative pictures in the gallery." actions={<Chip variant={ready ? "completed" : "information"} chevron={false} className="!px-2 !py-0 !text-xs">{ready ? "Connected" : "Not connected"}</Chip>}>
-      <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading Drive as ${person.email} until a service account is set up.` : "Connect your Google account to read Drive until a service account is set up. Only files you can open appear."}</p>
-      {flag && msg[flag] && <p className="mt-2 text-sm" role="status">{msg[flag]}</p>}
-      {!driveConfigured() && <a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a>}
-    </Card>
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((i) => (
+        <div key={i.label} className="rounded-tight bg-brand-neutral-100 p-4">
+          <dt className="text-xs text-muted">{i.label}</dt>
+          <dd className="text-2xl font-semibold tabular-nums text-ink">{i.value}</dd>
+          {i.note && <dd className="text-xs text-muted">{i.note}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 
-async function GoogleDriveWrap({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
-  return <GoogleDrive flag={(await searchParams).google} />;
-}
+async function Content() {
+  await connection();
+  const ws = await loadWorkspace();
+  const db = ws.db ?? (await getDb());
+  const [index, plans, pages, person] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), oauthConfigured() ? getDriveConnection() : null]);
+  const ads = ws.ads.filter((a) => !a.isSample);
+  const withPicture = ads.filter((a) => a.imageUrl).length;
+  const days = new Set(ws.daily.map((p) => p.day));
+  const first = [...days].sort()[0];
+  const hasData = ws.asOf !== "0000-00-00";
+  const adsWithData = new Set(ws.daily.map((p) => p.adName)).size;
+  const connected = driveConfigured() || !!person;
 
-export default function Integrations({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   return (
-    <div className="space-y-4">
-      <Loadable><GoogleDriveWrap searchParams={searchParams} /></Loadable>
-      <p className="text-sm text-brand-neutral-650">Until a platform API is approved, upload its CSV export on the Scorecards page; it uses the same schema.</p>
-      <ul className="grid gap-4 lg:grid-cols-2">
-        {INTEGRATIONS.map((i) => (
-          <li key={i.name}>
-            <Card title={i.name} description={i.blurb} actions={<Chip variant={BADGE[i.status].v} chevron={false} className="!px-2 !py-0 !text-xs">{BADGE[i.status].label}</Chip>}>
-              <p className="text-sm text-brand-neutral-750">{i.detail}</p>
-              {i.needs && (
-                <details className="mt-4 text-sm">
-                  <summary className="cursor-pointer text-xs font-medium text-brand-green-700">What&apos;s needed to connect</summary>
-                  <ul className="mt-2 list-disc space-y-0 pl-4 text-brand-neutral-750">{i.needs.map((n) => <li key={n}>{n}</li>)}</ul>
-                </details>
-              )}
-            </Card>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-8">
+      <Card title="Performance data" description="Platform exports (CSV) with one row per ad per day. Ads in the file are matched to Ad Studio ads, or created when there's no match." actions={<UploadPerformance />}>
+        <Facts items={[
+          { label: "Latest day", value: hasData ? fmtDate(ws.asOf, { month: "short", day: "numeric" }) : "None", note: hasData ? ws.asOf.slice(0, 4) : "Upload an export to begin" },
+          { label: "Days covered", value: fmtInt(days.size), note: first ? `Since ${fmtDate(first, { month: "short", day: "numeric", year: "numeric" })}` : undefined },
+          { label: "Ads with data", value: fmtInt(adsWithData) },
+          { label: "Rows", value: fmtCompact(ws.daily.length) },
+        ]} />
+        <p className="mt-4 text-xs text-muted">LinkedIn Campaign Manager exports are read automatically. Export by day, not as a total, and re-upload any time: days already stored are updated, not doubled.</p>
+      </Card>
+
+      <Card title="Creative library" description="Ads, campaigns and landing pages from the Paid Marketing DAM sheet." actions={<div className="flex items-center gap-2"><Reload /><ImportDam /></div>}>
+        <Facts items={[
+          { label: "Ads", value: fmtInt(ads.length), note: ws.ads.length > ads.length ? `${fmtInt(ws.ads.length - ads.length)} sample ads hidden from this count` : undefined },
+          { label: "With a picture", value: fmtInt(withPicture), note: ads.length ? `${Math.round((withPicture / ads.length) * 100)}% of ads` : undefined },
+          { label: "Campaign Index rows", value: fmtInt(index.length) },
+          { label: "Calendar rows · landing pages", value: `${fmtInt(plans.length)} · ${fmtInt(pages.length)}` },
+        ]} />
+        <p className="mt-4 text-xs text-muted">Reload reads the sheet through Google, then looks in Drive for any ad still without a picture. Use the CSV import for the calendar and landing pages, or when Google isn&apos;t connected.</p>
+      </Card>
+
+      <Card title="Google" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Link href="/settings/integrations" className="btn btn-sm btn-ghost">Manage</Link>}>
+        <div className="flex flex-wrap items-center gap-4">
+          <Chip variant={connected ? "completed" : "information"} chevron={false} className="!px-2 !py-2 !text-xs [&_svg]:!size-3">{connected ? "Connected" : "Not connected"}</Chip>
+          <span className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect Google under Integrations to load pictures and reload from the sheet."}</span>
+        </div>
+      </Card>
     </div>
   );
+}
+
+export default function DataManagement() {
+  return <Loadable><Content /></Loadable>;
 }
