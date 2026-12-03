@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { adName, checkFields, checkFile, fileName, type AssetFields } from "./naming";
+
+const f: AssetFields = { ssScs: "SS", icp: "Gen Biz", geo: "US", platform: "LI", funnel: "Interest", format: "Static", contentTag: "", creativeName: "IntuitiveMeetsPowerful", month: "11", year: "2024", campaign: "Gen Biz M/BOF Refresh", status: "Archived" };
+
+describe("asset naming", () => {
+  it("matches the sheet's File Name and Ad Name formulas", () => {
+    expect(adName(f)).toBe("IntuitiveMeetsPowerful112024");
+    expect(fileName(f, { size: "1200x1200" })).toBe("SS_Gen Biz_US_LI_Interest_Static_IntuitiveMeetsPowerful112024_1200x1200");
+  });
+  it("glues the content tag to the creative name and puts the slide before the size", () => {
+    const c = { ...f, contentTag: "500", format: "Carousel", creativeName: "PeoplePowered" };
+    expect(adName(c)).toBe("500PeoplePowered112024");
+    expect(fileName(c, { size: "1200X1200".toLowerCase(), slide: "C2" })).toBe("SS_Gen Biz_US_LI_Interest_Carousel_500PeoplePowered112024_C2_1200x1200");
+  });
+  it("flags what the sheet let through", () => {
+    expect(checkFields(f)).toEqual([]);
+    expect(checkFields({ ...f, creativeName: "Connect B", campaign: "" })).toHaveLength(2);
+    expect(checkFile(f, { size: "16:9", link: "x" })).toEqual(["Size must be pixels like 1200x628, not a ratio."]);
+    expect(checkFile({ ...f, format: "Carousel" }, { size: "1200x1200", link: "x" })).toEqual(["Pick the slide for a carousel."]);
+  });
+});

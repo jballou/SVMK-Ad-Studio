@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ClipboardCheck, Database, Gauge, LayoutTemplate, Layers, PlugZap, Tags, Users, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Database, FolderInput, Gauge, LayoutTemplate, Layers, PlugZap, Tags, Users, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { database: Database, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users };
+const ICONS: Record<string, LucideIcon> = { database: Database, assets: FolderInput, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users };
 export interface StripTab { href: string; label: string; icon: keyof typeof ICONS }
 
 function List({ tabs, label, pathname }: { tabs: StripTab[]; label: string; pathname: string }) {

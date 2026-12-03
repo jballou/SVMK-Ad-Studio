@@ -498,3 +498,42 @@ export async function syncVideoFolderAction(input?: string) {
     return { ok: false as const, error: status === 503 ? "Connect Google Drive under Integrations first." : e instanceof Error && status && status < 500 ? e.message : "Couldn't read the folder. Try again in a moment." };
   }
 }
+
+/** Adds ads from the Asset management form: the same path as a sheet row, so names, tags and pictures work identically. */
+export async function createAssetsAction(fields: import("@/lib/assets/naming").AssetFields, files: import("@/lib/assets/naming").AssetFile[]) {
+  try {
+    const { checkFields, checkFile, fileName, adName } = await import("@/lib/assets/naming");
+    const { parseDriveId } = await import("@/lib/import/drive");
+    const { parseAdRepository } = await import("@/lib/import/dam");
+    const problems = checkFields(fields);
+    if (!files.length) problems.push("Add at least one file.");
+    files.forEach((f, i) => { for (const p of checkFile(fields, f)) problems.push(`File ${i + 1}: ${p}`); });
+    const ids = files.map((f) => parseDriveId(f.link));
+    ids.forEach((id, i) => { if (files[i].link.trim() && !id) problems.push(`File ${i + 1}: that isn't a Drive link.`); });
+    const names = files.map((f) => fileName(fields, f));
+    names.forEach((n, i) => { if (names.indexOf(n) !== i) problems.push(`File ${i + 1}: the same name as an earlier row (${n}).`); });
+    if (problems.length) return { ok: false as const, errors: problems };
+
+    const db = await getDb();
+    const adNames = [...new Set(files.map((f) => `${adName(fields)}_${f.size.trim().toLowerCase()}`))];
+    if (adNames.length) {
+      const { inArray } = await import("drizzle-orm");
+      const { ads } = await import("@/db/schema");
+      const taken = await db.select({ n: ads.name }).from(ads).where(inArray(ads.name, adNames));
+      if (taken.length) return { ok: false as const, errors: taken.map((t) => `${t.n} already exists.`) };
+    }
+    const rows = files.map((f, i) => ({
+      "SS/SCS": fields.ssScs, ICP: fields.icp, Geo: fields.geo, Platform: fields.platform, Funnel: fields.funnel, Format: fields.format,
+      "Content Tag": fields.contentTag.trim(), CreativeName: fields.creativeName.trim(), "Slide # (Carousel Only)": f.slide ?? "", Month: fields.month, Year: fields.year,
+      Size: f.size.trim().toLowerCase(), "File Name": names[i], "Ad Name": adName(fields), "Link to SRT": f.srtLink?.trim() ?? "", "Campaign Name": fields.campaign.trim(), Status: fields.status,
+    }));
+    const links = new Map(names.map((n, i) => [n.toLowerCase(), ids[i]!] as const));
+    const parsed = parseAdRepository(rows, links);
+    if (!parsed.ads.length) return { ok: false as const, errors: parsed.skipped.map((s) => `${s.name}: ${s.reason}`) };
+    const r = await importDamAds(db, parsed.ads);
+    revalidatePath("/", "layout");
+    return { ok: true as const, created: r.created, names: parsed.ads.map((a) => a.name) };
+  } catch {
+    return { ok: false as const, errors: ["Couldn't save those. Try again in a moment."] };
+  }
+}
