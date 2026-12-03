@@ -5,6 +5,7 @@ import type { PlatformKey } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
 import type { AdRecord } from "@/lib/ads/types";
+import { Tip } from "@/components/ui/tip";
 
 const STATUS: Record<AdStatus, { variant: ChipVariant; label: string }> = {
   live: { variant: "completed", label: "Live" },
@@ -39,10 +40,12 @@ export function TooEarlyChip({ className }: { className?: string }) {
 
 export function PlatformBadge({ platform }: { platform: PlatformKey }) {
   return (
-    <span className="inline-flex items-center gap-2 text-xs font-medium text-brand-neutral-700">
-      <span aria-hidden className="size-2 rounded-round" style={{ background: PLATFORM_COLOR[platform] }} />
-      {PLATFORM_LABEL[platform]}
-    </span>
+    <Tip label={`Channel: ${PLATFORM_LABEL[platform] ?? platform}`}>
+      <span className="inline-flex items-center gap-2 text-xs font-medium text-brand-neutral-700">
+        <span aria-hidden className="size-2 rounded-round" style={{ background: PLATFORM_COLOR[platform] }} />
+        {PLATFORM_LABEL[platform] ?? platform}
+      </span>
+    </Tip>
   );
 }
 
@@ -62,5 +65,5 @@ export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement
 export function FormatIcon({ ad }: { ad: Pick<AdRecord, "platform" | "adType" | "placement"> }) {
   const kind = formatKind(ad);
   const Icon = FORMAT_ICON[kind];
-  return <span title={kind} className="inline-flex items-center text-brand-neutral-650"><Icon aria-hidden className="size-4" /><span className="sr-only">{kind}</span></span>;
+  return <Tip label={`Ad type: ${kind}`} className="text-brand-neutral-650"><Icon aria-hidden className="size-4" /><span className="sr-only">{kind}</span></Tip>;
 }

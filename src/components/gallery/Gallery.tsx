@@ -2,18 +2,39 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Download, LayoutGrid, List, Rows3, Search, X } from "lucide-react";
+import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, Search, X } from "lucide-react";
+import { Tip } from "@/components/ui/tip";
 import { AdArt } from "@/components/ads/AdArt";
 import { FormatIcon, PlatformBadge, StatusChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
 import { distinct, filterAds, sortAds } from "@/lib/ads/query";
 import { STATUSES, type AdRecord, type AdStatus, type SortKey, type ViewMode } from "@/lib/ads/types";
-import { fmtCompact, fmtDate, fmtPct } from "@/lib/format";
+import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 
 export interface AdStat {
   impressions: number;
   ctr?: number;
+  spend?: number;
+  conversions?: number;
+}
+
+/** The numbers on a card, each with its own icon and a hover label. */
+function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
+  const items = [
+    { Icon: Eye, label: "Impressions", value: stat ? fmtCompact(stat.impressions) : "—" },
+    { Icon: MousePointerClick, label: "Click-through rate (CTR)", value: fmtPct(stat?.ctr) },
+    { Icon: Banknote, label: "Spend", value: stat?.spend === undefined ? "—" : fmtMoney(stat.spend) },
+    { Icon: Form, label: "Conversions (MQL)", value: stat?.conversions === undefined ? "—" : fmtCompact(stat.conversions) },
+    { Icon: ImageUpscale, label: resizes === 1 ? "1 other size of this ad" : `${resizes} other sizes of this ad`, value: String(resizes) },
+  ];
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-brand-neutral-750">
+      {items.map(({ Icon, label, value }) => (
+        <li key={label}><Tip label={label}><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 text-brand-neutral-650" /><span className="tabular-nums"><span className="sr-only">{label}: </span>{value}</span></span></Tip></li>
+      ))}
+    </ul>
+  );
 }
 
 const PAGE = 48;
@@ -44,6 +65,12 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
   return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
 }
 
+/** The ad as large as the well allows: as wide as the well, unless that would make it taller than `height`. */
+function Fit({ ad, height }: { ad: AdRecord; height: number }) {
+  const r = ad.width / ad.height;
+  return <div style={{ width: `min(100%, ${Math.round(height * r)}px)` }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
+}
+
 export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>("grid");
@@ -55,6 +82,12 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
   const [funnel, setFunnel] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  const resizes = useMemo(() => {
+    const sizes = new Map<string, Set<string>>();
+    for (const a of ads) { const k = `${a.conceptKey}|${a.platform}`; sizes.set(k, (sizes.get(k) ?? new Set()).add(`${a.width}x${a.height}`)); }
+    return (a: AdRecord) => Math.max(0, (sizes.get(`${a.conceptKey}|${a.platform}`)?.size ?? 1) - 1);
+  }, [ads]);
 
   const shown = useMemo(() => {
     const filtered = filterAds(ads, { q, platform: platform || undefined, status: (status || undefined) as AdStatus | undefined, persona: persona || undefined, funnel: funnel || undefined });
@@ -110,15 +143,16 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {visible.map((ad) => (
             <li key={ad.id} className="group flex flex-col gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
-              <div className="relative flex h-36 items-center justify-center rounded-tight bg-brand-neutral-100 p-2">
-                <Link href={`/gallery/${ad.name}`} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={110} /></Link>
+              <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
+                <Link href={`/gallery/${ad.name}`} className="flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" aria-label={`Open ${ad.name}`}><Fit ad={ad} height={192} /></Link>
                 <span className="absolute left-2 top-2 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">{pick(ad)}</span>
               </div>
               <div className="min-w-0 space-y-2">
                 <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
               </div>
-              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><span className="text-xs tabular-nums text-brand-neutral-650">{fmtPct(stats[ad.name]?.ctr)}</span></div>
+              <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
+              <div className="mt-auto"><StatusChip status={ad.status} /></div>
             </li>
           ))}
         </ul>

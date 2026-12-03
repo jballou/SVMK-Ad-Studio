@@ -30,7 +30,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ q?: string; s
     return <><ViewTabs view="campaigns" /><CampaignGallery groups={groupByCampaign(index, ws.ads)} /></>;
   }
   const stats: Record<string, AdStat> = {};
-  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr };
+  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, conversions: t.conversions };
   return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} /><Gallery initial={ws.ads} stats={stats} initialFilters={params} /></>;
 }
 
