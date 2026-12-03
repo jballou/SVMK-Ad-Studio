@@ -124,6 +124,8 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     const year = get(r, "Year");
     const base = get(r, "Ad Name").replace(/\s+/g, "") || (/^\d{2}$/.test(month) && /^\d{4}$/.test(year) ? `${creative}${month}${year}` : creative);
     const name = `${base}_${w}x${h}`;
+    // "101GoodCompany102026" -> concept "101GoodCompany" (the same key a LinkedIn export name yields).
+    const conceptKey = /^.+\d{6}$/.test(base) ? base.slice(0, -6) : `${get(r, "Content Tag")}${creative}`;
     const id = files.get(fileName.toLowerCase());
     const slideNo = Number(get(r, "Slide # (Carousel Only)")) || undefined;
 
@@ -138,7 +140,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     const launched = parseDate(get(r, "Date Launched")) ?? (/^\d{2}$/.test(month) && /^\d{4}$/.test(year) && status !== "draft" ? `${year}-${month}-01` : undefined);
     const srt = get(r, "Link to SRT");
     byName.set(name, {
-      name, conceptKey: creative, platform: platformKeyFor(get(r, "Platform")), width: w, height: h,
+      name, conceptKey, platform: platformKeyFor(get(r, "Platform")), width: w, height: h,
       adType: adTypeFor(get(r, "Format")), stage: stageFor(funnel), geo: GEOS.has(geoRaw) ? geoRaw : undefined, status,
       launchedAt: launched, pausedAt: parseDate(get(r, "Date Paused")),
       campaign: get(r, "Campaign Name") || undefined, contentTag: get(r, "Content Tag") || undefined,

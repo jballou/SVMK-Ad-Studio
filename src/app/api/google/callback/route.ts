@@ -1,4 +1,4 @@
-import { DRIVE_SCOPE, getDriveConnection, oauthClient, saveDriveConnection } from "@/lib/google/oauth";
+import { DRIVE_SCOPE, SHEETS_SCOPE, getDriveConnection, oauthClient, saveDriveConnection } from "@/lib/google/oauth";
 
 /** GET: Google sends the person back here with a one-time code. */
 export async function GET(req: Request) {
@@ -11,7 +11,8 @@ export async function GET(req: Request) {
   try {
     const client = oauthClient(`${url.origin}/api/google/callback`);
     const { tokens } = await client.getToken(code);
-    if (!(tokens.scope ?? "").split(" ").includes(DRIVE_SCOPE)) return done("partial");
+    const granted = (tokens.scope ?? "").split(" ");
+    if (![DRIVE_SCOPE, SHEETS_SCOPE].every((x) => granted.includes(x))) return done("partial");
     const info = tokens.id_token ? await client.verifyIdToken({ idToken: tokens.id_token, audience: process.env.GOOGLE_CLIENT_ID }) : null;
     const email = info?.getPayload()?.email ?? "";
     if (!email.endsWith("@surveymonkey.com")) return done("wrong-account");

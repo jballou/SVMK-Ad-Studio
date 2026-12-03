@@ -37,10 +37,10 @@ function credentials(): { client_email: string; private_key: string } | null {
 export const driveConfigured = () => !!credentials();
 export const driveServiceEmail = () => credentials()?.client_email;
 
-async function client() {
+export async function client() {
   const creds = credentials();
   // A service account is the real setup; until it exists, a connected person's Google account stands in.
-  if (creds) return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive.readonly"] }).getClient();
+  if (creds) return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/spreadsheets.readonly"] }).getClient();
   const person = await oauthDriveClient();
   if (person) return person;
   throw new AssetError("Google Drive isn't connected yet. Connect it under Settings, or add GOOGLE_SERVICE_ACCOUNT_JSON.", 503);

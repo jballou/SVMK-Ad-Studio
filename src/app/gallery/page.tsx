@@ -11,7 +11,7 @@ import { CampaignGallery } from "@/components/gallery/CampaignGallery";
 import { EmptyState } from "@/components/ui/primitives";
 import { ImportDam } from "@/components/settings/ImportDam";
 import Link from "next/link";
-import { FindPictures } from "@/components/gallery/FindPictures";
+import { Reload } from "@/components/gallery/FindPictures";
 import { Loadable } from "@/components/ui/loadable";
 
 export const metadata = { title: "Ad gallery · Ad Studio" };
@@ -37,7 +37,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ q?: string; s
 export default function GalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
   return (
     <>
-      <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." actions={<FindPictures />} />
+      <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." actions={<Reload />} />
       <Loadable>
         <Content searchParams={searchParams} />
       </Loadable>

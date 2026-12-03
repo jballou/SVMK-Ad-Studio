@@ -12,6 +12,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
+import { parseCampaignIndex } from "@/lib/import/dam";
 import { importCalendar, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
@@ -451,5 +452,25 @@ export async function findDrivePicturesAction(afterId: number) {
     return { ok: true as const, ...res };
   } catch (e) {
     return { ok: false as const, error: (e as { status?: number }).status === 503 ? "Connect Google Drive under Settings first." : "Drive didn't respond. Try again in a moment." };
+  }
+}
+
+/** Reads the DAM sheet through Google (no CSVs): ads with their Drive files, and the Campaign Index. */
+export async function syncDamSheetAction() {
+  try {
+    const { readDamSheet } = await import("@/lib/google/sheets");
+    const sheet = await readDamSheet();
+    const db = await getDb();
+    let created = 0, updated = 0, pictures = 0;
+    for (let i = 0; i < sheet.ads.length; i += 700) {
+      const r = await importDamAds(db, sheet.ads.slice(i, i + 700));
+      created += r.created; updated += r.updated; pictures += r.withThumbnail;
+    }
+    const idx = await importCampaignIndex(db, parseCampaignIndex(sheet.index).rows);
+    revalidatePath("/", "layout");
+    return { ok: true as const, created, updated, pictures, skipped: sheet.skipped.length, campaigns: idx.saved, adsMissing: idx.adsMissing.length };
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    return { ok: false as const, error: status === 503 ? "Connect Google Drive under Settings first." : e instanceof Error && "status" in e && status && status < 500 ? e.message : "Couldn't read the sheet. Try again in a moment." };
   }
 }

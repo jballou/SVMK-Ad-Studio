@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
 import { saveAdTags, updateAdStatus } from "@/app/actions";
-import { Button } from "@/components/ui/button-1";
 import type { AdStatus } from "@/lib/ads/types";
 import type { Taxonomy } from "@/lib/settings";
 import { STATUSES } from "@/lib/ads/types";
@@ -26,7 +25,6 @@ export function StatusControl({ name, status }: { name: string; status: AdStatus
     });
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {status === "paused" && <Button size="md" disabled={pending} onClick={() => set("live")}>Resume ad</Button>}
       <label className="text-xs text-brand-neutral-650">
         <span className="sr-only">Set status</span>
         <select value={status} disabled={pending} onChange={(e) => set(e.target.value as AdStatus)} className="h-8.5 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm capitalize">

@@ -118,3 +118,12 @@ describe("Drive picture lookup", () => {
     expect((await attachDrivePictures(db, async () => [], r1.nextAfter)).done).toBe(true);
   });
 });
+
+describe("concept key from the Ad Name", () => {
+  it("keeps the content tag so it matches performance-export names", () => {
+    const { ads } = parseAdRepository([{ CreativeName: "GoodCompany", "Content Tag": "101", "Ad Name": "101GoodCompany102026", Size: "1200x1200", Month: "10", Year: "2026", Platform: "LI", Status: "Live", "File Name": "f" }], new Map([["f", "ID12345678901"]]));
+    expect(ads[0].conceptKey).toBe("101GoodCompany");
+    expect(ads[0].name).toBe("101GoodCompany102026_1200x1200");
+    expect(ads[0].driveFileId).toBe("ID12345678901");
+  });
+});

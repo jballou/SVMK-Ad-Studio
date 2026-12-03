@@ -24,7 +24,7 @@ async function GoogleDrive({ flag }: { flag?: string }) {
   await connection();
   const person = await getDriveConnection();
   const ready = driveConfigured() || (oauthConfigured() && !!person);
-  const msg: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Drive access wasn't granted. Tick the Drive permission and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
+  const msg: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Both Drive and Sheets permissions are needed. Tick them and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
   return (
     <Card title="Google Drive" description="Shows ad creative pictures in the gallery." actions={<Chip variant={ready ? "completed" : "information"} chevron={false} className="!px-2 !py-0 !text-xs">{ready ? "Connected" : "Not connected"}</Chip>}>
       <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading Drive as ${person.email} until a service account is set up.` : "Connect your Google account to read Drive until a service account is set up. Only files you can open appear."}</p>
