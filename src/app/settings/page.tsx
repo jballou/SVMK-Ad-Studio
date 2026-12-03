@@ -4,6 +4,8 @@ import { getDb } from "@/db";
 import { Chip } from "@/components/ui/chip";
 import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
+import { VideoFolder } from "@/components/settings/VideoFolder";
+import { getVideoLibrary } from "@/lib/db/videos";
 import { Reload } from "@/components/gallery/FindPictures";
 import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
@@ -33,7 +35,7 @@ async function Content() {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
-  const [index, plans, pages, person] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), oauthConfigured() ? getDriveConnection() : null]);
+  const [index, plans, pages, video, person] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
   const days = new Set(ws.daily.map((p) => p.day));
@@ -62,6 +64,11 @@ async function Content() {
           { label: "Calendar rows · landing pages", value: `${fmtInt(plans.length)} · ${fmtInt(pages.length)}` },
         ]} />
         <p className="mt-4 text-xs text-muted">Reload reads the sheet through Google, then looks in Drive for any ad still without a picture. Use the CSV import for the calendar and landing pages, or when Google isn&apos;t connected.</p>
+      </Card>
+
+      <Card title="Video library" description="Videos that aren't ads (brand films, customer stories, social cuts) from a Drive folder. They show in the Video Gallery beside your video, CTV and streaming ads.">
+        <VideoFolder saved={video?.folderId ? `https://drive.google.com/drive/folders/${video.folderId}` : ""} />
+        {video && <p className="mt-4 text-xs text-muted">{fmtInt(video.files.length)} videos in {video.folderName}{video.syncedAt ? `, last read ${fmtDate(video.syncedAt.slice(0, 10), { month: "short", day: "numeric" })}` : ""}. Subfolders are included, three levels deep.</p>}
       </Card>
 
       <Card title="Google" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Link href="/settings/integrations" className="btn btn-sm btn-ghost">Manage</Link>}>

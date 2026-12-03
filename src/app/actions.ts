@@ -474,3 +474,26 @@ export async function syncDamSheetAction() {
     return { ok: false as const, error: status === 503 ? "Connect Google Drive under Settings first." : e instanceof Error && "status" in e && status && status < 500 ? e.message : "Couldn't read the sheet. Try again in a moment." };
   }
 }
+
+/** Saves the Drive folder of non-ad video content (blank clears it) and lists its videos; with no input, refreshes the saved folder. */
+export async function syncVideoFolderAction(input?: string) {
+  try {
+    const { parseDriveId, listVideoFolder } = await import("@/lib/import/drive");
+    const { getVideoLibrary, saveVideoLibrary, clearVideoLibrary } = await import("@/lib/db/videos");
+    const db = await getDb();
+    if (input !== undefined && !input.trim()) {
+      await clearVideoLibrary(db);
+      revalidatePath("/", "layout");
+      return { ok: true as const, cleared: true as const };
+    }
+    const folderId = input !== undefined ? parseDriveId(input) : (await getVideoLibrary(db))?.folderId;
+    if (!folderId) return { ok: false as const, error: input !== undefined ? "That doesn't look like a Drive folder link." : "Add a folder first." };
+    const r = await listVideoFolder(folderId);
+    await saveVideoLibrary(db, { folderId, folderName: r.name, files: r.files, truncated: r.truncated, syncedAt: new Date().toISOString() });
+    revalidatePath("/", "layout");
+    return { ok: true as const, cleared: false as const, name: r.name, count: r.files.length, truncated: r.truncated };
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    return { ok: false as const, error: status === 503 ? "Connect Google Drive under Integrations first." : e instanceof Error && status && status < 500 ? e.message : "Couldn't read the folder. Try again in a moment." };
+  }
+}

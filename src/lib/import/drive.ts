@@ -114,3 +114,38 @@ export async function findCreativeFiles(conceptKey: string): Promise<FoundFile[]
     friendly(e);
   }
 }
+
+export interface VideoFile { id: string; name: string; mimeType: string; modifiedTime?: string; durationMs?: number; width?: number; height?: number; folder: string; link?: string }
+
+/** Every video file in a Drive folder and its subfolders (three levels deep, 500 files at most). */
+export async function listVideoFolder(folderId: string): Promise<{ name: string; files: VideoFile[]; truncated: boolean }> {
+  const c = await client();
+  type Item = { id: string; name: string; mimeType: string; modifiedTime?: string; webViewLink?: string; videoMediaMetadata?: { durationMillis?: string; width?: number; height?: number } };
+  try {
+    const meta = await c.request<{ name: string; mimeType: string }>({ url: `${API}/${encodeURIComponent(folderId)}?fields=name,mimeType&${COMMON}` });
+    if (meta.data.mimeType !== FOLDER) throw new AssetError("That link is a file, not a folder. Paste a Drive folder link.", 400);
+    const files: VideoFile[] = [];
+    let truncated = false;
+    let level: { id: string; path: string }[] = [{ id: folderId, path: "" }];
+    for (let depth = 0; depth < 3 && level.length && !truncated; depth += 1) {
+      const next: { id: string; path: string }[] = [];
+      for (const dir of level) {
+        let token = "";
+        do {
+          const q = encodeURIComponent(`'${dir.id}' in parents and trashed = false and (mimeType contains 'video/' or mimeType = '${FOLDER}')`);
+          const r = await c.request<{ files?: Item[]; nextPageToken?: string }>({ url: `${API}?q=${q}&fields=nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink,videoMediaMetadata(durationMillis,width,height))&pageSize=200&orderBy=name&includeItemsFromAllDrives=true&${COMMON}${token ? `&pageToken=${token}` : ""}` });
+          for (const f of r.data.files ?? []) {
+            if (f.mimeType === FOLDER) next.push({ id: f.id, path: dir.path ? `${dir.path} / ${f.name}` : f.name });
+            else if (files.length < 500) files.push({ id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, durationMs: f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) : undefined, width: f.videoMediaMetadata?.width, height: f.videoMediaMetadata?.height, folder: dir.path, link: f.webViewLink });
+            else truncated = true;
+          }
+          token = r.data.nextPageToken ?? "";
+        } while (token && !truncated);
+      }
+      level = next;
+    }
+    return { name: meta.data.name, files, truncated };
+  } catch (e) {
+    friendly(e);
+  }
+}

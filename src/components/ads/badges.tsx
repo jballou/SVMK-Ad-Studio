@@ -58,7 +58,7 @@ export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement
   if (/ooh|dooh|billboard/.test(p)) return "OOH";
   if (/ctv/.test(p)) return "CTV";
   if (/stream/.test(p)) return "Streaming";
-  if (/video/i.test(ad.adType ?? "")) return "Video";
+  if (/video/i.test(ad.adType ?? "") || ad.platform === "youtube") return "Video";
   return "Static";
 }
 
@@ -67,3 +67,6 @@ export function FormatIcon({ ad }: { ad: Pick<AdRecord, "platform" | "adType" | 
   const Icon = FORMAT_ICON[kind];
   return <Tip label={`Ad type: ${kind}`} className="text-brand-neutral-650"><Icon aria-hidden className="size-4" /><span className="sr-only">{kind}</span></Tip>;
 }
+
+/** Ads that play: video, CTV and streaming (YouTube counts as video). */
+export const isVideoAd = (ad: Pick<AdRecord, "platform" | "adType" | "placement">) => ["Video", "CTV", "Streaming"].includes(formatKind(ad));
