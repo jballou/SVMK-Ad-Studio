@@ -1,10 +1,7 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { Sparkles } from "lucide-react";
 import { AdRow } from "@/components/ads/AdRow";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
-import { Button } from "@/components/ui/button-1";
 import { Chip } from "@/components/ui/chip";
 import { Card, EmptyState, Stat } from "@/components/ui/primitives";
 import { fatigueReport, FATIGUE_THRESHOLDS } from "@/lib/analytics/fatigue";
@@ -66,13 +63,6 @@ async function Content() {
           <ul className="divide-y divide-brand-neutral-150">{old.slice(0, 8).map((a) => <li key={a.id}><AdRow ad={a} right={<span className="text-sm tabular-nums text-brand-neutral-750">{daysLive(a, ws.asOf)} days</span>} /></li>)}</ul>
         </Card>
       )}
-
-      <Card title="Refresh a fatigued concept">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="max-w-xl text-sm text-brand-neutral-650">Start a new batch from the same Figma template with fresh copy to replace the creatives above.</p>
-          <Button asChild><Link href="/batches/new"><Sparkles /> New batch</Link></Button>
-        </div>
-      </Card>
     </div>
   );
 }

@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AlertTriangle, ArrowRight, Trophy } from "lucide-react";
+import { AlertTriangle, Trophy } from "lucide-react";
 import { AdThumb } from "@/components/ads/AdThumb";
 import { BandChip, PlatformBadge, TooEarlyChip } from "@/components/ads/badges";
 import { HBar } from "@/components/charts/HBar";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
-import { Card, DataTable, PageHeader, Stat } from "@/components/ui/primitives";
+import { Card, PageHeader, Stat } from "@/components/ui/primitives";
 import { inRange, pctChange, performanceIndex, rates, shiftDate, sumPoints, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
 import { fatigueReport } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
-import { getChecks, listBatches, periodFor } from "@/lib/db/repo";
+import { getChecks, periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { NoData, noDataReason } from "@/components/ui/no-data";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
@@ -38,7 +38,6 @@ async function Content() {
   const totals = totalsByAd(daily);
   const checks = await getChecks(ws.db, periodFor(today));
   const cards = scoreAll(ads, totals, benchmarks, checks, today, ws.gate);
-  const batches = (await listBatches(ws.db, { includeSample: ws.dummy })).slice(0, 5);
 
   const live = ads.filter((a) => a.status === "live");
   const fatigue = fatigueReport(ads, pointsByAd, asOf);
@@ -153,18 +152,6 @@ async function Content() {
               );
             })}
           </ul>
-        </Card>
-
-        <Card title="Recent batches" actions={<Link href="/batches" className="inline-flex items-center gap-2 text-xs font-medium text-brand-green-600 hover:underline">All batches <ArrowRight className="size-3" aria-hidden /></Link>}>
-          <DataTable caption="Recent batches" columns={[{ label: "Batch" }, { label: "Ads", align: "right" }, { label: "Created" }]}>
-            {batches.map((b) => (
-              <tr key={b.id}>
-                <td className="py-2 pr-4 font-medium"><span className="line-clamp-1">{b.name}</span></td>
-                <td className="px-4 py-2 text-right tabular-nums">{b.adCount}</td>
-                <td className="py-2 pl-4 text-brand-neutral-650">{fmtDate(b.createdAt.toISOString())}</td>
-              </tr>
-            ))}
-          </DataTable>
         </Card>
       </div>
     </>

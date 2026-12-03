@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { PanelLeft, Plus, Search } from "lucide-react";
+import { PanelLeft, Search } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { SegIndicator } from "@/components/ui/seg-indicator";
 import { NAV, SETTINGS_ITEM, isActive, type NavItem } from "./nav";
@@ -105,9 +105,6 @@ function TopBar() {
     <header className="shrink-0 border-b border-line text-sm text-muted">
       <div className="column flex h-16 items-center gap-4">
         <div id="page-title" className="min-w-0 truncate text-xl font-bold text-ink empty:hidden" />
-        <div className="ml-auto">
-          <Link href="/batches/new" className="btn btn-md btn-primary"><Plus className="size-4" aria-hidden /> New batch</Link>
-        </div>
       </div>
     </header>
   );
