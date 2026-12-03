@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, LayoutGrid, List, Rows3, Search, X } from "lucide-react";
-import { updateAdStatus } from "@/app/actions";
 import { AdArt } from "@/components/ads/AdArt";
 import { FormatIcon, PlatformBadge, StatusChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
-import { distinct, filterAds, setStatus, sortAds } from "@/lib/ads/query";
+import { distinct, filterAds, sortAds } from "@/lib/ads/query";
 import { STATUSES, type AdRecord, type AdStatus, type SortKey, type ViewMode } from "@/lib/ads/types";
 import { fmtCompact, fmtDate, fmtPct } from "@/lib/format";
 
@@ -29,17 +28,6 @@ const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] = [
 
 const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
 
-function StatusSelect({ ad, onChange }: { ad: AdRecord; onChange: (s: AdStatus) => void }) {
-  return (
-    <label className="inline-flex items-center">
-      <span className="sr-only">Status for {ad.name}</span>
-      <select value={ad.status} onChange={(e) => onChange(e.target.value as AdStatus)} className="h-7 rounded-tight border border-brand-neutral-250 bg-white px-2 text-xs capitalize text-brand-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-green-400/60">
-        {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-      </select>
-    </label>
-  );
-}
-
 function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
   const tags = [...ad.tags.persona, ad.tags.funnel, ad.tags.offer, ...(ad.tags.geo ?? [])].filter(Boolean) as string[];
   return (
@@ -57,8 +45,7 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 }
 
 export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
-  const [ads, setAds] = useState(initial);
-  const [error, setError] = useState("");
+  const ads = initial;
   const [view, setView] = useState<ViewMode>("grid");
   const [sort, setSort] = useState<string>("launched");
   const [q, setQ] = useState(initialFilters.q ?? "");
@@ -68,19 +55,6 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
   const [funnel, setFunnel] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-
-  const update = async (ad: AdRecord, s: AdStatus) => {
-    const next = setStatus(ad, s, new Date().toLocaleDateString("en-CA"));
-    setAds((all) => all.map((a) => (a.id === ad.id ? next : a)));
-    setError("");
-    try {
-      const res = await updateAdStatus({ name: ad.name, status: s });
-      if (!res.ok) throw new Error("not found");
-    } catch {
-      setAds((all) => all.map((a) => (a.id === ad.id ? ad : a)));
-      setError(`Couldn't update ${ad.name}. Try again.`);
-    }
-  };
 
   const shown = useMemo(() => {
     const filtered = filterAds(ads, { q, platform: platform || undefined, status: (status || undefined) as AdStatus | undefined, persona: persona || undefined, funnel: funnel || undefined });
@@ -129,7 +103,6 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
           </div>
         )}
       </div>
-      {error && <p className="rounded-tight bg-brand-red-100 px-4 py-2 text-sm text-brand-red-700" role="alert">{error}</p>}
 
       {shown.length === 0 && <EmptyState title="No ads match these filters" body="Try removing a filter or searching for a different concept." action={<Button variant="outline" onClick={clear}>Clear filters</Button>} />}
 
@@ -189,7 +162,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
                   <td className="px-2 text-right tabular-nums">{fmtCompact(stats[ad.name]?.impressions ?? 0)}</td>
                   <td className="px-2 text-right tabular-nums">{fmtPct(stats[ad.name]?.ctr)}</td>
                   <td className="px-2"><Tags ad={ad} max={3} /></td>
-                  <td className="px-4"><div className="flex items-center gap-2"><StatusChip status={ad.status} /><StatusSelect ad={ad} onChange={(s) => update(ad, s)} /></div></td>
+                  <td className="px-4"><StatusChip status={ad.status} /></td>
                 </tr>
               ))}
             </tbody>
