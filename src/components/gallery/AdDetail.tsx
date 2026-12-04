@@ -208,7 +208,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   );
 }
 
-export function AdDetail({ name, origin, searchParams }: { name: Promise<string>; origin: Origin; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export function AdDetail({ name, origin, searchParams }: { name: Promise<string>; origin: Origin | Promise<Origin>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <Loadable>
       <Resolved name={name} origin={origin} searchParams={searchParams} />
@@ -216,8 +216,8 @@ export function AdDetail({ name, origin, searchParams }: { name: Promise<string>
   );
 }
 
-async function Resolved({ name, origin, searchParams }: { name: Promise<string>; origin: Origin; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <Content name={await name} origin={origin} qs={carriedQuery(await searchParams)} />;
+async function Resolved({ name, origin, searchParams }: { name: Promise<string>; origin: Origin | Promise<Origin>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <Content name={await name} origin={await origin} qs={carriedQuery(await searchParams)} />;
 }
 
 export const adTitle = (name: string) => ({ title: `${decodeURIComponent(name)} · Ad Studio` });
