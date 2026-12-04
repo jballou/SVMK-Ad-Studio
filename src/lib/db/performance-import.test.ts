@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
@@ -26,6 +27,7 @@ beforeAll(async () => {
 const src = (over: Partial<SourceAd> & { key: string; name: string }): SourceAd => ({ impressions: 1000, status: "Active", kind: "Sponsored Update", adSet: "SVMK_LI_Evergreen_US_EN_Core_Marketing_Interest_RT_In-Feed_", objective: "Website visits", firstDay: "2026-11-02", lastDay: "2026-11-03", ...over });
 const row = (name: string, id: string, day: string, impressions: number, spend = 10): MetricRow => ({ adName: name, externalId: id, day, spend, impressions, clicks: 5, conversions: 1 });
 
+const iso = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
 const NEW = "LI_Carousel_333WoomWanted012026_Design_Static_1080x1080_Feb_V1";
 const MATCH = "LI_In-Feed_Existing062026_Design_Static_1200x628_June_V1";
 
@@ -53,15 +55,48 @@ describe("runPerformanceImport", () => {
     expect(again).toMatchObject({ status: "done", summary: { created: 0, matched: 1, days: 2 } });
   });
 
-  it("asks only when stored numbers disagree, then honors the answer", async () => {
-    const input = { platform: "linkedin", ads: [src({ key: "1", externalId: "1", name: NEW })], rows: [row(NEW, "1", "2026-11-02", 1200)] };
-    const ask = await runPerformanceImport(db, input);
-    expect(ask).toMatchObject({ status: "needs-decisions", conflicts: [{ kind: "data", days: 1, ads: 1 }] });
-    const keep = await runPerformanceImport(db, { ...input, decisions: { data: "keep" } });
-    expect(keep).toMatchObject({ status: "done", summary: { days: 0, keptDays: 1 } });
-    expect((await getDailyMetrics(db)).find((d) => d.adName === NEW && d.day === "2026-11-02")?.impressions).toBe(1000);
-    await runPerformanceImport(db, { ...input, decisions: { data: "replace" } });
-    expect((await getDailyMetrics(db)).find((d) => d.adName === NEW && d.day === "2026-11-02")?.impressions).toBe(1200);
+  const stored = async (name: string, day: string) => {
+    const [ad] = await db.select().from(schema.ads).where(eq(schema.ads.name, name));
+    return (await db.select().from(schema.metricsDaily)).find((d) => d.adId === ad.id && d.day === day)!;
+  };
+
+  it("newest report wins: a newer file replaces a day, an older one can't", async () => {
+    const input = { platform: "linkedin", ads: [src({ key: "1", externalId: "1", name: NEW })] };
+    const newer = await runPerformanceImport(db, { ...input, rows: [row(NEW, "1", "2026-11-02", 1200)], asOf: iso(0) });
+    expect(newer).toMatchObject({ status: "done", summary: { days: 1, updatedDays: 1, keptDays: 0 } });
+    expect((await stored(NEW, "2026-11-02")).impressions).toBe(1200);
+    const older = await runPerformanceImport(db, { ...input, rows: [row(NEW, "1", "2026-11-02", 900)], asOf: iso(10) });
+    expect(older).toMatchObject({ status: "done", summary: { days: 0, keptDays: 1 } });
+    expect((await stored(NEW, "2026-11-02")).impressions).toBe(1200);
+  });
+
+  it("merges conversions by type without touching performance, and an untyped total can't overwrite typed conversions", async () => {
+    const input = { platform: "linkedin", ads: [src({ key: "1", externalId: "1", name: NEW })] };
+    const conv = await runPerformanceImport(db, { ...input, kind: "conversions", typed: true, asOf: iso(0), rows: [{ adName: NEW, externalId: "1", day: "2026-11-02", spend: 0, impressions: 0, clicks: 0, conversions: 3, conv: { free_signup: 3, mql: 1 } }] });
+    expect(conv).toMatchObject({ status: "done", summary: { kind: "conversions", days: 1, conversions: 3 } });
+    let d = await stored(NEW, "2026-11-02");
+    expect(d).toMatchObject({ impressions: 1200, conversions: 3, extra: { c_free_signup: 3, c_mql: 1 } });
+    // A later performance file carries LinkedIn's all-types total (99); the typed headline (3) stays, the performance fields update.
+    await runPerformanceImport(db, { ...input, rows: [{ ...row(NEW, "1", "2026-11-02", 1500), conversions: 99 }], asOf: iso(0) });
+    d = await stored(NEW, "2026-11-02");
+    expect(d).toMatchObject({ impressions: 1500, conversions: 3, extra: { c_free_signup: 3 } });
+  });
+
+  it("matches YouTube and Trade Desk creatives to the concept's Ad Studio ad, and skips ones Ad Studio doesn't have", async () => {
+    await createBatch(db, {
+      name: "yt", createdBy: "t", placements: ["youtube-video"],
+      concepts: [{ key: "Floating", tags: { persona: [] } }],
+      ads: [{ conceptKey: "Floating", name: "Floating032025_1920x1080", platform: "youtube", placement: "youtube-video", width: 1920, height: 1080, tags: { persona: [] } }],
+    });
+    const yt = (name: string) => ({ key: name, name, impressions: 10 });
+    const res = await runPerformanceImport(db, {
+      platform: "youtube", asOf: iso(0),
+      ads: [yt("Floating032025_15s"), yt("Missing032025_6s")],
+      rows: [{ adName: "Floating032025_15s", day: "2026-03-01", spend: 5, impressions: 100, clicks: 2, conversions: 0, videoCompletions: 40 }, { adName: "Missing032025_6s", day: "2026-03-01", spend: 1, impressions: 10, clicks: 0, conversions: 0 }],
+    });
+    expect(res).toMatchObject({ status: "done", summary: { matched: 1, created: 0, days: 1 } });
+    if (res.status === "done") expect(res.summary.skipped.map((k) => k.name)).toContain("Missing032025_6s");
+    expect(await stored("Floating032025_1920x1080", "2026-03-01")).toMatchObject({ impressions: 100, videoCompletions: 40, source: "youtube" });
   });
 
   it("asks which ad when two Ad Studio ads fit one LinkedIn ad", async () => {

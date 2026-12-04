@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { VideoFolder } from "@/components/settings/VideoFolder";
 import { getVideoLibrary } from "@/lib/db/videos";
+import { listImports } from "@/lib/db/import-log";
+import { PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Reload } from "@/components/gallery/FindPictures";
 import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
@@ -35,7 +37,7 @@ async function Content() {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
-  const [index, plans, pages, video, person] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null]);
+  const [index, plans, pages, video, person, imports] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db)]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
   const days = new Set(ws.daily.map((p) => p.day));
@@ -46,14 +48,36 @@ async function Content() {
 
   return (
     <div className="space-y-8">
-      <Card title="Performance data" description="Platform exports (CSV) with one row per ad per day. Ads in the file are matched to Ad Studio ads, or created when there's no match." actions={<UploadPerformance />}>
+      <Card title="Performance data" description="Platform exports (CSV or xlsx) with one row per ad per day. Ads in the file are matched to Ad Studio ads, or created when there's no match." actions={<UploadPerformance />}>
         <Facts items={[
           { label: "Latest day", value: hasData ? fmtDate(ws.asOf, { month: "short", day: "numeric" }) : "None", note: hasData ? ws.asOf.slice(0, 4) : "Upload an export to begin" },
           { label: "Days covered", value: fmtInt(days.size), note: first ? `Since ${fmtDate(first, { month: "short", day: "numeric", year: "numeric" })}` : undefined },
           { label: "Ads with data", value: fmtInt(adsWithData) },
           { label: "Rows", value: fmtCompact(ws.daily.length) },
         ]} />
-        <p className="mt-4 text-xs text-muted">LinkedIn Campaign Manager exports are read automatically. Export by day, not as a total, and re-upload any time: days already stored are updated, not doubled.</p>
+        <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Daily exports only. Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
+        {imports.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold text-ink">Recent uploads</h3>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-muted"><tr><th className="py-2 pr-4 font-medium">Uploaded</th><th className="py-2 pr-4 font-medium">File</th><th className="py-2 pr-4 font-medium">Report date</th><th className="py-2 pr-4 text-right font-medium">Days written</th><th className="py-2 pr-4 text-right font-medium">Updated</th><th className="py-2 text-right font-medium">Kept (newer)</th></tr></thead>
+                <tbody>
+                  {imports.map((i) => (
+                    <tr key={i.id} className="border-t border-line">
+                      <td className="py-2 pr-4 whitespace-nowrap">{fmtDate(i.uploadedAt.toISOString().slice(0, 10), { month: "short", day: "numeric" })}</td>
+                      <td className="max-w-64 truncate py-2 pr-4" title={i.fileName ?? undefined}>{(PLATFORM_LABEL as Record<string, string>)[i.platform] ?? i.platform.toUpperCase()} {i.kind === "conversions" ? "conversions" : "performance"}{i.fileName ? ` · ${i.fileName}` : ""}</td>
+                      <td className="py-2 pr-4 whitespace-nowrap">{i.reportDate ?? "unknown"}</td>
+                      <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.days)}</td>
+                      <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.updatedDays)}</td>
+                      <td className="py-2 text-right tabular-nums">{fmtInt(i.newerKeptDays)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
 
       <Card title="Creative library" description="Ads, campaigns and landing pages from the Paid Marketing DAM sheet." actions={<div className="flex items-center gap-2"><Reload /><ImportDam /></div>}>

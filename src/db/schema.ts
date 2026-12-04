@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, integer, jsonb, pgEnum, pgTable, primaryKey, real, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, jsonb, pgEnum, pgTable, primaryKey, real, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const adStatus = pgEnum("ad_status", ["draft", "live", "paused", "retired"]);
 
@@ -124,9 +124,32 @@ export const metricsDaily = pgTable(
     videoCompletions: integer("video_completions"),
     extra: jsonb("extra").$type<Record<string, number>>().default({}),
     source: text("source").notNull(), // csv | meta | linkedin | google
+    // The report date of the file each group of columns came from. A file older than this can't overwrite them.
+    perfAsOf: date("perf_as_of"),
+    convAsOf: date("conv_as_of"),
   },
   (t) => [primaryKey({ columns: [t.adId, t.day] })],
 );
+
+// One row per uploaded performance or conversion file, so every change to the numbers can be traced to a file.
+export const importLog = pgTable("import_log", {
+  id: serial("id").primaryKey(),
+  batchId: text("batch_id").notNull().unique(),
+  platform: text("platform").notNull(),
+  kind: text("kind").notNull(), // performance | conversions
+  fileName: text("file_name"),
+  reportDate: date("report_date"),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+  days: integer("days").default(0).notNull(),
+  updatedDays: integer("updated_days").default(0).notNull(),
+  newerKeptDays: integer("newer_kept_days").default(0).notNull(),
+  adsMatched: integer("ads_matched").default(0).notNull(),
+  adsCreated: integer("ads_created").default(0).notNull(),
+  adsSkipped: integer("ads_skipped").default(0).notNull(),
+  spend: real("spend").default(0).notNull(),
+  impressions: bigint("impressions", { mode: "number" }).default(0).notNull(),
+  conversions: integer("conversions").default(0).notNull(),
+});
 
 // Links a platform's own ad name or ID (as it appears in its exports) to an Ad Studio ad.
 export const adAliases = pgTable(

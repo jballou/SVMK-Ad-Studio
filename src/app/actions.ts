@@ -67,11 +67,12 @@ const rowsInput = z
       externalId: z.string().max(100).optional(),
       videoStarts: z.number().int().min(0).optional(),
       videoCompletions: z.number().int().min(0).optional(),
+      conv: z.record(z.string().max(60), z.number().int().min(0)).optional(),
     }),
   )
   .max(50_000);
 
-const linkPlatformInput = z.string().regex(/^[a-z0-9-]{2,24}$/).refine((p) => platformKeys().includes(p), "Unknown platform");
+const linkPlatformInput = z.string().regex(/^[a-z0-9-]{2,24}$/).refine((p) => platformKeys().includes(p) || p === "ttd", "Unknown platform");
 
 /** `platform` turns on matching through saved links (the platform's IDs and names), and tags rows with that source. */
 export async function importMetrics(input: unknown, platform?: string): Promise<ImportSummary> {
@@ -383,15 +384,22 @@ const sourceAdInput = z.array(z.object({
   firstDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), lastDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   impressions: z.number().min(0),
 })).max(5000);
-const decisionsInput = z.object({ data: z.enum(["replace", "keep"]).optional(), pick: z.record(z.string(), z.string().max(300)).optional() }).optional();
+const decisionsInput = z.object({ pick: z.record(z.string(), z.string().max(300)).optional() }).optional();
+const importMeta = z.object({
+  kind: z.enum(["performance", "conversions"]).default("performance"),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  typed: z.boolean().optional(),
+  batchId: z.string().min(8).max(64).optional(),
+  fileName: z.string().max(300).optional(),
+}).default({ kind: "performance" });
 
 /**
  * Imports a platform export in one step: matches or creates the ads it names, then saves their daily numbers.
  * Returns the questions instead when something is ambiguous or stored numbers disagree; call again with `decisions`.
  */
-export async function importPerformance(input: { platform: string; rows: unknown; ads: unknown; decisions?: unknown }): Promise<ImportResult> {
+export async function importPerformance(input: { platform: string; rows: unknown; ads: unknown; decisions?: unknown; meta?: unknown }): Promise<ImportResult> {
   const platform = linkPlatformInput.parse(input.platform);
-  const res = await runPerformanceImport(await getDb(), { platform, rows: rowsInput.parse(input.rows), ads: sourceAdInput.parse(input.ads), decisions: decisionsInput.parse(input.decisions) });
+  const res = await runPerformanceImport(await getDb(), { platform, rows: rowsInput.parse(input.rows), ads: sourceAdInput.parse(input.ads), decisions: decisionsInput.parse(input.decisions), ...importMeta.parse(input.meta) });
   if (res.status === "done") { revalidatePath("/", "layout"); }
   return res;
 }

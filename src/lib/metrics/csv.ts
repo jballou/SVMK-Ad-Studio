@@ -11,6 +11,8 @@ export interface MetricRow {
   /** Video metrics are optional; absent columns stay null (not zero). */
   videoStarts?: number;
   videoCompletions?: number;
+  /** Conversions by type (see conversions.ts) when the report breaks them out; `conversions` is then their headline total. */
+  conv?: Record<string, number>;
 }
 
 /** What an export says about one platform ad overall (not per day), used to create or match the ad. */
@@ -82,7 +84,8 @@ export function parseCsv(text: string, delimiter = ","): string[][] {
   return out;
 }
 
-const HEADERS: Record<keyof MetricRow, RegExp> = {
+type HeaderKey = Exclude<keyof MetricRow, "conv">;
+const HEADERS: Record<HeaderKey, RegExp> = {
   adName: /^(ad[ _]?name|ad|creative[ _]?name|name)$/i,
   externalId: /^(creative|ad)[ _]?id$/i,
   day: /^(date|day|reporting starts|start date( \(in utc\))?)$/i,
@@ -116,15 +119,18 @@ const META = {
 } as const;
 
 export function importMetrics(text: string, knownNames: string[] = []): CsvImport {
-  const all = parseCsv(text, detectDelimiter(text));
+  return importMetricsTable(parseCsv(text, detectDelimiter(text)), knownNames);
+}
+
+export function importMetricsTable(all: string[][], knownNames: string[] = []): CsvImport {
   // Exports often start with report-title lines; the header is the first row that names an ad, a date and impressions.
   const isHeader = (r: string[]) => r.some((h) => HEADERS.impressions.test(h.trim())) && r.some((h) => HEADERS.day.test(h.trim())) && r.some((h) => HEADERS.adName.test(h.trim()));
   const at = all.slice(0, 30).findIndex(isHeader);
   const headerAt = at < 0 ? 0 : at;
   const [header = [], ...body] = all.slice(headerAt);
-  const idx = {} as Record<keyof MetricRow, number>;
+  const idx = {} as Record<HeaderKey, number>;
   const errors: CsvImport["errors"] = [];
-  for (const k of Object.keys(HEADERS) as (keyof MetricRow)[]) {
+  for (const k of Object.keys(HEADERS) as HeaderKey[]) {
     idx[k] = header.findIndex((h) => HEADERS[k].test(h.trim()));
   }
   if (idx.conversions < 0) idx.conversions = header.findIndex((h) => LEADS.test(h.trim()));
@@ -147,7 +153,7 @@ export function importMetrics(text: string, knownNames: string[] = []): CsvImpor
     const impressions = num(r[idx.impressions]);
     if (!day) return void errors.push({ line, message: `Unrecognized date "${r[idx.day]}"` });
     if (Number.isNaN(impressions)) return void errors.push({ line, message: "Impressions is not a number" });
-    const opt = (k: keyof MetricRow) => (idx[k] >= 0 ? num(r[idx[k]]) || 0 : 0);
+    const opt = (k: HeaderKey) => (idx[k] >= 0 ? num(r[idx[k]]) || 0 : 0);
     const row: MetricRow = { adName: rawName || rawId, day, spend: opt("spend"), impressions, clicks: opt("clicks"), conversions: opt("conversions") };
     const ext = idx.externalId >= 0 ? (r[idx.externalId] ?? "").trim() : "";
     if (ext) row.externalId = ext;
