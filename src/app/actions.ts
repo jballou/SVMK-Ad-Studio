@@ -557,7 +557,7 @@ export async function syncVideoFolderAction(input?: string) {
     return { ok: true as const, cleared: false as const, name: r.name, count: r.files.length, truncated: r.truncated };
   } catch (e) {
     const status = (e as { status?: number }).status;
-    return { ok: false as const, error: status === 503 ? "Connect Google Drive under Integrations first." : e instanceof Error && status && status < 500 ? e.message : "Couldn't read the folder. Try again in a moment." };
+    return { ok: false as const, error: status === 503 ? "Connect Google Drive under Settings → Data sources first." : e instanceof Error && status && status < 500 ? e.message : "Couldn't read the folder. Try again in a moment." };
   }
 }
 

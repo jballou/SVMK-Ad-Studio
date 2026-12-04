@@ -21,7 +21,7 @@ import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 import { driveConfigured } from "@/lib/import/drive";
 import { fmtCompact, fmtDate, fmtInt } from "@/lib/format";
 
-export const metadata = { title: "Data management · Ad Studio" };
+export const metadata = { title: "Data sources · Ad Studio" };
 
 /** Semicircle: how many of the ads have performance data. Green from 80%, amber from 50%, red below. */
 function Coverage({ have, total }: { have: number; total: number }) {
@@ -57,7 +57,7 @@ function Facts({ items, children }: { items: { label: string; value: string; not
   );
 }
 
-async function Content() {
+async function Content({ flag }: { flag?: string }) {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
@@ -158,16 +158,21 @@ async function Content() {
         {video && <p className="mt-4 text-xs text-muted">{fmtInt(video.files.length)} videos in {video.folderName}{video.syncedAt ? `, last read ${fmtDate(video.syncedAt.slice(0, 10), { month: "short", day: "numeric" })}` : ""}. Subfolders are included, three levels deep.</p>}
       </Card>
 
-      <Card title="Google" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Link href="/settings/integrations" className="btn btn-sm btn-ghost">Manage</Link>}>
-        <div className="flex flex-wrap items-center gap-4">
-          <Chip variant={connected ? "completed" : "information"} chevron={false} className="!px-2 !py-2 !text-xs [&_svg]:!size-3">{connected ? "Connected" : "Not connected"}</Chip>
-          <span className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect Google under Integrations to load pictures and reload from the sheet."}</span>
-        </div>
+      <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} chevron={false} className="!px-2 !py-0 !text-xs">{connected ? "Connected" : "Not connected"}</Chip>}>
+        <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
+        {flag && GOOGLE_MSG[flag] && <p className="mt-2 text-sm" role="status">{GOOGLE_MSG[flag]}</p>}
+        {!driveConfigured() && <a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a>}
       </Card>
     </div>
   );
 }
 
-export default function DataManagement() {
-  return <Loadable><Content /></Loadable>;
+const GOOGLE_MSG: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Both Drive and Sheets permissions are needed. Tick them and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
+
+async function WithFlag({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  return <Content flag={(await searchParams).google} />;
+}
+
+export default function DataSources({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  return <Loadable><WithFlag searchParams={searchParams} /></Loadable>;
 }

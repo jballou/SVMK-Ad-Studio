@@ -3,7 +3,7 @@ import { DRIVE_SCOPE, SHEETS_SCOPE, getDriveConnection, oauthClient, saveDriveCo
 /** GET: Google sends the person back here with a one-time code. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const done = (flag: string) => new Response(null, { status: 303, headers: { Location: `${url.origin}/settings/integrations?google=${flag}`, "Set-Cookie": "google_oauth_nonce=; Path=/api/google; Max-Age=0" } });
+  const done = (flag: string) => new Response(null, { status: 303, headers: { Location: `${url.origin}/settings?google=${flag}`, "Set-Cookie": "google_oauth_nonce=; Path=/api/google; Max-Age=0" } });
   const nonce = /(?:^|;\s*)google_oauth_nonce=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
   const code = url.searchParams.get("code");
   if (url.searchParams.get("error")) return done("denied");

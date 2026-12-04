@@ -17,7 +17,7 @@ Scope: static ads for LinkedIn, Meta (Facebook, Instagram, Threads), Google Disp
 | Scorecards | `/scorecards` | 45-point scoring, bands, "Too early" learning gate, manual checks, CSV import |
 | Export | `/export` | Select ads, format/resolution/folder structure, real CSV manifest download, simulated package build, history |
 | Library | `/library` | Figma templates with sync, copy decks with validation, naming scheme, placement specs |
-| Settings | `/settings/*` | Integrations and what each needs, benchmarks (editable), scorecard rules (learning gate), tag taxonomy, team |
+| Settings | `/settings/*` | Data sources (uploads, Google Drive), benchmarks (editable), scorecard rules (learning gate), tag taxonomy, team |
 
 ## Design editor (batch step 4)
 - Layers: Background (preset fills), Photo and Product. Each can be turned on or off and reordered; a concept's template enables up to two of the imagery layers. Headline, CTA and the locked brand mark sit on top.

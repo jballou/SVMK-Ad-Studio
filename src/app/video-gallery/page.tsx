@@ -55,7 +55,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const stats: Record<string, AdStat> = {};
   for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, conversions: t.conversions };
   if (!ads.length && !lib?.files.length) {
-    return <EmptyState title="No video yet" body="Video, CTV and streaming ads appear here once they're in the Ad Repository. Add a Drive folder under Settings → Data management to include other video content." action={<Link href="/settings" className="btn btn-sm btn-secondary">Open Data management</Link>} />;
+    return <EmptyState title="No video yet" body="Video, CTV and streaming ads appear here once they're in the Ad Repository. Add a Drive folder under Settings → Data sources to include other video content." action={<Link href="/settings" className="btn btn-sm btn-secondary">Open Data sources</Link>} />;
   }
   return (
     <div className="space-y-8">

@@ -6,9 +6,8 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
     <>
       <PageHeader title="Settings" description="Data, connections, benchmarks, scoring rules, tags and people." />
       <TabStrip label="Settings sections" tabs={[
-        { href: "/settings", label: "Data management", icon: "database" },
+        { href: "/settings", label: "Data sources", icon: "database" },
         { href: "/settings/assets", label: "Asset management", icon: "assets" },
-        { href: "/settings/integrations", label: "Integrations", icon: "plug" },
         { href: "/settings/benchmarks", label: "Benchmarks", icon: "gauge" },
         { href: "/settings/scorecards", label: "Scorecard rules", icon: "scorecard" },
         { href: "/settings/templates", label: "Templates", icon: "template" },

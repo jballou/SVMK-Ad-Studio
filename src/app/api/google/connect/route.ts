@@ -4,7 +4,7 @@ import { DRIVE_SCOPE, SHEETS_SCOPE, oauthClient, oauthConfigured } from "@/lib/g
 /** GET: sends the person to Google's consent screen to let Ad Studio read Drive pictures as them. */
 export async function GET(req: Request) {
   const origin = new URL(req.url).origin;
-  if (!oauthConfigured()) return Response.redirect(`${origin}/settings/integrations?google=not-configured`, 303);
+  if (!oauthConfigured()) return Response.redirect(`${origin}/settings?google=not-configured`, 303);
   const nonce = randomBytes(16).toString("base64url");
   const url = oauthClient(`${origin}/api/google/callback`).generateAuthUrl({ access_type: "offline", prompt: "consent", scope: ["openid", "email", DRIVE_SCOPE, SHEETS_SCOPE], state: nonce, hd: "surveymonkey.com" });
   const secure = origin.startsWith("https:");
