@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { AlertTriangle } from "lucide-react";
 import { BandChip, PlatformBadge, UnscoredChip, formatKind } from "@/components/ads/badges";
 import { HBar } from "@/components/charts/HBar";
-import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
 import { Card, PageHeader } from "@/components/ui/primitives";
@@ -11,7 +10,7 @@ import { Filters } from "@/components/dashboard/Filters";
 import { WinnerSections } from "@/components/dashboard/Winners";
 import { buildWinners } from "@/lib/analytics/winners";
 import { derive } from "@/lib/metrics/csv";
-import { inRange, performanceIndex, rates, shiftDate, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
+import { performanceIndex, rates, shiftDate, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
 import { fatigueReport } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
 import { periodFor } from "@/lib/db/repo";
@@ -23,6 +22,7 @@ import { platformLabel } from "@/lib/specs/platforms";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import { platformKeys } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
+import { TrendCard } from "@/components/charts/TrendCard";
 import { Loadable } from "@/components/ui/loadable";
 
 export const metadata = { title: "Dashboard · Ad Studio" };
@@ -58,10 +58,10 @@ async function Content() {
   const attention = [...fatigue.filter((f) => f.level === "fatigued").map((f) => f.ad.name), ...live.filter((a) => cards.get(a.name)?.state === "scored" && (cards.get(a.name) as { score: { band: Band } }).score.band === "refresh-pause").map((a) => a.name)];
 
   const platforms = platformKeys();
-  const since = shiftDate(asOf, -83);
+  // Every week (minus the current, part-finished one); the chart trims to the chosen time frame.
   const ctrByPlatform = platforms.map((p) => ({
     name: PLATFORM_LABEL[p], color: PLATFORM_COLOR[p],
-    points: weeklySeries(inRange(daily.filter((d) => adsByName.get(d.adName)?.platform === p), since, asOf), (t) => rates(t).ctr).slice(0, -1),
+    points: weeklySeries(daily.filter((d) => adsByName.get(d.adName)?.platform === p), (t) => rates(t).ctr).slice(0, -1),
   }));
 
   const winWindow = { from: shiftDate(asOf, -89), to: asOf };
@@ -111,9 +111,7 @@ async function Content() {
 
       <h2 className="mb-4 mt-12 text-xl font-bold text-ink">Trends and alerts</h2>
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2" title="CTR by platform" description="Weekly click-through rate, last 12 weeks">
-          <LineChart label="Weekly CTR by platform" series={ctrByPlatform} unit="pct" />
-        </Card>
+        <TrendCard className="xl:col-span-2" title="CTR by platform" label="Weekly CTR by platform" series={ctrByPlatform} unit="pct" />
         <Card title="Scorecard health" description="Live ads by scorecard band" actions={<Link href="/scorecards" className="text-xs font-medium text-brand-green-600 hover:underline">All scorecards</Link>}>
           <HBar
             label="Live ads by scorecard band"

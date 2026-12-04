@@ -16,6 +16,9 @@ export function nameKey(raw: string): NameKey | null {
   return { concept: m[1].toLowerCase(), month: m[2], width: m[3] ? Number(m[3]) : undefined, height: m[4] ? Number(m[4]) : undefined, seconds: m[5] ? Number(m[5]) : undefined };
 }
 
+/** Every length a DAM ad runs at: its recorded lengths, else the one in its name or Format cell. */
+const lensOf = (d: { seconds?: number | null; lengths?: number[] | null }, k: NameKey) => (d.lengths?.length ? d.lengths : [k.seconds ?? d.seconds].filter((x): x is number => typeof x === "number"));
+
 const sameShape = (a: NameKey, b: NameKey) =>
   a.concept === b.concept && a.month === b.month &&
   (a.seconds !== undefined ? a.seconds === b.seconds : a.width !== undefined && a.width === b.width && a.height === b.height);
@@ -25,12 +28,12 @@ const sameShape = (a: NameKey, b: NameKey) =>
  * same platform. A name with a length (`..._15s`) matches DAM ads of that length (from their name or their Format cell), on
  * the same platform when there is one, else on any platform, because one video file runs on several.
  */
-export function damMatches<T extends { name: string; platform: string; seconds?: number | null }>(imported: { name: string; platform: string }, dam: T[]): T[] {
+export function damMatches<T extends { name: string; platform: string; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[]): T[] {
   const key = nameKey(imported.name);
   if (!key) return [];
   const sorted = (xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
   if (key.seconds === undefined) return sorted(dam.filter((d) => d.platform === imported.platform && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()));
-  const ofLength = dam.filter((d) => { const k = nameKey(d.name); return !!k && k.concept === key.concept && k.month === key.month && (k.seconds ?? d.seconds) === key.seconds; });
+  const ofLength = dam.filter((d) => { const k = nameKey(d.name); return !!k && k.concept === key.concept && k.month === key.month && lensOf(d, k).includes(key.seconds as number); });
   const here = ofLength.filter((d) => d.platform === imported.platform);
   return sorted(here.length ? here : ofLength);
 }
@@ -43,17 +46,22 @@ const shape = (k: NameKey) => (k.seconds !== undefined ? `${k.seconds}s` : `${k.
  * DAM ads that look like this ad without being a clean match: the same concept and month but another size or length, an
  * exact shape that several DAM ads share, or the same concept in another month. Best first.
  */
-export function closeMatches<T extends { name: string; platform: string; seconds?: number | null }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
+export function closeMatches<T extends { name: string; platform: string; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
   const key = nameKey(imported.name);
   if (!key) return [];
   const out: (Suggestion<T> & { score: number })[] = [];
   for (const d of dam) {
     const k = nameKey(d.name);
     if (!k || k.concept !== key.concept) continue;
+    const lens = lensOf(d, k);
+    // A report row named by length is a video: a picture that happens to share its concept is never a candidate.
+    if (key.seconds !== undefined && !lens.length) continue;
     const samePlatform = d.platform === imported.platform;
+    const what = `${lens.length ? `${lens.join("/")}s ` : ""}${k.width ? `${k.width}x${k.height}` : ""}`.trim();
     if (k.month === key.month) {
-      const exact = sameShape(key, k);
-      out.push({ ad: d, score: (samePlatform ? 20 : 10) + (exact ? 5 : 0), reason: `${samePlatform ? "Same platform" : `On ${d.platform}`}, same concept and month${exact ? ", same size or length" : `, ${shape(k)} instead of ${shape(key)}`}` });
+      const lenOk = key.seconds === undefined || lens.includes(key.seconds);
+      const exact = key.seconds !== undefined ? lenOk : sameShape(key, k);
+      out.push({ ad: d, score: (samePlatform ? 20 : 10) + (exact ? 5 : 0), reason: `${samePlatform ? "Same platform" : `On ${d.platform}`}, same concept and month. ${what}${key.seconds !== undefined ? (lenOk ? ": the length matches" : `: ${key.seconds}s isn't one of its lengths`) : exact ? ": same size" : `, not ${shape(key)}`}` });
     } else if (samePlatform) {
       out.push({ ad: d, score: 1, reason: `Same concept on this platform, but ${k.month.slice(0, 2)}/${k.month.slice(2)} instead of ${key.month.slice(0, 2)}/${key.month.slice(2)}` });
     }

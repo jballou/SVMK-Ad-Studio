@@ -199,7 +199,7 @@ export const isBuiltin = (k: string) => (BUILTIN_PLATFORMS as readonly string[])
 
 const BUILTIN_LABEL: Record<BuiltinPlatform, string> = { linkedin: "LinkedIn", meta: "Meta", native: "Native", display: "Display", audio: "Audio", ctv: "CTV", youtube: "YouTube", newsletter: "Newsletter" };
 const BUILTIN_COLOR: Record<BuiltinPlatform, string> = {
-  linkedin: "#5568BF", meta: "#43A6AF", display: "#D07A2F", newsletter: "#99A532", native: "#7068EB", audio: "#08794A", ctv: "#AE453F", youtube: "#6F5BB5",
+  linkedin: "#2F6FDB", meta: "#D6409F", display: "#C99A00", newsletter: "#12A5A5", native: "#E8742A", audio: "#1F9D55", ctv: "#D64545", youtube: "#7A4FD6",
 };
 export function platformLabel(k: PlatformKey): string {
   if (k === "ttd") return "The Trade Desk";

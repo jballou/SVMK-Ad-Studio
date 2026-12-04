@@ -40,8 +40,14 @@ describe("closeMatches", () => {
   ];
   it("offers same-concept ads, closest first, and never another concept", () => {
     const r = closeMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam);
-    expect(r.map((s) => s.ad.name)).toEqual(["DogWalk042025_1280x720", "DogWalk042025_6s_16-9", "DogWalk042025_1920x1080", "DogWalk052025_6s_16-9"]);
-    expect(r[0].reason).toMatch(/same concept and month/);
+    // A length-named report row is a video: pictures of the same concept are not offered.
+    expect(r.map((s) => s.ad.name)).toEqual(["DogWalk042025_6s_16-9", "DogWalk052025_6s_16-9"]);
+    expect(r[0].reason).toMatch(/same concept and month.*15s isn't one of its lengths/);
+  });
+  it("matches a video on its length and keeps the other cuts of the same size", () => {
+    const cuts = [{ name: "HP082026_1920x1080", platform: "linkedin", seconds: 15, lengths: [15, 30] }, { name: "HP082026_1080x1920", platform: "linkedin", seconds: 15, lengths: [15] }];
+    expect(damMatches({ name: "HP082026_30s", platform: "ttd" }, cuts).map((d) => d.name)).toEqual(["HP082026_1920x1080"]);
+    expect(closeMatches({ name: "HP082026_30s", platform: "ttd" }, cuts)[0].reason).toMatch(/15\/30s 1920x1080: the length matches/);
   });
   it("returns nothing for a name outside the convention", () => {
     expect(closeMatches({ name: "no convention", platform: "youtube" }, dam)).toEqual([]);
@@ -61,5 +67,15 @@ describe("length-named video ads", () => {
   it("prefers the same platform", () => {
     const withYt = [...dam, { name: "117TheAnthem082026_15s_16-9", platform: "youtube", seconds: 15 }];
     expect(damMatches({ name: "117TheAnthem082026_15s", platform: "youtube" }, withYt).map((d) => d.name)).toEqual(["117TheAnthem082026_15s_16-9"]);
+  });
+});
+
+describe("DAM rows that differ only by length", () => {
+  it("keep every length on the one ad they share", async () => {
+    const { parseAdRepository } = await import("./dam");
+    const row = (Format: string) => ({ Platform: "LI", Format, CreativeName: "HP", Month: "08", Year: "2026", Size: "1920x1080", "Ad Name": "HP082026", Status: "Live" });
+    const { ads } = parseAdRepository([row("15s Video"), row("30s Video")], new Map());
+    expect(ads).toHaveLength(1);
+    expect(ads[0].tags).toMatchObject({ seconds: 15, lengths: [15, 30] });
   });
 });

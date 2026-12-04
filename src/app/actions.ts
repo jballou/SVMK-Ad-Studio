@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { currentUser, guard } from "@/lib/auth/access";
 import { z } from "zod";
 import { getDb, invalidatePlatforms } from "@/db";
@@ -597,6 +598,7 @@ export async function findDrivePicturesAction(afterId: number) {
 /** Reads the DAM sheet through Google (no CSVs): ads with their Drive files, and the Campaign Index. */
 export async function syncDamSheetAction() {
   await guard("contributor", "Sync dam sheet");
+  after(() => import("@/lib/ads/transcript").then((m) => m.warmTranscripts(3)).catch(() => {}));
   try {
     const { readDamSheet } = await import("@/lib/google/sheets");
     const { listDams } = await import("@/lib/dams/repo");
@@ -656,6 +658,7 @@ export async function syncVideoFolderAction(input?: string) {
 /** Adds ads from the Asset management form: the same path as a sheet row, so names, tags and pictures work identically. */
 export async function createAssetsAction(fields: import("@/lib/assets/naming").AssetFields, files: import("@/lib/assets/naming").AssetFile[]) {
   await guard("contributor", "Create assets");
+  after(() => import("@/lib/ads/transcript").then((m) => m.warmTranscripts(3)).catch(() => {}));
   try {
     const { checkFields, checkFile, fileName, adName } = await import("@/lib/assets/naming");
     const { parseDriveId } = await import("@/lib/import/drive");

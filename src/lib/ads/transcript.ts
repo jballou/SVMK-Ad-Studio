@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, like, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
 import { generateText, Output } from "ai";
@@ -37,4 +37,26 @@ export async function getTranscript(driveId: string): Promise<{ captions: Captio
   const captions = toCaptions(segments);
   await db.insert(t.appSettings).values({ key: key(driveId), value: { captions } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { captions }, updatedAt: new Date() } });
   return { captions };
+}
+
+const inFlight = new Set<string>();
+
+/**
+ * Transcribes audio ads that don't have captions yet, a few at a time, so they are ready before anyone presses play.
+ * Safe to call often: it does nothing when every audio ad already has captions, and skips files already being done.
+ */
+export async function warmTranscripts(limit = 2): Promise<number> {
+  if (!transcriptionConfigured()) return 0;
+  const db = await getDb();
+  const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), like(t.ads.fileMime, "audio/%"), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId})`))
+    .groupBy(t.ads.driveFileId);
+  let done = 0;
+  for (const { id } of rows) {
+    if (!id || inFlight.has(id)) continue;
+    if (done >= limit) break;
+    inFlight.add(id);
+    try { await getTranscript(id); done++; } catch (e) { console.error("warm transcript failed", id, e); } finally { inFlight.delete(id); }
+  }
+  return done;
 }

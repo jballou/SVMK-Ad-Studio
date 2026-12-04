@@ -102,7 +102,7 @@ export interface DamAd {
   srtUrl?: string;
   driveFileId?: string;
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string; /** Length in seconds from the Format cell ("15s Video"), so a report ad named by length can find its file. */ seconds?: number };
+  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string; /** Length in seconds from the Format cell ("15s Video"), so a report ad named by length can find its file. */ seconds?: number; /** Every length this ad's file runs at in the DAM: the 15s and 30s cuts share one ad name per size, so both are kept here. */ lengths?: number[] };
 }
 
 export interface Skipped { name: string; reason: string }
@@ -147,6 +147,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     if (existing) {
       // The same carousel can run on two platforms (same ad name and size); each slide counts once, from the first platform.
       if (slideNo && existing.platform === platform) (existing.slides ??= []).push({ n: slideNo, fileId: id, label: slideRaw });
+      if (len) existing.tags.lengths = [...new Set([...(existing.tags.lengths ?? (existing.tags.seconds ? [existing.tags.seconds] : [])), Number(len)])].sort((a, b) => a - b);
       continue;
     }
     const funnel = get(r, "Funnel");
@@ -163,7 +164,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
       slides: slideNo ? [{ n: slideNo, fileId: id, label: slideRaw }] : undefined,
       tags: {
         persona: [], funnel: funnel || undefined, icp: get(r, "ICP") ? [get(r, "ICP")] : undefined,
-        geo: geoRaw ? [geoRaw] : undefined, ssScs: get(r, "SS/SCS") || undefined, source: "dam-sheet", seconds: len ? Number(len) : undefined,
+        geo: geoRaw ? [geoRaw] : undefined, ssScs: get(r, "SS/SCS") || undefined, source: "dam-sheet", seconds: len ? Number(len) : undefined, lengths: len ? [Number(len)] : undefined,
       },
     });
   }

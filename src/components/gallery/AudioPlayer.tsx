@@ -91,7 +91,7 @@ export function AudioPlayer({ src, name, transcript }: { src: string; name: stri
   const [now, setNow] = useState(0);
   const [total, setTotal] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [words, setWords] = useState<Words>({ state: "loading" });
+  const [words, setWords] = useState<Words>(transcript ? { state: "loading" } : { state: "none" });
   const asked = useRef(false);
 
   // Only one thing plays at a time, and it stops when this page is left (the page can stay mounted but hidden).
@@ -105,12 +105,15 @@ export function AudioPlayer({ src, name, transcript }: { src: string; name: stri
   }, []);
 
   const loadWords = useCallback(() => {
-    if (asked.current || !transcript) { if (!transcript) setWords({ state: "none" }); return; }
+    if (asked.current || !transcript) return;
     asked.current = true;
     fetch(transcript).then((r) => (r.ok ? r.json() : null)).then((v: { captions?: Caption[] | null } | null) => {
       setWords(v?.captions?.length ? { state: "ready", captions: v.captions } : { state: "none" });
     }).catch(() => setWords({ state: "none" }));
   }, [transcript]);
+
+  // Captions are fetched as soon as the player is on the page, not at play, so they're usually ready (the server also prepares them ahead of time).
+  useEffect(() => { loadWords(); }, [loadWords]);
 
   // The spectrum reads the real sound when the file is ours (the browser only allows that for same-origin files);
   // for a file from elsewhere it moves to a steady shimmer instead, so the sound itself is never muted.

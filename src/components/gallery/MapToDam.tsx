@@ -10,6 +10,14 @@ import type { DamChoice } from "@/lib/db/dam";
  * "DAM entry missing" with a way out: lists the DAM ads that look like this one (other size, several candidates, another
  * month) plus a name search, and maps the ad to the one the user picks. Opens by itself once when there are close candidates.
  */
+/** What the report's name says about the file, so the choices below can be compared with it. */
+function reportFacts(name: string): string {
+  const len = /_(\d{1,3})s(?:_|$)/.exec(name)?.[1];
+  const size = /_(\d{2,5}x\d{2,5})/i.exec(name)?.[1];
+  if (!len && !size) return "";
+  return ` (${[len ? `${len}s video` : "", size ?? (len ? "the report doesn't give its size" : "")].filter(Boolean).join(", ")})`;
+}
+
 export function MapToDam({ adName, review, linkOnly = false, campaigns = [], campaign = "" }: { adName: string; review: boolean; linkOnly?: boolean; campaigns?: string[]; campaign?: string }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -71,7 +79,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
             <input type="radio" name="dam-pick" value={c.name} checked={picked === c.name} onChange={() => setPicked(c.name)} className="mt-0 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block break-all text-sm font-medium">{c.name}</span>
-              <span className="block text-xs text-brand-neutral-650">{c.platform} · {c.size}{c.campaign ? ` · ${c.campaign}` : ""}{c.hasFile ? "" : " · no file linked"}</span>
+              <span className="block text-xs text-brand-neutral-650">{c.platform} · {c.lengths.length ? `${c.lengths.join("/")}s · ` : ""}{c.size}{c.campaign ? ` · ${c.campaign}` : ""}{c.hasFile ? "" : " · no file linked"}</span>
               {c.reason && <span className="block text-xs text-brand-neutral-650">{c.reason}</span>}
             </span>
           </label>
@@ -91,7 +99,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
         <div className="space-y-4 p-4">
           {linkOnly ? <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> comes from the DAM sheet. Paste the Google Drive link to its file to attach it.</p> : (
             <>
-          <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report. Pick the DAM ad it is and its file, campaign and tag carry across, or paste its Google Drive link.</p>
+          <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report{reportFacts(adName)}. Pick the DAM ad it is and its file, campaign and tag carry across, or paste its Google Drive link.</p>
           {choices === null ? <p className="flex items-center gap-2 text-sm text-brand-neutral-650"><LoaderCircle aria-hidden className="size-4 animate-spin" /> Looking…</p> : choices.length ? list(choices) : <p className="text-sm text-brand-neutral-650">No DAM ad has a similar name. Search for it below, or add it to the Ad Repository and click Reload.</p>}
           <form onSubmit={search} className="flex items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-medium text-brand-neutral-650">Search the DAM by name<input value={q} onChange={(e) => setQ(e.target.value)} className="mt-0 block h-8 w-full rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm text-ink" placeholder="e.g. 117TheAnthem" /></label>

@@ -1,4 +1,5 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { warmTranscripts } from "@/lib/ads/transcript";
 import { customPlatforms, specOverrides } from "@/lib/specs/platforms";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { Gallery, type AdStat } from "@/components/gallery/Gallery";
@@ -28,6 +29,7 @@ function ViewTabs({ view }: { view: "all" | "campaigns" }) {
 
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await connection();
+  after(() => warmTranscripts().catch(() => {}));
   const [params, ws] = await Promise.all([searchParams, loadWorkspace()]);
   if (params.view === "campaigns") {
     const index = await listCampaignIndex(ws.db ?? (await getDb()));

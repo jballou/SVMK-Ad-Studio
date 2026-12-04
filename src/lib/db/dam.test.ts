@@ -188,7 +188,7 @@ describe("choosing a DAM ad by hand", () => {
   it("flags close matches for review, suggests them, and maps the chosen one", async () => {
     const { rows } = toObjects([
       AD_HEAD,
-      adRow({ Platform: "YouTube", Funnel: "Awareness", Format: "Video", CreativeName: "Pick", Month: "9", Year: "2026", Size: "1280x720", "File Name": "PK_1280x720", "Ad Name": "Pick092026", "Link to File": "https://drive.google.com/file/d/PICKFILE123456789/view", Status: "Live", "Campaign Name": "Pick Camp" }),
+      adRow({ Platform: "YouTube", Funnel: "Awareness", Format: "30s Video", CreativeName: "Pick", Month: "9", Year: "2026", Size: "1280x720", "File Name": "PK_1280x720", "Ad Name": "Pick092026", "Link to File": "https://drive.google.com/file/d/PICKFILE123456789/view", Status: "Live", "Campaign Name": "Pick Camp" }),
     ]);
     const parsed = parseAdRepository(rows, new Map([["pk_1280x720", "PICKFILE123456789"]]));
     await importDamAds(db, parsed.ads);
