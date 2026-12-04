@@ -350,15 +350,19 @@ export async function mapAdToDam(db: Db, adName: string, damName: string): Promi
   return true;
 }
 
-/** Links a report-created ad straight to a Google Drive file the user pasted, with no DAM ad involved. Null on success, else what was wrong. */
+/** Links an ad (report-created or from the DAM sheet) straight to a Google Drive file the user pasted, with no DAM ad involved. Null on success, else what was wrong. */
 export async function linkAdToDriveFile(db: Db, adName: string, link: string): Promise<string | null> {
   const id = driveIdOf(link.trim());
   if (!id) return "That doesn't look like a Google Drive file link.";
-  const [ad] = await db.select({ id: t.ads.id, source: sql<string | null>`${t.ads.tags}->>'source'` }).from(t.ads).where(eq(t.ads.name, adName)).limit(1);
-  if (!ad?.source?.endsWith("-import")) return "That ad isn't one created from a report.";
+  const [ad] = await db.select({ id: t.ads.id, creativeId: t.ads.creativeId, source: sql<string | null>`${t.ads.tags}->>'source'` }).from(t.ads).where(eq(t.ads.name, adName)).limit(1);
+  if (!ad) return "That ad wasn't found.";
+  const fromDam = ad.source === "dam-sheet";
+  if (!fromDam && !ad.source?.endsWith("-import")) return "That ad can't be synced.";
   await db.update(t.ads).set({
     fileUrl: driveFile(id), driveFileId: id, fileMime: null,
-    tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview' - 'damMatch') || '{"damLinked": true}'::jsonb`,
+    // A report-created ad is now settled; a DAM ad keeps its tags (the sheet stays its source).
+    ...(fromDam ? {} : { tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview' - 'damMatch') || '{"damLinked": true}'::jsonb` }),
   }).where(eq(t.ads.id, ad.id));
+  if (fromDam) await db.update(t.creatives).set({ imageUrl: driveThumb(id) }).where(eq(t.creatives.id, ad.creativeId));
   return null;
 }

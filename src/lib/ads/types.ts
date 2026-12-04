@@ -23,7 +23,7 @@ export interface AdRecord {
   launchMonthOnly?: boolean;
   pausedAt?: string;
   imageUrl?: string;
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string; ssScs?: string; /** Name of the DAM ad a report-created ad was matched to. */ damMatch?: string; /** Set on a report-created ad that no DAM ad matches by name. */ damMissing?: boolean; /** With damMissing: DAM ads look close, so the user is asked to pick one. */ damReview?: boolean; /** Linked to a Drive file by hand, so no DAM match is wanted. */ damLinked?: boolean };
+  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string; ssScs?: string; /** Name of the DAM ad a report-created ad was matched to. */ damMatch?: string; /** Set on a report-created ad that no DAM ad matches by name. */ damMissing?: boolean; /** With damMissing: DAM ads look close, so the user is asked to pick one. */ damReview?: boolean; /** Linked to a Drive file by hand, so no DAM match is wanted. */ damLinked?: boolean; /** Where the ad came from: "dam-sheet" or an "-import". */ source?: string };
   campaign?: string;
   /** Finished file (Drive) and captions, with carousel slides in order. */
   fileUrl?: string;

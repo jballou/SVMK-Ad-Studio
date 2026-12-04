@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, X } from "lucide-react";
+import { CloudDownload, LoaderCircle, X } from "lucide-react";
 import { damSuggestionsAction, linkAdToDriveAction, mapAdToDamAction, searchDamAdsAction } from "@/app/actions";
 import type { DamChoice } from "@/lib/db/dam";
 
@@ -10,7 +10,7 @@ import type { DamChoice } from "@/lib/db/dam";
  * "DAM entry missing" with a way out: lists the DAM ads that look like this one (other size, several candidates, another
  * month) plus a name search, and maps the ad to the one the user picks. Opens by itself once when there are close candidates.
  */
-export function MapToDam({ adName, review }: { adName: string; review: boolean }) {
+export function MapToDam({ adName, review, linkOnly = false }: { adName: string; review: boolean; linkOnly?: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [choices, setChoices] = useState<DamChoice[] | null>(null);
@@ -25,14 +25,14 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
   const load = () => { void damSuggestionsAction(adName).then(setChoices); };
   const open = () => {
     dialog.current?.showModal();
-    if (!choices) load();
+    if (!linkOnly && !choices) load();
   };
   // A close match is worth asking about once; after that the warning stays and this button is there when wanted.
   useEffect(() => {
-    if (!review || window.localStorage.getItem(seen)) return;
+    if (linkOnly || !review || window.localStorage.getItem(seen)) return;
     dialog.current?.showModal();
     void damSuggestionsAction(adName).then(setChoices);
-  }, [review, seen, adName]);
+  }, [review, seen, adName, linkOnly]);
   const close = () => { window.localStorage.setItem(seen, "1"); dialog.current?.close(); };
   const search = async (e: React.FormEvent) => { e.preventDefault(); setFound(await searchDamAdsAction(q)); };
   const save = async () => {
@@ -71,13 +71,15 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
 
   return (
     <>
-      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0">Sync ad</button>
+      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0"><CloudDownload aria-hidden className="size-4" />Sync ad</button>
       <dialog ref={dialog} onClose={() => window.localStorage.setItem(seen, "1")} aria-labelledby="map-dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
         <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
           <h2 id="map-dam-title" className="text-base font-semibold">Sync this ad</h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden className="size-4" /></button>
         </div>
         <div className="space-y-4 p-4">
+          {linkOnly ? <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> comes from the DAM sheet. Paste the Google Drive link to its file to attach it.</p> : (
+            <>
           <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report. Pick the DAM ad it is and its file, campaign and tag carry across, or paste its Google Drive link.</p>
           {choices === null ? <p className="flex items-center gap-2 text-sm text-brand-neutral-650"><LoaderCircle aria-hidden className="size-4 animate-spin" /> Looking…</p> : choices.length ? list(choices) : <p className="text-sm text-brand-neutral-650">No DAM ad has a similar name. Search for it below, or add it to the Ad Repository and click Reload.</p>}
           <form onSubmit={search} className="flex items-end gap-2">
@@ -85,8 +87,10 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
             <button type="submit" className="btn btn-sm btn-secondary">Search</button>
           </form>
           {found && (found.length ? list(found) : <p className="text-sm text-brand-neutral-650">Nothing in the DAM matches “{q}”.</p>)}
-          <form onSubmit={saveLink} className="space-y-2 border-t border-brand-neutral-200 pt-4">
-            <label className="block text-xs font-medium text-brand-neutral-650">Or paste a Google Drive link to its file
+            </>
+          )}
+          <form onSubmit={saveLink} className={linkOnly ? "space-y-2" : "space-y-2 border-t border-brand-neutral-200 pt-4"}>
+            <label className="block text-xs font-medium text-brand-neutral-650">{linkOnly ? "Google Drive link to its file" : "Or paste a Google Drive link to its file"}
               <span className="mt-0 flex items-center gap-2">
                 <input value={link} onChange={(e) => { setLink(e.target.value); setLinkError(""); }} className="block h-8 min-w-0 flex-1 rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm font-normal text-ink" placeholder="https://drive.google.com/file/d/…" />
                 <button type="submit" disabled={!link.trim()} className="btn btn-sm btn-secondary">Link file</button>
@@ -98,7 +102,7 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
         </div>
         <div className="flex justify-end gap-2 border-t border-brand-neutral-200 p-4">
           <button type="button" onClick={close} className="btn btn-sm btn-ghost">Not now</button>
-          <button type="button" onClick={save} disabled={!picked || state === "saving"} className="btn btn-sm btn-primary">{state === "saving" ? "Saving…" : "Use this DAM ad"}</button>
+          {!linkOnly && <button type="button" onClick={save} disabled={!picked || state === "saving"} className="btn btn-sm btn-primary">{state === "saving" ? "Saving…" : "Use this DAM ad"}</button>}
         </div>
       </dialog>
     </>

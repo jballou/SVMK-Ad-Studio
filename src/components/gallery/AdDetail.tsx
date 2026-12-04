@@ -132,6 +132,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusControl name={ad.name} status={ad.status} />
+          {ad.tags.source === "dam-sheet" && <MapToDam adName={ad.name} review={false} linkOnly />}
           <Button variant="outline" asChild><Link href={`/export?ads=${encodeURIComponent(ad.name)}`}><Download /> Export</Link></Button>
         </div>
       </header>
