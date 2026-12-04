@@ -25,7 +25,7 @@ async function Content() {
 export default function LandingGalleryPage() {
   return (
     <>
-      <PageHeader title="Landing Pages" description="Every landing page, with the ads that send people to it. The inverse of the Ad gallery." actions={<><Reload /><ImportDam /></>} />
+      <PageHeader title="Landing Pages" actions={<><Reload /><ImportDam /></>} />
       <Loadable><Content /></Loadable>
     </>
   );

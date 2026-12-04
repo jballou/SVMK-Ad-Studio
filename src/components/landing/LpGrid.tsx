@@ -28,11 +28,11 @@ export function LpGrid({ pages }: { pages: LpCardData[] }) {
         <p className="text-sm text-muted">{shown.length} of {pages.length} landing pages</p>
       </div>
       {shown.length === 0 ? <EmptyState title="No landing pages match" body="Try a different search." /> : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((p) => (
             <li key={p.key} className="card overflow-hidden">
               <Link href={`/landing-gallery/${p.key}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
-                <LpShot url={p.url} title={p.title} width={600} crop={750} className="aspect-[4/3] w-full border-b border-line" />
+                <LpShot url={p.url} title={p.title} width={600} crop={750} className="aspect-[4/5] w-full border-b border-line" />
                 <div className="space-y-2 p-4">
                   <p className="truncate text-sm font-semibold text-ink" title={p.title}>{p.title}</p>
                   <p className="truncate text-xs text-muted" title={p.url}>{p.host}</p>
