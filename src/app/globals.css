@@ -220,6 +220,15 @@ body {
   outline-offset: 2px;
 }
 
+/* Text fields and pickers show focus as a color change on their own border, with no outer ring. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="combobox"]:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+}
+
 /* Wizard messages ease in; skipped entirely for people who prefer reduced motion. */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise var(--motion-dur) var(--motion-ease) both; }

@@ -9,7 +9,7 @@ import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
 import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, expandSlides, fileName, hasLength, slideCount, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
-const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand/30";
+const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
 const blank: AssetFields = { ssScs: "", icp: "", geo: "", platform: "", funnel: "", format: "", contentTag: "", creativeName: "", month: "", year: String(new Date().getFullYear()), campaign: "", status: "Live" };
 const emptyFile = (): AssetFile => ({ size: "", link: "" });
 
