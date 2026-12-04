@@ -2,14 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { PanelLeft, Search } from "lucide-react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LogOut, PanelLeft, Search } from "lucide-react";
+import { SESSION_COOKIE, decodeSession, initials } from "@/lib/auth/session";
+import { signOut } from "@/app/login/actions";
 import { Logo } from "@/components/ui/logo";
 import { SegIndicator } from "@/components/ui/seg-indicator";
 import { NAV, SETTINGS_ITEM, isActive, type NavItem } from "./nav";
 import { DummyToggle } from "@/components/ui/dummy-toggle";
 
 const PREF_KEY = "sidebar-pref-v1";
+
+const noop = () => () => {};
+const readCookie = () => document.cookie.split("; ").find((c) => c.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1) ?? "";
+/** The signed-in name from the sign-in cookie; empty on the server and until hydrated. */
+function useUser() {
+  const raw = useSyncExternalStore(noop, readCookie, () => "");
+  return decodeSession(raw);
+}
 
 /** Same row look as Brand Creative Hub: white pill on the active page, a soft wash on hover. */
 const row = (active: boolean, collapsed: boolean) =>
@@ -41,6 +51,7 @@ function SidebarSearch({ collapsed }: { collapsed: boolean }) {
 
 function Sidebar() {
   const pathname = usePathname();
+  const user = useUser();
   const [pref, setPref] = useState<"expanded" | "collapsed" | null>(null);
   const [narrow, setNarrow] = useState(false);
 
@@ -92,8 +103,9 @@ function Sidebar() {
         <NavLink item={SETTINGS_ITEM} pathname={pathname} collapsed={collapsed} />
       </div>
       <div className={`mt-2 flex gap-2 border-t border-line pt-2 ${collapsed ? "flex-col items-center" : "items-center"}`}>
-        <span title="Jarrod B." aria-label="Signed in as Jarrod B." className="grid size-8 shrink-0 place-items-center rounded-round bg-brand-periwinkle-200 text-xs font-bold text-brand-periwinkle-800">JB</span>
-        {!collapsed && <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">Jarrod B.</span>}
+        <span title={user?.name} aria-label={user ? `Signed in as ${user.name}` : undefined} className="grid size-8 shrink-0 place-items-center rounded-round bg-brand-periwinkle-200 text-xs font-bold text-brand-periwinkle-800">{user ? initials(user.name) : ""}</span>
+        {!collapsed && <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{user?.name}</span>}
+        {!collapsed && user && <form action={signOut}><button type="submit" aria-label="Sign out" title="Sign out" className="btn btn-ghost btn-icon shrink-0 text-n-800"><LogOut className="size-4" aria-hidden /></button></form>}
       </div>
     </nav>
   );
@@ -111,6 +123,12 @@ function TopBar() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return <Suspense fallback={null}><Shell>{children}</Shell></Suspense>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  // The sign-in page stands alone, without the sidebar.
+  if (usePathname() === "/login") return <>{children}</>;
   return (
     <div className="flex min-h-screen flex-row">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-tight focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>

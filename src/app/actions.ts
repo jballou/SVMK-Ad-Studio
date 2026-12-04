@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { SESSION_COOKIE, decodeSession } from "@/lib/auth/session";
 import { z } from "zod";
 import { getDb, invalidatePlatforms } from "@/db";
 import { addBenchmark, createBatch, createTemplate, deleteTemplate, setTemplateStatus, getCustomPlatforms, saveCustomPlatforms, deleteBenchmark, importMetricRows, linkExternalAd, listAds, periodFor, saveChecks, saveGate, saveTaxonomy, setAdStatus, setAssetApproved, updateAdTags, type ImportSummary } from "@/lib/db/repo";
@@ -208,7 +209,7 @@ export async function generateBatch(input: unknown): Promise<BatchResult> {
   if (problems.length) return { ok: false, created: 0, skipped: [], names: [], error: `Fix these before generating: ${problems.slice(0, 3).join(" ")}${problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}` };
 
   const res = await createBatch(db, {
-    name, createdBy: "Jarrod B.", placements: placementKeys, concepts,
+    name, createdBy: decodeSession((await cookies()).get(SESSION_COOKIE)?.value)?.name ?? "Unknown", placements: placementKeys, concepts,
     ads: plan.filter((p) => tagsByKey.has(p.conceptKey)).map((p) => ({ conceptKey: p.conceptKey, placement: p.placement, platform: p.platform, width: p.width, height: p.height, name: p.name, tags: { ...tagsByKey.get(p.conceptKey)!, geo: ["US"] }, composition: compositions.get(p.name), templateSlug: conceptIntent(p.conceptKey) })),
   });
   revalidatePath("/gallery");
