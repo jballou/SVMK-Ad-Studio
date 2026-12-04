@@ -6,6 +6,7 @@ import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePoi
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
+import { AdVisual } from "@/components/gallery/AdVisual";
 import { FormatIcon, MEDIA, PlatformBadge, StatusChip, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
@@ -64,12 +65,6 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
   const r = ad.width / ad.height;
   const w = r >= 1 ? max : Math.round(max * r);
   return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
-}
-
-/** The ad as large as the well allows: as wide as the well, unless that would make it taller than `height`. */
-function Fit({ ad, height }: { ad: AdRecord; height: number }) {
-  const r = ad.width / ad.height;
-  return <div style={{ width: `min(100%, ${Math.round(height * r)}px)` }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></div>;
 }
 
 const card = (selected: boolean) => `rounded-loose border bg-white transition-colors ${selected ? "border-ink ring-1 ring-ink" : "border-brand-neutral-200 hover:border-brand-green-500"}`;
@@ -150,7 +145,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
           {visible.map((ad) => (
             <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
               <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
-                <Link href={`/gallery/${ad.name}`} className="flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" aria-label={`Open ${ad.name}`}><Fit ad={ad} height={192} /></Link>
+                <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={`/gallery/${ad.name}`} height={192} /></div>
                 <span className={`absolute left-2 top-2 ${picked.has(ad.name) ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"}`}>{pick(ad)}</span>
               </div>
               <div className="min-w-0 space-y-2">
@@ -168,7 +163,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((ad) => (
             <li key={ad.id} className={`flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
-              <div className="flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><Link href={`/gallery/${ad.name}`} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={260} /></Link></div>
+              <div className="flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><AdVisual ad={ad} href={`/gallery/${ad.name}`} max={260} /></div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>

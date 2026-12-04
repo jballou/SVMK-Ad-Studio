@@ -4,6 +4,7 @@ import { DisplayPage } from "@/components/mockups/DisplayPage";
 import { LinkedInFeed } from "@/components/mockups/LinkedInFeed";
 import { MetaPost } from "@/components/mockups/MetaPost";
 import { MetaStory } from "@/components/mockups/MetaStory";
+import { YouTubeAd } from "@/components/mockups/YouTubeAd";
 import { NewsletterSlot } from "@/components/mockups/NewsletterSlot";
 
 /** The ad shown inside its platform UI. `placement` can override the ad's own (e.g. to preview a creative in Threads). */
@@ -26,6 +27,10 @@ export function PlacementPreview({ ad, placement = ad.placement, showSafeZone = 
       return <MetaPost variant="threads" primaryText={intro} width={width} height={height} media={art} />;
     case "meta-stories-reels":
       return <MetaStory media={art} cta={cta} showSafeZone={showSafeZone} />;
+    case "youtube-video":
+    case "youtube-in-stream":
+    case "youtube-shorts":
+      return <YouTubeAd variant={placement === "youtube-in-stream" ? "instream" : placement === "youtube-shorts" ? "shorts" : "feed"} media={art} ratio={width / height} headline={copy?.platformHeadline || copy?.headline} longHeadline={copy?.platformHeadline || copy?.headline} description={intro} cta={cta} />;
     case "newsletter":
       return <NewsletterSlot media={art} width={width} />;
     default:

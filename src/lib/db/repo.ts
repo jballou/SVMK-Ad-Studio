@@ -41,6 +41,7 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     tags: { ...(ad.tags as AdRecord["tags"]), persona: (ad.tags as Partial<AdRecord["tags"]>)?.persona ?? [] },
     campaign: ad.campaign ?? concept.campaign ?? undefined,
     fileUrl: ad.fileUrl ?? undefined,
+    driveFileId: ad.driveFileId ?? undefined,
     srtUrl: ad.srtUrl ?? undefined,
     contentTag: ad.contentTag ?? undefined,
     slides: ad.slides ?? undefined,

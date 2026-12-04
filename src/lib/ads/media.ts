@@ -1,0 +1,28 @@
+import type { AdRecord } from "./types";
+
+/** The file ID in a Drive link (`/d/ID/view`, `open?id=ID`) or a bare ID. */
+export function driveIdOf(v?: string): string | undefined {
+  if (!v) return undefined;
+  const m = /\/d\/([\w-]{10,100})/.exec(v) ?? /[?&]id=([\w-]{10,100})/.exec(v);
+  if (m) return m[1];
+  return /^[\w-]{20,100}$/.test(v) ? v : undefined;
+}
+
+export type VideoSource = { kind: "drive" | "youtube"; embed: string; open: string };
+
+/** Where an ad's video can be played from: its file link when that is a Drive or YouTube link, else its Drive file. */
+export function videoSource(ad: Pick<AdRecord, "fileUrl" | "driveFileId">): VideoSource | null {
+  const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(ad.fileUrl ?? "");
+  if (yt) return { kind: "youtube", embed: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0`, open: `https://www.youtube.com/watch?v=${yt[1]}` };
+  const id = driveIdOf(ad.fileUrl) ?? driveIdOf(ad.driveFileId);
+  return id ? { kind: "drive", embed: `https://drive.google.com/file/d/${id}/preview`, open: `https://drive.google.com/file/d/${id}/view` } : null;
+}
+
+/** Picture URLs for a carousel's slides, in order. Empty when the ad isn't a carousel or has no slide files. */
+export function slideImages(ad: Pick<AdRecord, "slides">): string[] {
+  return [...(ad.slides ?? [])]
+    .sort((a, b) => a.n - b.n)
+    .map((s) => driveIdOf(s.fileId) ?? driveIdOf(s.url))
+    .filter((id): id is string => !!id)
+    .map((id) => `/api/drive/${id}`);
+}

@@ -10,6 +10,12 @@ import { StatusControl, TagEditor } from "@/components/gallery/AdControls";
 import { PreviewSwitcher } from "@/components/gallery/PreviewSwitcher";
 import { Button } from "@/components/ui/button-1";
 import { Card, Stat } from "@/components/ui/primitives";
+import { DriveIcon } from "@/components/ads/DriveIcon";
+import { AdVisual } from "@/components/gallery/AdVisual";
+import { formatKind } from "@/components/ads/badges";
+import { slideImages, videoSource } from "@/lib/ads/media";
+import { PeriodTable } from "@/components/analytics/PeriodTable";
+import { getPeriodMetrics, PERIODS } from "@/lib/db/periods";
 import { dailySeries, rates, sumPoints, totalsByAd } from "@/lib/analytics/aggregate";
 import { assessFatigue } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
@@ -60,6 +66,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
   if (!ad) notFound();
 
   const points = ws.pointsByAd.get(name) ?? [];
+  const periodRows = (await getPeriodMetrics(ws.db)).filter((p) => p.adName === name);
   const t = sumPoints(points);
   const r = rates(t);
   const fatigue = assessFatigue(ad, points, ws.asOf);
@@ -80,6 +87,9 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
   const limit = placement?.copyLimits ?? [];
   const lim = (f: string) => limit.find((l) => l.field === f)?.max;
 
+  const kind = formatKind(ad);
+  const playable = (["Video", "CTV", "Streaming"].includes(kind) && videoSource(ad)) || null;
+  const slideCount = kind === "Carousel" ? slideImages(ad).length : 0;
   const ctr = dailySeries(points, (x) => rates(x).ctr);
   const impressions = dailySeries(points, (x) => x.impressions);
   const rolling = fatigue?.series ?? [];
@@ -95,7 +105,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
             <StatusChip status={ad.status} /><PlatformBadge platform={ad.platform} />
             <span className="text-sm text-brand-neutral-650">{placement?.label ?? ad.placement} · {ad.width}×{ad.height}</span>
             <span className="text-sm text-brand-neutral-650">{ad.campaign}</span>
-            {ad.fileUrl && <a href={ad.fileUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open file</a>}
+            {ad.fileUrl && <a href={ad.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm underline">{/drive\.google\.com/.test(ad.fileUrl) && <DriveIcon className="size-3.5" />}Open file</a>}
             {ad.srtUrl && <a href={ad.srtUrl} target="_blank" rel="noreferrer" className="text-sm underline">Captions (SRT)</a>}
           </div>
         </div>
@@ -105,8 +115,13 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
         </div>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-6">
+          {(playable || slideCount > 1) && (
+            <Card title={playable ? "Video" : "Carousel"} description={playable ? "Play the finished video." : `Step through all ${slideCount} slides.`}>
+              <div className="flex justify-center rounded-loose bg-brand-neutral-100 p-4"><AdVisual ad={ad} max={420} /></div>
+            </Card>
+          )}
           <Card title="Preview" description="The creative inside the platform UI. Platform text comes from the copy deck."><PreviewSwitcher ad={previewAd} /></Card>
           {siblings.length > 0 && (
             <Card title={`Other sizes of ${ad.conceptKey}`} description="Same concept, other platforms and sizes">
@@ -139,8 +154,11 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
               <Card title="Impressions per day"><LineChart label={`Daily impressions for ${ad.name}`} unit="compact" series={[{ name: "Impressions", color: "#908D89", points: impressions }]} height={170} area /></Card>
             </>
           ) : (
-            <Card title="Performance"><p className="text-sm text-brand-neutral-650">This ad hasn&apos;t launched yet. Upload performance once it goes live and it will appear here.</p></Card>
+            <Card title="Performance"><p className="text-sm text-brand-neutral-650">{periodRows.length ? "Daily data not available. This ad only has weekly, monthly or quarterly totals; upload a daily report for best results." : "This ad hasn't launched yet. Upload performance once it goes live and it will appear here."}</p></Card>
           )}
+          {PERIODS.filter((p) => periodRows.some((r) => r.period === p)).map((p) => (
+            <Card key={p} title={`${p[0].toUpperCase() + p.slice(1)} totals`} description="From a report uploaded with this breakdown."><PeriodTable period={p} rows={periodRows} /></Card>
+          ))}
 
           <Card title="Scorecard" actions={<Link href="/scorecards" className="text-xs font-medium text-brand-green-600 hover:underline">Open scorecards</Link>}>
             {card?.state === "scored" ? (

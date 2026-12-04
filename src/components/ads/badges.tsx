@@ -3,7 +3,7 @@ import type { AdStatus } from "@/lib/ads/types";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import type { PlatformKey } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
-import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
+import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, FileImage, GalleryHorizontalEnd, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
 import type { AdRecord } from "@/lib/ads/types";
 import { Tip } from "@/components/ui/tip";
 
@@ -49,16 +49,20 @@ export function PlatformBadge({ platform }: { platform: PlatformKey }) {
   );
 }
 
-export type FormatKind = "Static" | "Video" | "CTV" | "Streaming" | "OOH";
-const FORMAT_ICON: Record<FormatKind, LucideIcon> = { Static: MonitorPlay, Video: Clapperboard, CTV: Tv, Streaming: MonitorPlay, OOH: Doghouse };
+export type FormatKind = "Static" | "Carousel" | "Video" | "CTV" | "Streaming" | "OOH";
+const FORMAT_ICON: Record<FormatKind, LucideIcon> = { Static: FileImage, Carousel: GalleryHorizontalEnd, Video: Clapperboard, CTV: Tv, Streaming: MonitorPlay, OOH: Doghouse };
 
-/** What kind of creative an ad is, from its platform and format. */
+/** What kind of creative an ad is, from its platform and format. Carousels are their own type; YouTube counts as video unless the ad is typed Static. */
 export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement">): FormatKind {
   const p = `${ad.platform} ${ad.placement}`.toLowerCase();
   if (/ooh|dooh|billboard/.test(p)) return "OOH";
   if (/ctv/.test(p)) return "CTV";
   if (/stream/.test(p)) return "Streaming";
-  if (/video/i.test(ad.adType ?? "") || ad.platform === "youtube") return "Video";
+  const t = ad.adType ?? "";
+  if (/carousel/i.test(t)) return "Carousel";
+  if (/video/i.test(t)) return "Video";
+  // YouTube is mostly video, but it has static ads too: only an ad typed Static (or image) isn't video.
+  if (ad.platform === "youtube" && !/static|image|display|photo/i.test(t)) return "Video";
   return "Static";
 }
 
@@ -71,11 +75,11 @@ export function FormatIcon({ ad }: { ad: Pick<AdRecord, "platform" | "adType" | 
 /** Ads that play: video, CTV and streaming (YouTube counts as video). */
 export const isVideoAd = (ad: Pick<AdRecord, "platform" | "adType" | "placement">) => ["Video", "CTV", "Streaming"].includes(formatKind(ad));
 
-export const MEDIA = ["Static", "Video", "OOH", "Audio"] as const;
+export const MEDIA = ["Static", "Carousel", "Video", "OOH", "Audio"] as const;
 export type Media = (typeof MEDIA)[number];
 /** The broad media bucket used by the gallery filter: CTV, streaming and YouTube count as Video. */
 export function mediaOf(ad: Pick<AdRecord, "platform" | "adType" | "placement">): Media {
   if (/audio|podcast|radio/i.test(`${ad.platform} ${ad.adType ?? ""} ${ad.placement}`)) return "Audio";
   const k = formatKind(ad);
-  return k === "OOH" ? "OOH" : k === "Static" ? "Static" : "Video";
+  return k === "OOH" ? "OOH" : k === "Static" ? "Static" : k === "Carousel" ? "Carousel" : "Video";
 }

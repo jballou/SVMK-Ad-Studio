@@ -55,7 +55,7 @@ async function Content() {
           { label: "Ads with data", value: fmtInt(adsWithData) },
           { label: "Rows", value: fmtCompact(ws.daily.length) },
         ]} />
-        <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Daily exports only. Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
+        <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Any breakdown (weekly, monthly and quarterly totals are stored separately from daily). Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
         {imports.length > 0 && (
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-ink">Recent uploads</h3>
@@ -66,7 +66,7 @@ async function Content() {
                   {imports.map((i) => (
                     <tr key={i.id} className="border-t border-line">
                       <td className="py-2 pr-4 whitespace-nowrap">{fmtDate(i.uploadedAt.toISOString().slice(0, 10), { month: "short", day: "numeric" })}</td>
-                      <td className="max-w-64 truncate py-2 pr-4" title={i.fileName ?? undefined}>{(PLATFORM_LABEL as Record<string, string>)[i.platform] ?? i.platform.toUpperCase()} {i.kind === "conversions" ? "conversions" : "performance"}{i.fileName ? ` · ${i.fileName}` : ""}</td>
+                      <td className="max-w-64 truncate py-2 pr-4" title={i.fileName ?? undefined}>{(PLATFORM_LABEL as Record<string, string>)[i.platform] ?? i.platform.toUpperCase()} {i.period !== "daily" ? `${i.period} ` : ""}{i.kind === "conversions" ? "conversions" : "performance"}{i.fileName ? ` · ${i.fileName}` : ""}</td>
                       <td className="py-2 pr-4 whitespace-nowrap">{i.reportDate ?? "unknown"}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.days)}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.updatedDays)}</td>

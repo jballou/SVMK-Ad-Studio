@@ -82,6 +82,15 @@ describe("runPerformanceImport", () => {
     expect(d).toMatchObject({ impressions: 1500, conversions: 3, extra: { c_free_signup: 3 } });
   });
 
+  it("keeps monthly totals apart (period store) from the daily numbers", async () => {
+    const input = { platform: "linkedin", ads: [src({ key: "1", externalId: "1", name: NEW })], period: "monthly" as const };
+    const res = await runPerformanceImport(db, { ...input, asOf: iso(0), rows: [row(NEW, "1", "2026-11-01", 93_354)] });
+    expect(res).toMatchObject({ status: "done", summary: { period: "monthly", days: 1 } });
+    const [ad] = await db.select().from(schema.ads).where(eq(schema.ads.name, NEW));
+    expect((await db.select().from(schema.metricsPeriod)).find((d) => d.adId === ad.id && d.period === "monthly")?.impressions).toBe(93_354);
+    expect((await db.select().from(schema.metricsDaily)).find((d) => d.adId === ad.id && d.day === "2026-11-01")).toBeUndefined();
+  });
+
   it("matches YouTube and Trade Desk creatives to the concept's Ad Studio ad, and skips ones Ad Studio doesn't have", async () => {
     await createBatch(db, {
       name: "yt", createdBy: "t", placements: ["youtube-video"],

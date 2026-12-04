@@ -22,6 +22,8 @@ export interface ImportInput {
   decisions?: ImportDecisions;
   /** performance (spend, impressions, clicks) or conversions only. Default performance. */
   kind?: "performance" | "conversions";
+  /** Weekly, monthly and quarterly rows (dated the first day of each period) go to the period store instead of the daily one. */
+  period?: "daily" | "weekly" | "monthly" | "quarterly";
   /** The day the platform generated the report. Newer wins; defaults to today. */
   asOf?: string;
   /** True when conversions come split by type (every report except LinkedIn's performance export). */
@@ -42,6 +44,7 @@ export interface ImportSummary2 {
   /** Ad-days that already had numbers and now have different ones. */
   updatedDays: number;
   kind: "performance" | "conversions";
+  period: "daily" | "weekly" | "monthly" | "quarterly";
   conversions: number;
   matched: number;
   created: number;
@@ -68,6 +71,9 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   const { platform, rows, ads: sources } = input;
   const decisions = input.decisions ?? {};
   const kind = input.kind ?? "performance";
+  const period = input.period ?? "daily";
+  const monthly = period !== "daily";
+  const tbl = (monthly ? t.metricsPeriod : t.metricsDaily) as typeof t.metricsDaily;
   const typed = input.typed ?? kind === "conversions";
   const asOf = input.asOf && input.asOf <= today() ? input.asOf : today();
   if (!["linkedin", "youtube", "ttd"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
@@ -157,7 +163,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   if (existingIds.length) {
     const days = usable.map((r) => r.day).sort();
     for (const part of chunk(existingIds, 500)) {
-      const rowsDb = await db.select().from(t.metricsDaily).where(and(inArray(t.metricsDaily.adId, part), ne(t.metricsDaily.source, "sample"), gte(t.metricsDaily.day, days[0]), lte(t.metricsDaily.day, days[days.length - 1])));
+      const rowsDb = await db.select().from(tbl).where(and(inArray(tbl.adId, part), ne(tbl.source, "sample"), gte(tbl.day, days[0]), lte(tbl.day, days[days.length - 1]), ...(monthly ? [eq(t.metricsPeriod.period, period)] : [])));
       for (const d of rowsDb) stored.set(`${d.adId}|${d.day}`, d);
     }
   }
@@ -246,21 +252,22 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         perfAsOf: perfWins ? asOf : s?.perfAsOf ?? null,
         convAsOf: convWins ? asOf : s?.convAsOf ?? null,
         source: perfWins ? platform : s?.source ?? platform,
-      };
+        ...(monthly ? { period } : {}),
+      } as typeof t.metricsDaily.$inferInsert;
       if (s && (!same(s.spend, row.spend!) || s.impressions !== row.impressions || s.clicks !== row.clicks || s.conversions !== row.conversions || JSON.stringify(typedFrom(s.extra)) !== JSON.stringify(typedFrom(extra)))) updated++;
       out.push(row);
     }
     const touched = [...new Set(out.map((o) => o.adId))];
-    for (const part of chunk(touched, 500)) await tx.delete(t.metricsDaily).where(and(inArray(t.metricsDaily.adId, part), eq(t.metricsDaily.source, "sample")));
+    if (!monthly) for (const part of chunk(touched, 500)) await tx.delete(tbl).where(and(inArray(tbl.adId, part), eq(tbl.source, "sample")));
     for (const part of chunk(out, 500)) {
-      await tx.insert(t.metricsDaily).values(part).onConflictDoUpdate({
-        target: [t.metricsDaily.adId, t.metricsDaily.day],
+      await tx.insert(tbl).values(part).onConflictDoUpdate({
+        target: monthly ? [t.metricsPeriod.adId, t.metricsPeriod.period, t.metricsPeriod.day] : [tbl.adId, tbl.day],
         set: { spend: sql`excluded.spend`, impressions: sql`excluded.impressions`, clicks: sql`excluded.clicks`, conversions: sql`excluded.conversions`, videoStarts: sql`excluded.video_starts`, videoCompletions: sql`excluded.video_completions`, extra: sql`excluded.extra`, perfAsOf: sql`excluded.perf_as_of`, convAsOf: sql`excluded.conv_as_of`, source: sql`excluded.source` },
       });
     }
     const matchedIds = new Set([...resolved.values()].map((r) => r.adId));
     summary = {
-      platform, kind, days: out.length, keptDays: kept, updatedDays: updated, matched: matchedIds.size, created: created.length, createdNames: created.slice(0, 5).map((c) => c.name),
+      platform, kind, period, days: out.length, keptDays: kept, updatedDays: updated, matched: matchedIds.size, created: created.length, createdNames: created.slice(0, 5).map((c) => c.name),
       skipped: [...skipped, ...(approximated.size ? [{ name: `${approximated.size} ${platform} creatives`, reason: "Their exact size isn't in Ad Studio, so their numbers were added to the concept's main ad." }] : [])].slice(0, 300),
       spend: kind === "performance" ? out.reduce((a, o) => a + (o.spend ?? 0), 0) : 0,
       impressions: kind === "performance" ? out.reduce((a, o) => a + (o.impressions ?? 0), 0) : 0,
@@ -268,7 +275,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     };
     // The import log: one line per file, added to as each chunk of it arrives.
     await tx.insert(t.importLog).values({
-      batchId: input.batchId ?? crypto.randomUUID(), platform, kind, fileName: input.fileName ?? null, reportDate: asOf,
+      batchId: input.batchId ?? crypto.randomUUID(), platform, kind, period, fileName: input.fileName ?? null, reportDate: asOf,
       days: summary.days, updatedDays: updated, newerKeptDays: kept, adsMatched: matchedIds.size, adsCreated: created.length, adsSkipped: skipped.length,
       spend: summary.spend, impressions: summary.impressions, conversions: summary.conversions,
     }).onConflictDoUpdate({

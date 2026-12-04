@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileUp, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
+import { FileUp, Info, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
 import { importPerformance } from "@/app/actions";
 import type { Conflict, ImportSummary2 } from "@/lib/db/performance-import";
 import { readReportFile } from "@/lib/metrics/read-file";
 import type { Report } from "@/lib/metrics/readers";
+import { Tip } from "@/components/ui/tip";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
 
@@ -62,7 +63,7 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
         const keys = new Set(part.map((x) => x.externalId ?? x.adName));
         const res = await importPerformance({
           platform: report.platform, rows: part, ads: report.ads.filter((a) => keys.has(a.key)), decisions,
-          meta: { kind: report.kind, asOf: report.asOf, typed, batchId: r.batchId, fileName: r.fileName },
+          meta: { kind: report.kind, period: report.period, asOf: report.asOf, typed, batchId: r.batchId, fileName: r.fileName },
         });
         if (res.status === "needs-decisions") {
           setRun({ ...r, at: i, total });
@@ -115,7 +116,7 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
               >
                 <FileUp className="size-8 text-muted" aria-hidden />
                 <span className="text-sm font-medium">Drop your export here, or click to choose a file</span>
-                <span className="text-xs text-muted">Daily exports only: LinkedIn (ad performance or conversion report), YouTube/DV360 (metrics or conversions) and Trade Desk. CSV or xlsx, any length.</span>
+                <span className="text-xs text-muted">LinkedIn (ad performance or conversion report), YouTube/DV360 (metrics or conversions) and Trade Desk. CSV or xlsx, any breakdown (weekly, monthly and quarterly are kept apart from the daily numbers).</span>
                 <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" className="sr-only" aria-label="Choose a performance export" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
               <p className="mt-4 text-xs text-muted">Ads in the file are matched to Ad Studio ads by their saved link, their name, or their concept, month and size. Ads Ad Studio doesn&apos;t have yet are added, with format, size, stage and geo read from their names. Where a day already has numbers, the report generated most recently wins, so an old export can&apos;t overwrite a newer one.</p>
@@ -165,8 +166,8 @@ function Done({ summary: s, notes, asOf, onClose }: { summary: ImportSummary2; n
     <div className="space-y-4" role="status">
       <p className="text-sm font-medium">
         {s.kind === "conversions"
-          ? `Imported ${s.conversions.toLocaleString("en-US")} ${plat} conversions across ${s.days.toLocaleString("en-US")} ad-days.`
-          : `Imported ${s.days.toLocaleString("en-US")} days of ${plat} performance: ${fmtMoney(s.spend)} spend, ${fmtCompact(s.impressions)} impressions.`}
+          ? `Imported ${s.conversions.toLocaleString("en-US")} ${plat} conversions across ${s.days.toLocaleString("en-US")} ad-${s.period === "daily" ? "days" : `${s.period} periods`}.`
+          : `Imported ${s.days.toLocaleString("en-US")} ${s.period === "daily" ? "days" : `${s.period} ad-periods`} of ${plat} performance: ${fmtMoney(s.spend)} spend, ${fmtCompact(s.impressions)} impressions.`}
       </p>
       <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
         <li>{s.matched.toLocaleString("en-US")} ads matched to ads already in Ad Studio</li>
@@ -174,6 +175,12 @@ function Done({ summary: s, notes, asOf, onClose }: { summary: ImportSummary2; n
         {s.updatedDays > 0 && <li>{s.updatedDays.toLocaleString("en-US")} days already had numbers and were updated{asOf ? ` from the report generated ${asOf}` : ""}</li>}
         {s.keptDays > 0 && <li>{s.keptDays.toLocaleString("en-US")} days kept as stored, because they came from a newer report</li>}
         {s.skipped.length > 0 && <li>{s.skipped.length.toLocaleString("en-US")} skipped</li>}
+        {s.period !== "daily" && (
+          <li>
+            <Tip label="Upload a daily report for best results"><span className="inline-flex items-center gap-2 font-medium text-ink"><Info className="size-4" aria-hidden /> {s.period[0].toUpperCase() + s.period.slice(1)} data detected</span></Tip>
+            . Daily exports power the trend charts, fatigue checks and day-level scoring; {s.period} totals are stored separately, shown under Performance → By period, and don&apos;t feed those.
+          </li>
+        )}
         {notes.map((n) => <li key={n}>{n}</li>)}
       </ul>
       {s.skipped.length > 0 && (

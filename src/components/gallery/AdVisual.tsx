@@ -1,0 +1,68 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, X } from "lucide-react";
+import { AdArt } from "@/components/ads/AdArt";
+import { AdImage } from "@/components/ads/AdImage";
+import { formatKind } from "@/components/ads/badges";
+import { slideImages, videoSource } from "@/lib/ads/media";
+import type { AdRecord } from "@/lib/ads/types";
+
+type Ad = Pick<AdRecord, "name" | "platform" | "adType" | "placement" | "width" | "height" | "art" | "copy" | "composition" | "imageUrl" | "fileUrl" | "driveFileId" | "slides">;
+
+/** Plays an ad's video in a dialog (Drive preview or YouTube embed). */
+function VideoDialog({ name, embed, open, onClose }: { name: string; embed: string; open: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={`Play ${name}`} className="m-auto w-[min(60rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/60">
+      <div className="flex items-center justify-between gap-4 border-b border-brand-neutral-200 p-4">
+        <p className="min-w-0 truncate text-sm font-medium" title={name}>{name}</p>
+        <div className="flex items-center gap-2">
+          <a href={open} target="_blank" rel="noreferrer" className="btn btn-sm btn-ghost"><ExternalLink aria-hidden /> Open</a>
+          <button type="button" onClick={onClose} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden /></button>
+        </div>
+      </div>
+      <div className="aspect-video w-full bg-black"><iframe src={embed} title={`Video: ${name}`} allow="autoplay; fullscreen; encrypted-media" allowFullScreen className="size-full border-0" /></div>
+    </dialog>
+  );
+}
+
+const arrow = "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white opacity-100 transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100";
+
+/**
+ * An ad's creative, with what its type needs on top: a play button for video ads that have a file to play, and
+ * previous / next arrows for carousels, which step through every slide. `href` makes the picture a link.
+ */
+export function AdVisual({ ad, href, height, max }: { ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number }) {
+  const kind = formatKind(ad);
+  const source = ["Video", "CTV", "Streaming"].includes(kind) ? videoSource(ad) : null;
+  const slides = kind === "Carousel" ? slideImages(ad) : [];
+  const [i, setI] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const r = ad.width / ad.height;
+  const width = height ? `min(100%, ${Math.round(height * r)}px)` : max ? `${r >= 1 ? max : Math.round(max * r)}px` : "100%";
+  const step = (d: number) => setI((n) => (n + d + slides.length) % slides.length);
+  const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} />;
+  const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Slide ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
+
+  return (
+    <div style={{ width }} className="group/visual relative overflow-hidden">
+      {href ? <Link href={href} aria-label={`Open ${ad.name}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">{art}</Link> : art}
+      {source && (
+        <button type="button" onClick={() => setPlaying(true)} aria-label={`Play ${ad.name}`} className="absolute left-1/2 top-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white shadow-lg transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <Play aria-hidden className="size-6 translate-x-0.5 fill-current" />
+        </button>
+      )}
+      {slides.length > 1 && (
+        <>
+          <button type="button" onClick={() => step(-1)} aria-label="Previous slide" className={`${arrow} left-2`}><ChevronLeft aria-hidden className="size-5" /></button>
+          <button type="button" onClick={() => step(1)} aria-label="Next slide" className={`${arrow} right-2`}><ChevronRight aria-hidden className="size-5" /></button>
+          <span aria-live="polite" className="pointer-events-none absolute bottom-2 right-2 rounded-tight bg-black/60 px-2 py-0 text-xs tabular-nums text-white">{i + 1} / {slides.length}</span>
+        </>
+      )}
+      {playing && source && <VideoDialog name={ad.name} embed={source.embed} open={source.open} onClose={() => setPlaying(false)} />}
+    </div>
+  );
+}

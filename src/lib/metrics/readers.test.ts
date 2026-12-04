@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { convKey, headlineTotal } from "./conversions";
-import { creativeKey, granularity, ReportBuilder, toDay } from "./readers";
+import { creativeKey, periodOf, ReportBuilder, toDay } from "./readers";
 
 const build = (rows: string[][], name = "") => { const b = new ReportBuilder(name); rows.forEach((r) => b.push(r)); return b.finish(); };
 
@@ -8,10 +8,11 @@ describe("dates and granularity", () => {
   it("reads the date formats the platforms use", () => {
     expect(["2026/01/05", "1/5/2026", "1/5/26", "2026-01-05", "46027"].map(toDay)).toEqual(["2026-01-05", "2026-01-05", "2026-01-05", "2026-01-05", "2026-01-05"]);
   });
-  it("calls monthly and weekly breakdowns not daily", () => {
-    expect(granularity(["2026-01-01", "2026-02-01", "2026-03-01"]).daily).toBe(false);
-    expect(granularity(["2026-01-05", "2026-01-12", "2026-01-19"]).daily).toBe(false);
-    expect(granularity(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-05"]).daily).toBe(true);
+  it("tells daily, weekly, monthly and quarterly breakdowns apart", () => {
+    expect(periodOf(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-05"])).toBe("daily");
+    expect(periodOf(["2026-01-05", "2026-01-12", "2026-01-19"])).toBe("weekly");
+    expect(periodOf(["2026-01-01", "2026-02-01", "2026-03-01"])).toBe("monthly");
+    expect(periodOf(["2026-01-01", "2026-04-01", "2026-07-01"])).toBe("quarterly");
   });
 });
 
@@ -54,10 +55,12 @@ describe("ReportBuilder", () => {
     expect(r.rows[0]).toMatchObject({ adName: "OurFocus082025_160x600", day: "2026-01-05", spend: 15, impressions: 1500, conversions: 3, conv: { free_signup: 3, homepage_visit: 10 } });
   });
 
-  it("refuses a monthly report", () => {
+  it("accepts monthly and weekly reports as such, rather than refusing them", () => {
     const h = ["Advertiser Currency", "Insertion Order", "Date", "YouTube Ad", "Revenue (Adv Currency)", "Impressions", "Clicks", "Complete Views (Video)", "TrueView: Views"];
     const a = "SVMK_x_DecisionTime082025_6s";
     const r = build([h, ["USD", "IO", "2026/01/01", a, "1", "1", "0", "0", "0"], ["USD", "IO", "2026/02/01", a, "1", "1", "0", "0", "0"], ["USD", "IO", "2026/03/01", a, "1", "1", "0", "0", "0"]]);
-    expect(r.error).toMatch(/isn't a daily report/);
+    expect(r).toMatchObject({ period: "monthly", platform: "youtube" });
+    const w = build([h, ["USD", "IO", "2026/01/05", a, "1", "1", "0", "0", "0"], ["USD", "IO", "2026/01/12", a, "1", "1", "0", "0", "0"], ["USD", "IO", "2026/01/19", a, "1", "1", "0", "0", "0"]]);
+    expect(w).toMatchObject({ period: "weekly" });
   });
 });

@@ -11,6 +11,7 @@ export default function PerformanceLayout({ children }: LayoutProps<"/performanc
         { href: "/performance/creatives", label: "Creatives & tags" },
         { href: "/performance/tests", label: "A/B tests" },
         { href: "/performance/fatigue", label: "Fatigue" },
+        { href: "/performance/periods", label: "By period" },
       ]} />
       {children}
     </>

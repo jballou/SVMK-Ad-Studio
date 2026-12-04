@@ -387,6 +387,7 @@ const sourceAdInput = z.array(z.object({
 const decisionsInput = z.object({ pick: z.record(z.string(), z.string().max(300)).optional() }).optional();
 const importMeta = z.object({
   kind: z.enum(["performance", "conversions"]).default("performance"),
+  period: z.enum(["daily", "weekly", "monthly", "quarterly"]).optional(),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   typed: z.boolean().optional(),
   batchId: z.string().min(8).max(64).optional(),

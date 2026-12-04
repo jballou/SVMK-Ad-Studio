@@ -131,12 +131,35 @@ export const metricsDaily = pgTable(
   (t) => [primaryKey({ columns: [t.adId, t.day] })],
 );
 
+// Totals from weekly, monthly and quarterly exports: same columns as metrics_daily plus `period`; `day` is the first
+// day of the period. Kept apart so they never overwrite or double-count the daily numbers.
+export const metricsPeriod = pgTable(
+  "metrics_period",
+  {
+    adId: integer("ad_id").references(() => ads.id).notNull(),
+    period: text("period").notNull(), // weekly | monthly | quarterly
+    day: date("period_start").notNull(),
+    spend: real("spend").default(0).notNull(),
+    impressions: integer("impressions").default(0).notNull(),
+    clicks: integer("clicks").default(0).notNull(),
+    conversions: integer("conversions").default(0).notNull(),
+    videoStarts: integer("video_starts"),
+    videoCompletions: integer("video_completions"),
+    extra: jsonb("extra").$type<Record<string, number>>().default({}),
+    source: text("source").notNull(),
+    perfAsOf: date("perf_as_of"),
+    convAsOf: date("conv_as_of"),
+  },
+  (t) => [primaryKey({ columns: [t.adId, t.period, t.day] })],
+);
+
 // One row per uploaded performance or conversion file, so every change to the numbers can be traced to a file.
 export const importLog = pgTable("import_log", {
   id: serial("id").primaryKey(),
   batchId: text("batch_id").notNull().unique(),
   platform: text("platform").notNull(),
   kind: text("kind").notNull(), // performance | conversions
+  period: text("period").default("daily").notNull(), // daily | weekly | monthly | quarterly
   fileName: text("file_name"),
   reportDate: date("report_date"),
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),

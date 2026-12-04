@@ -9,6 +9,8 @@ export type ReportKind = "performance" | "conversions";
 export interface Report {
   platform: ReportPlatform;
   kind: ReportKind;
+  /** How the report is broken out. Anything but daily is stored apart from the daily numbers, dated the first day of each period. */
+  period: Period;
   /** The day the platform generated the report (YYYY-MM-DD) when the file says. Newer reports win over older ones. */
   asOf?: string;
   rows: MetricRow[];
@@ -40,14 +42,16 @@ function generatedDay(text: string): string | undefined {
   return toDay(text) ?? undefined;
 }
 
-/** A daily report has a row for most days. Monthly or weekly ones stamp a whole period on one date, which would overwrite real daily numbers. */
-export function granularity(days: string[]): { daily: boolean; why?: string } {
+export type Period = "daily" | "weekly" | "monthly" | "quarterly";
+export const PERIOD_LABEL: Record<Period, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", quarterly: "Quarterly" };
+
+/** Daily, weekly, monthly or quarterly, judged by the typical gap between the report's dates. */
+export function periodOf(days: string[]): Period {
   const d = [...new Set(days)].sort();
-  if (d.length < 3) return { daily: true };
-  if (d.every((x) => x.endsWith("-01"))) return { daily: false, why: `every date is the 1st of a month (${d.length} dates), so it looks like a monthly breakdown` };
+  if (d.length < 2) return "daily";
   const gaps = d.slice(1).map((x, i) => Math.round((Date.parse(x) - Date.parse(d[i])) / 86_400_000)).sort((a, b) => a - b);
   const median = gaps[Math.floor(gaps.length / 2)];
-  return median >= 5 ? { daily: false, why: `dates are about ${median} days apart, so it looks like a weekly or monthly breakdown` } : { daily: true };
+  return median <= 3 ? "daily" : median <= 10 ? "weekly" : median <= 45 ? "monthly" : "quarterly";
 }
 
 /** Names end in the creative's size or length: `…_DecisionTime082025_15s` or `…_OurFocus082025_160x600`. */
@@ -175,7 +179,7 @@ export class ReportBuilder {
   }
 
   finish(): Report {
-    const fail = (error: string): Report => ({ platform: "linkedin", kind: "performance", rows: [], ads: [], notes: [], error });
+    const fail = (error: string): Report => ({ platform: "linkedin", kind: "performance", period: "daily", rows: [], ads: [], notes: [], error });
     if (!this.profile) return fail("I don't recognize this file. Supported exports: LinkedIn (ad performance and conversion reports), YouTube/DV360 (metrics and conversion reports) and Trade Desk (Progo performance sheet).");
     const platform: ReportPlatform = this.profile.startsWith("li") ? "linkedin" : this.profile.startsWith("yt") ? "youtube" : "ttd";
     const kind: ReportKind = this.profile.endsWith("conv") ? "conversions" : "performance";
@@ -196,12 +200,11 @@ export class ReportBuilder {
     }
     if (kind === "performance") rows = rows.filter((r) => r.spend || r.impressions || r.clicks || r.conversions);
     if (rows.length === 0) return fail(kind === "conversions" ? "No conversions found in this file." : "Every row in this file is zero.");
-    const g = granularity(rows.map((r) => r.day));
-    if (!g.daily) return fail(`This isn't a daily report: ${g.why}. Re-export it with a daily breakdown (LinkedIn: "Daily" under Breakdown; DV360/Trade Desk: Date). Uploading it as-is would overwrite daily numbers with monthly totals.`);
+    const period = periodOf(rows.map((r) => r.day));
     const live = new Set(rows.map((r) => r.externalId ?? r.adName));
     ads = ads.filter((a) => live.has(a.key));
     if (this.skippedRows) this.notes.push(`${this.skippedRows.toLocaleString("en-US")} rows were skipped (totals, footers or names without a concept and month).`);
     if (platform === "linkedin" && kind === "performance") this.notes.push("LinkedIn's Conversions column counts every conversion type. Upload the daily conversion report to split them by type.");
-    return { platform, kind, asOf: this.asOf, rows, ads, notes: this.notes };
+    return { platform, kind, period, asOf: this.asOf, rows, ads, notes: this.notes };
   }
 }

@@ -25,6 +25,8 @@ export interface AdRecord {
   campaign?: string;
   /** Finished file (Drive) and captions, with carousel slides in order. */
   fileUrl?: string;
+  /** The Drive file the DAM sheet matched to this ad (its video or picture). */
+  driveFileId?: string;
   srtUrl?: string;
   contentTag?: string;
   slides?: { n: number; fileId?: string; url?: string }[];

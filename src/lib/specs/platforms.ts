@@ -150,10 +150,34 @@ export const PLACEMENTS: Placement[] = [
   {
     key: "youtube-video",
     platform: "youtube",
-    label: "YouTube video",
+    label: "YouTube home feed",
+    sizes: [{ w: 1920, h: 1080 }, { w: 1280, h: 720 }, { w: 1080, h: 1080 }, { w: 1080, h: 1350 }],
+    copyLimits: [{ field: "longHeadline", max: 90 }, { field: "description", max: 90 }, { field: "businessName", max: 25 }],
+    notes: "Demand Gen video in the home feed: long headline (90) and channel name, muted autoplay. Video can be 1:1, 16:9, 4:5 or 9:16.",
+    sourceUrl: "https://support.google.com/google-ads/answer/17141078",
+    mockup: "youtube-feed",
+    verifiedOn: null,
+  },
+  {
+    key: "youtube-in-stream",
+    platform: "youtube",
+    label: "YouTube in-stream (skippable)",
     sizes: [{ w: 1920, h: 1080 }, { w: 1280, h: 720 }],
-    notes: "Placeholder: in-stream end frames. Sizes avoid the Meta and LinkedIn ones so size lookups stay unambiguous.",
-    mockup: "display-page",
+    copyLimits: [{ field: "headline", max: 40 }, { field: "businessName", max: 25 }],
+    notes: "Plays before or during other videos; headline (40) and business name show with the skip button. Videos under 10 seconds don't serve here.",
+    sourceUrl: "https://support.google.com/google-ads/answer/17141078",
+    mockup: "youtube-instream",
+    verifiedOn: null,
+  },
+  {
+    key: "youtube-shorts",
+    platform: "youtube",
+    label: "YouTube Shorts",
+    sizes: [{ w: 1080, h: 1920 }],
+    copyLimits: [{ field: "description", max: 90 }, { field: "businessName", max: 25 }],
+    notes: "Vertical 9:16 (1080x1920) recommended; channel name shown, sound on by default.",
+    sourceUrl: "https://support.google.com/google-ads/answer/17141078",
+    mockup: "youtube-shorts",
     verifiedOn: null,
   },
 ];
@@ -173,6 +197,7 @@ const BUILTIN_COLOR: Record<BuiltinPlatform, string> = {
   linkedin: "#5568BF", meta: "#43A6AF", display: "#D07A2F", newsletter: "#99A532", native: "#7068EB", audio: "#08794A", ctv: "#AE453F", youtube: "#6F5BB5",
 };
 export function platformLabel(k: PlatformKey): string {
+  if (k === "ttd") return "The Trade Desk";
   return custom.find((c) => c.key === k)?.label ?? BUILTIN_LABEL[k as BuiltinPlatform] ?? k;
 }
 export function platformColor(k: PlatformKey): string {
