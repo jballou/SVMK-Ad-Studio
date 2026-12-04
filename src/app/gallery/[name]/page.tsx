@@ -141,13 +141,13 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
         <div className="min-w-0 space-y-6">
           {points.length > 0 ? (
             <>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                <Stat label="Impressions" value={fmtCompact(t.impressions)} />
-                <Stat label="CTR" value={fmtPct(r.ctr)} sub={fatigue && fatigue.level !== "healthy" ? `−${fatigue.declinePct.toFixed(0)}% from peak` : undefined} />
-                <Stat label="CPC" value={r.cpc === undefined ? "—" : fmtMoney(r.cpc, 2)} />
-                <Stat label="Spend" value={fmtMoney(t.spend)} />
-                <Stat label="Conversions" value={t.conversions.toLocaleString("en-US")} />
-                <Stat label="Cost / conv." value={r.cpa === undefined ? "—" : fmtMoney(r.cpa, 2)} />
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-2">
+                <Stat dense label="Impressions" value={fmtCompact(t.impressions)} />
+                <Stat dense label="CTR" value={fmtPct(r.ctr)} sub={fatigue && fatigue.level !== "healthy" ? `−${fatigue.declinePct.toFixed(0)}% from peak` : undefined} />
+                <Stat dense label="CPC" value={r.cpc === undefined ? "—" : fmtMoney(r.cpc, 2)} />
+                <Stat dense label="Spend" value={fmtMoney(t.spend)} />
+                <Stat dense label="Conversions" value={t.conversions.toLocaleString("en-US")} />
+                <Stat dense label="Cost / conv." value={r.cpa === undefined ? "—" : fmtMoney(r.cpa, 2)} />
               </div>
               <Card title="Click-through rate" description={fatigue ? `7-day rolling CTR, peak ${fmtPct(fatigue.peakCtr)}, now ${fmtPct(fatigue.currentCtr)}` : "Daily CTR"}>
                 <LineChart label={`CTR over time for ${ad.name}`} unit="pct" series={[{ name: rolling.length ? "7-day CTR" : "Daily CTR", color: PLATFORM_COLOR[ad.platform], points: rolling.length ? rolling : ctr }]} area />

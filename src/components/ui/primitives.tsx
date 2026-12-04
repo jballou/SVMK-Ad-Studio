@@ -34,13 +34,13 @@ export function Card({ title, description, actions, children, className = "", pa
 }
 
 /** KPI tile. `delta` is a percent change; `goodWhen` says which direction is an improvement. */
-export function Stat({ label, value, sub, delta, goodWhen = "up", href, icon: Icon }: { icon?: LucideIcon; label: string; value: string; sub?: string; delta?: number; goodWhen?: "up" | "down"; href?: string }) {
+export function Stat({ label, value, sub, delta, goodWhen = "up", href, icon: Icon, dense }: { dense?: boolean; icon?: LucideIcon; label: string; value: string; sub?: string; delta?: number; goodWhen?: "up" | "down"; href?: string }) {
   const good = delta === undefined ? undefined : goodWhen === "up" ? delta >= 0 : delta <= 0;
   const body = (
-    <div className="card p-6">
-      <p className="flex items-center gap-2 text-xs font-medium text-muted">{Icon && <Icon aria-hidden className="size-4" />}{label}</p>
-      <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{value}</p>
-      <div className="mt-2 flex items-center gap-2 text-xs">
+    <div className={dense ? "card flex h-full min-w-0 flex-col gap-2 !rounded-tight p-4" : "card p-6"}>
+      <p className={`flex items-center gap-2 text-xs font-medium text-muted ${dense ? "leading-4" : ""}`}>{Icon && <Icon aria-hidden className="size-4 shrink-0" />}<span className="min-w-0">{label}</span></p>
+      <p className={dense ? "whitespace-nowrap text-xl font-semibold tabular-nums leading-8 text-ink" : "mt-2 text-2xl font-bold tabular-nums text-ink"}>{value}</p>
+      {(sub || delta !== undefined || !dense) && <div className={`flex items-center gap-2 text-xs ${dense ? "leading-4" : "mt-2"}`}>
         {delta !== undefined && Number.isFinite(delta) && (
           <span className={`inline-flex items-center gap-2 font-medium ${good ? "text-data-ok" : "text-data-late"}`}>
             {delta >= 0 ? <ArrowUpRight className="size-3.5" aria-hidden /> : <ArrowDownRight className="size-3.5" aria-hidden />}
@@ -49,7 +49,7 @@ export function Stat({ label, value, sub, delta, goodWhen = "up", href, icon: Ic
           </span>
         )}
         {sub && <span className="text-muted">{sub}</span>}
-      </div>
+      </div>}
     </div>
   );
   return href ? <Link href={href} className="block rounded-loose">{body}</Link> : body;

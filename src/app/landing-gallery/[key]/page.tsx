@@ -32,44 +32,24 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
     <>
       <Link href="/landing-gallery" className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" /> Landing Pages</Link>
       <PageHeader title={page.title} description={normalizeLpUrl(page.url)} actions={<a href={page.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm underline"><ExternalLink aria-hidden className="size-4" /> Open page</a>} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="space-y-4">
-          <Card className="overflow-hidden p-0"><LpShot url={page.url} title={page.title} width={1200} className="w-full" /></Card>
-          <p className="text-xs text-muted">Screenshot of the live page, taken by a third-party service. Some pages block it.</p>
-        </div>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Stat label="Ads" value={ads.length.toLocaleString("en-US")} />
-            <Stat label="Impressions" value={fmtCompact(page.totals.impressions)} />
-            <Stat label="Spend" value={fmtMoney(page.totals.spend)} />
-            <Stat label="Conversions" value={page.totals.conversions.toLocaleString("en-US")} />
-          </div>
-          {site && (
-            <section aria-labelledby="site-stats" className="space-y-2">
-              <h2 id="site-stats" className="text-sm font-semibold">On the page</h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
-                {([["Traffic", Road, site.traffic, ""], ["Page views", File, site.pageViews, ""], ["Bounce rate", CircleBounce, site.bounceRate, "%"], ["Account sign-ups", UserPlus, site.signups, ""], ["Lead / form fills", Form, site.formFills, ""]] as const).map(([label, icon, s, unit]) => (
-                  <Stat key={label} icon={icon} label={label} value={s ? (unit ? `${s.value}${unit}` : fmtCompact(s.value)) : "—"} sub={s ? (s.sample ? "Sample data" : "Amplitude") : "Not uploaded"} />
-                ))}
-              </div>
-            </section>
-          )}
-          {page.geos.length > 0 && <p className="text-sm text-muted">Markets: {page.geos.join(", ")}</p>}
-          <Card className="p-0">
-            <h2 className="border-b border-line px-4 py-4 text-sm font-semibold">Ads linking here</h2>
-            {ads.length === 0 ? <p className="p-4 text-sm text-muted">No ads in the gallery match this page yet.</p> : (
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+        <div className="min-w-0 space-y-6">
+          <Card className="overflow-hidden !rounded-tight p-0"><LpShot url={page.url} title={page.title} width={1200} className="w-full" /></Card>
+          <p className="-mt-4 text-xs text-muted">Screenshot of the live page, taken by a third-party service. Some pages block it.</p>
+          <Card title="Ads linking here" description={`${ads.length.toLocaleString("en-US")} ads send people to this page`} padded={false}>
+            {ads.length === 0 ? <p className="p-6 text-sm text-muted">No ads in the gallery match this page yet.</p> : (
               <ul className="divide-y divide-line">
                 {ads.map((a) => {
                   const t = totals.get(a.name);
                   return (
                     <li key={a.name}>
-                      <Link href={`/gallery/${encodeURIComponent(a.name)}`} className="flex items-center gap-4 px-4 py-4 hover:bg-brand-neutral-100">
+                      <Link href={`/gallery/${encodeURIComponent(a.name)}`} className="flex items-center gap-4 px-6 py-4 hover:bg-brand-neutral-100">
                         <AdThumb ad={a} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium text-ink">{a.name}</span>
                           <span className="mt-2 flex flex-wrap items-center gap-2"><PlatformBadge platform={a.platform} /><StatusChip status={a.status} /></span>
                         </span>
-                        {t && t.impressions > 0 && <span className="shrink-0 text-right text-xs text-muted">{fmtCompact(t.impressions)} impr.<br />{fmtMoney(t.spend)} · {t.conversions.toLocaleString("en-US")} conv.</span>}
+                        {t && t.impressions > 0 && <span className="shrink-0 text-right text-xs tabular-nums text-muted">{fmtCompact(t.impressions)} impr.<br />{fmtMoney(t.spend)} · {t.conversions.toLocaleString("en-US")} conv.</span>}
                       </Link>
                     </li>
                   );
@@ -77,6 +57,29 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
               </ul>
             )}
           </Card>
+        </div>
+
+        <div className="min-w-0 space-y-6">
+          <section aria-labelledby="ad-stats" className="space-y-2">
+            <h2 id="ad-stats" className="text-sm font-semibold text-ink">From the ads</h2>
+            <div className="grid grid-cols-2 gap-2">
+              <Stat dense label="Ads" value={ads.length.toLocaleString("en-US")} />
+              <Stat dense label="Impressions" value={fmtCompact(page.totals.impressions)} />
+              <Stat dense label="Spend" value={fmtMoney(page.totals.spend)} />
+              <Stat dense label="Conversions" value={page.totals.conversions.toLocaleString("en-US")} />
+            </div>
+          </section>
+          {site && (
+            <section aria-labelledby="site-stats" className="space-y-2">
+              <h2 id="site-stats" className="text-sm font-semibold text-ink">On the page</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {([["Traffic", Road, site.traffic, ""], ["Page views", File, site.pageViews, ""], ["Bounce rate", CircleBounce, site.bounceRate, "%"], ["Account sign-ups", UserPlus, site.signups, ""], ["Lead / form fills", Form, site.formFills, ""]] as const).map(([label, icon, s, unit]) => (
+                  <Stat dense key={label} icon={icon} label={label} value={s ? (unit ? `${s.value}${unit}` : fmtCompact(s.value)) : "—"} sub={s ? (s.sample ? "Sample data" : "Amplitude") : "Not uploaded"} />
+                ))}
+              </div>
+            </section>
+          )}
+          {page.geos.length > 0 && <p className="text-sm text-muted">Markets: {page.geos.join(", ")}</p>}
         </div>
       </div>
     </>
