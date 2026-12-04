@@ -7,8 +7,8 @@ import { activeCaption, type Caption } from "@/lib/ads/captions";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const CELL = 6; // one dot, in pixels
-// Left to right across the panel, like a spectrum: warm edges, cool middle.
-const STOPS: [number, number, number][] = [[255, 170, 40], [255, 90, 120], [180, 110, 255], [90, 150, 255], [70, 220, 210], [120, 230, 130]];
+// Left to right across the panel: yellow, through green in the middle, to purple.
+const STOPS: [number, number, number][] = [[226, 191, 54], [8, 155, 94], [112, 104, 235]]; // yellow-400, green-500, periwinkle-500
 const ramp = (p: number) => {
   const x = Math.min(0.9999, Math.max(0, p)) * (STOPS.length - 1), i = Math.floor(x), f = x - i;
   return STOPS[i].map((c, k) => Math.round(c + (STOPS[i + 1][k] - c) * f)) as [number, number, number];
@@ -158,7 +158,7 @@ export function AudioPlayer({ src, name, transcript }: { src: string; name: stri
   const at = activeCaption(caps, now);
   const line = at >= 0 && now <= caps[at].end + 1.5 ? caps[at].text : "";
   const next = at >= 0 ? caps[at + 1]?.text : caps[0]?.text;
-  const status = failed ? "Couldn't load this audio." : words.state === "loading" ? "Listening…" : "";
+  const status = failed ? "Couldn't load this audio." : words.state === "loading" ? "Listening…" : transcript ? "Captions unavailable." : "";
 
   return (
     <>

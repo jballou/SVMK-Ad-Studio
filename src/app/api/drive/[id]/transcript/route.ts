@@ -15,7 +15,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     const r = await getTranscript(id);
     return Response.json({ configured: transcriptionConfigured() || !!r, captions: r?.captions ?? null }, { headers: { "Cache-Control": "private, max-age=3600" } });
-  } catch {
+  } catch (e) {
+    console.error("transcript failed", id, e);
     return Response.json({ configured: true, captions: null, error: "Couldn't transcribe this audio." }, { status: 502 });
   }
 }
