@@ -8,10 +8,14 @@ export function driveIdOf(v?: string): string | undefined {
   return /^[\w-]{20,100}$/.test(v) ? v : undefined;
 }
 
-export type VideoSource = { kind: "drive" | "youtube"; embed: string; open: string };
+export type VideoSource = { kind: "drive" | "youtube" | "audio"; embed: string; open: string };
+
+const AUDIO_FILE = /\.(mp3|wav|m4a|aac|ogg|oga|flac)(?:[?#]|$)/i;
 
 /** Where an ad's video can be played from: its file link when that is a Drive or YouTube link, else its Drive file. */
 export function videoSource(ad: Pick<AdRecord, "fileUrl" | "driveFileId">): VideoSource | null {
+  // A link straight to an audio file plays in an audio element.
+  if (ad.fileUrl && AUDIO_FILE.test(ad.fileUrl)) return { kind: "audio", embed: ad.fileUrl, open: ad.fileUrl };
   const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(ad.fileUrl ?? "");
   if (yt) return { kind: "youtube", embed: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0`, open: `https://www.youtube.com/watch?v=${yt[1]}` };
   const id = driveIdOf(ad.fileUrl) ?? driveIdOf(ad.driveFileId);
@@ -31,4 +35,14 @@ export function slideList(ad: Pick<AdRecord, "slides">): { src: string; label: s
       const id = driveIdOf(s.fileId) ?? driveIdOf(s.url);
       return id ? [{ src: `/api/drive/${id}`, label: s.label?.trim() || `#${s.n}` }] : [];
     });
+}
+
+/** What an ad plays, if anything: video kinds and audio ads play their file; any ad whose linked file is an audio file does too. */
+export function playSource(ad: Pick<AdRecord, "fileUrl" | "driveFileId">, kind: string): VideoSource | null {
+  const src = videoSource(ad);
+  if (!src) return null;
+  // An audio ad's Drive file is streamed through Ad Studio and played in the page, not in Drive's own player.
+  const drive = src.kind === "drive" ? driveIdOf(ad.driveFileId) ?? driveIdOf(ad.fileUrl) : undefined;
+  if (kind === "Audio" && drive) return { kind: "audio", embed: `/api/drive/${drive}/audio`, open: src.open };
+  return ["Video", "CTV", "Streaming", "Audio"].includes(kind) || src.kind === "audio" ? src : null;
 }

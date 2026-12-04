@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatKind, isVideoAd, mediaOf } from "@/components/ads/badges";
-import { driveIdOf, slideImages, slideList, videoSource } from "./media";
+import { driveIdOf, playSource, slideImages, slideList, videoSource } from "./media";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 describe("media helpers", () => {
@@ -45,5 +45,15 @@ describe("audio ads", () => {
   it("are their own kind, filed under the Audio media filter", () => {
     expect(formatKind({ platform: "ttd", adType: "Audio", placement: "ttd-default" })).toBe("Audio");
     expect(mediaOf({ platform: "ttd", adType: "Audio", placement: "ttd-default" })).toBe("Audio");
+  });
+});
+
+describe("playSource", () => {
+  it("plays audio ads from Drive, any ad linked to an audio file, and not plain statics", () => {
+    const drive = { fileUrl: `https://drive.google.com/file/d/${ID}/view`, driveFileId: ID };
+    expect(playSource(drive, "Audio")).toMatchObject({ kind: "audio", embed: `/api/drive/${ID}/audio` });
+    expect(playSource(drive, "Video")?.kind).toBe("drive");
+    expect(playSource(drive, "Static")).toBeNull();
+    expect(playSource({ fileUrl: "https://cdn.example.com/spot.mp3?x=1" }, "Static")).toMatchObject({ kind: "audio", embed: "https://cdn.example.com/spot.mp3?x=1" });
   });
 });

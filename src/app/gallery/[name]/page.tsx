@@ -13,7 +13,7 @@ import { Card, Stat } from "@/components/ui/primitives";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { AdVisual } from "@/components/gallery/AdVisual";
 import { formatKind } from "@/components/ads/badges";
-import { slideList, videoSource } from "@/lib/ads/media";
+import { playSource, slideList } from "@/lib/ads/media";
 import { PeriodTable } from "@/components/analytics/PeriodTable";
 import { getPeriodMetrics, PERIODS } from "@/lib/db/periods";
 import { dailySeries, rates, sumPoints, totalsByAd } from "@/lib/analytics/aggregate";
@@ -88,7 +88,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
   const lim = (f: string) => limit.find((l) => l.field === f)?.max;
 
   const kind = formatKind(ad);
-  const playable = (["Video", "CTV", "Streaming"].includes(kind) && videoSource(ad)) || null;
+  const playable = playSource(ad, kind);
   const slideLabels = kind === "Carousel" ? slideList(ad).map((s) => s.label) : [];
   const slideCount = slideLabels.length;
   const ctr = dailySeries(points, (x) => rates(x).ctr);
@@ -119,7 +119,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-6">
           {(playable || slideCount > 1) && (
-            <Card title={playable ? "Video" : "Carousel"} description={playable ? "Play the finished video." : `Step through all ${slideCount} slides.`}>
+            <Card title={playable ? (kind === "Audio" || playable.kind === "audio" ? "Audio" : "Video") : "Carousel"} description={playable ? `Play the finished ${kind === "Audio" || playable.kind === "audio" ? "audio" : "video"}.` : `Step through all ${slideCount} slides.`}>
               <div className="flex justify-center rounded-loose bg-brand-neutral-100 p-4"><AdVisual ad={ad} max={420} /></div>
             </Card>
           )}
