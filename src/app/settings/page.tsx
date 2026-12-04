@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkInterlocked } from "lucide-react";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import { Chip } from "@/components/ui/chip";
@@ -158,7 +159,7 @@ async function Content({ flag }: { flag?: string }) {
         {video && <p className="mt-4 text-xs text-muted">{fmtInt(video.files.length)} videos in {video.folderName}{video.syncedAt ? `, last read ${fmtDate(video.syncedAt.slice(0, 10), { month: "short", day: "numeric" })}` : ""}. Subfolders are included, three levels deep.</p>}
       </Card>
 
-      <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} chevron={false} className="!px-2 !py-0 !text-xs">{connected ? "Connected" : "Not connected"}</Chip>}>
+      <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} icon={connected ? LinkInterlocked : undefined} chevron={false}>{connected ? "Connected" : "Not connected"}</Chip>}>
         <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
         {flag && GOOGLE_MSG[flag] && <p className="mt-2 text-sm" role="status">{GOOGLE_MSG[flag]}</p>}
         {!driveConfigured() && <a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a>}
