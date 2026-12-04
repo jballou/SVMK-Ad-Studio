@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import { Chip } from "@/components/ui/chip";
+import { PlatformLogo } from "@/components/ads/PlatformLogo";
 import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { VideoFolder } from "@/components/settings/VideoFolder";
@@ -100,7 +101,7 @@ async function Content() {
                 const missing = r.total - r.have;
                 return (
                   <li key={r.platform} className="grid items-center gap-x-4 gap-y-2 py-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
-                    <span className="font-medium text-ink">{platformLabel(r.platform)}</span>
+                    <span className="flex items-center gap-2 font-medium text-ink"><PlatformLogo platform={r.platform} />{platformLabel(r.platform)}</span>
                     <div className="min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-0">
                         <div role="img" aria-label={`${pct}% of ${platformLabel(r.platform)} ads have data`} className="h-2 w-32 shrink-0 overflow-hidden rounded-round bg-line"><div className="h-full rounded-round bg-brand" style={{ width: `${pct}%` }} /></div>
