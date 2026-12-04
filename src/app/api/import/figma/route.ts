@@ -1,3 +1,4 @@
+import { guard } from "@/lib/auth/access";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { jsonError } from "@/lib/assets/api";
@@ -12,6 +13,7 @@ const body = z.discriminatedUnion("mode", [
 
 export async function POST(req: Request) {
   try {
+    await guard("contributor", "Upload or import asset");
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new AssetError("Paste a Figma link to a frame or layer.");
     const b = parsed.data;

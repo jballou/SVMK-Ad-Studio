@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { customPlatforms } from "@/lib/specs/platforms";
+import { customPlatforms, specOverrides } from "@/lib/specs/platforms";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { Gallery, type AdStat } from "@/components/gallery/Gallery";
 import { PageHeader } from "@/components/ui/primitives";
@@ -36,7 +36,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   }
   const stats: Record<string, AdStat> = {};
   for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, conversions: t.conversions };
-  return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} /><Gallery initial={ws.ads} stats={stats} initialFilters={{ q: params.q, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
+  return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery initial={ws.ads} stats={stats} initialFilters={{ q: params.q, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
 export default function GalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

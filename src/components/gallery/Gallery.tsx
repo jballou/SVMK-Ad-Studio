@@ -73,7 +73,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
   return (
     <div className="space-y-4">
       <AdFilterBar ads={ads} filters={filters}>
-        <div suppressHydrationWarning className="seg seg-md ml-auto" role="group" aria-label="View">
+        <div suppressHydrationWarning className="seg seg-md" role="group" aria-label="View">
           {([["grid", LayoutGrid, "Grid"], ["gallery", Rows3, "Gallery"], ["list", List, "List"]] as const).map(([v, Icon, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="seg-item"><Icon className="size-4" aria-hidden /> {label}</button>
           ))}
@@ -97,10 +97,9 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
               <div className="min-w-0 space-y-2">
                 <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
-                <DamMissing ad={ad} />
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
-              <div className="mt-auto"><StatusChip status={ad.status} /></div>
+              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
             </li>
           ))}
         </ul>
@@ -115,12 +114,11 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
                 <div className="min-w-0">
                   <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                   <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
-                  <DamMissing ad={ad} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-0"><FormatIcon ad={ad} /><span className="text-xs tabular-nums text-brand-neutral-650">{ad.width}×{ad.height}</span><PlatformBadge platform={ad.platform} /><span className="text-xs text-brand-neutral-650">{fmtCompact(stats[ad.name]?.impressions ?? 0)} impr · CTR {fmtPct(stats[ad.name]?.ctr)}</span></div>
               <Tags ad={ad} />
-              <div className="mt-auto"><StatusChip status={ad.status} /></div>
+              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
             </li>
           ))}
         </ul>

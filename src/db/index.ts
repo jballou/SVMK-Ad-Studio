@@ -8,7 +8,8 @@ import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { eq } from "drizzle-orm";
 import { cleanStored } from "@/lib/specs/custom";
-import { setCustomPlatforms } from "@/lib/specs/platforms";
+import { setCustomPlatforms, setSpecOverrides } from "@/lib/specs/platforms";
+import { cleanOverrides } from "@/lib/specs/overrides";
 import { SETTING_KEYS } from "@/lib/settings";
 import * as schema from "./schema";
 import { seedIfEmpty } from "./seed";
@@ -44,6 +45,8 @@ async function refreshPlatforms(db: Db) {
   platformsAt = Date.now();
   const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, SETTING_KEYS.platforms));
   setCustomPlatforms(cleanStored((row?.value as { platforms?: unknown } | undefined)?.platforms));
+  const [ov] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, SETTING_KEYS.specOverrides));
+  setSpecOverrides(cleanOverrides(ov?.value));
 }
 /** Call after saving platforms so the next getDb() reloads them immediately. */
 export const invalidatePlatforms = () => { platformsAt = 0; };

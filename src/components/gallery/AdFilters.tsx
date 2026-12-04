@@ -55,23 +55,27 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
   return { f, set, shown, active, clear, qs };
 }
 
-/** The search and filter bar. `children` sit at the right end (the Ad gallery's Grid / Gallery / List switch). */
+/** The search and filters in one box, with `children` beside it (the Ad gallery's Grid / Gallery / List switch). */
 export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; children?: ReactNode }) {
   const { f, set, active, clear } = filters;
-  const label = "text-xs font-medium text-brand-neutral-650";
+  const label = "block text-xs font-medium text-brand-neutral-650";
+  const sel = `${selectCls} mt-2 block w-full`;
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
-      <label className={label}>Search
-        <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Ad or concept" className={`${selectCls} w-48 pl-8`} /></span>
-      </label>
-      <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
-      {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
-      <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-      <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
-      <label className={label}>Funnel<select value={f.funnel} onChange={(e) => set({ funnel: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
-      <label className={label}>Performance data<select value={f.data} onChange={(e) => set({ data: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></select></label>
-      <label className={label}>Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value })} className={`${selectCls} mt-0 block`}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-      {active && <Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button>}
+    <div className="flex flex-wrap items-start gap-4">
+      <div className="min-w-0 flex-1 basis-[32rem] space-y-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+        <label className="sr-only" htmlFor="ad-search">Search ads</label>
+        <span className="relative block"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad or concept" className="h-12 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>
+        <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-4">
+          <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
+          {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={sel}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
+          <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
+          <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
+          <label className={label}>Funnel<select value={f.funnel} onChange={(e) => set({ funnel: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
+          <label className={label}>Performance data<select value={f.data} onChange={(e) => set({ data: e.target.value })} className={sel}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></select></label>
+          <label className={label}>Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value })} className={sel}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          {active && <div><Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button></div>}
+        </div>
+      </div>
       {children}
     </div>
   );

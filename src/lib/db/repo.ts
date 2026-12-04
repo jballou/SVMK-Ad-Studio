@@ -9,6 +9,7 @@ import { STARTER_TEMPLATES } from "@/lib/templates/intents";
 import type { TemplateSpec } from "@/lib/templates/spec";
 import { DEFAULT_CONFIG, type Benchmark as ScoreBenchmark, type FunnelStage, type KpiKey, type RawInputs, type ScoreConfig } from "@/lib/scoring/creative-score";
 import { cleanStored, type CustomPlatform } from "@/lib/specs/custom";
+import { cleanOverrides, cleanSources, type SpecOverrides, type SpecSources } from "@/lib/specs/overrides";
 import { DEFAULT_GATE, DEFAULT_TAXONOMY, SETTING_KEYS, type LearningGate, type Taxonomy } from "@/lib/settings";
 
 // All functions take the db so tests can pass an in-memory instance.
@@ -301,6 +302,16 @@ export async function getCustomPlatforms(db: Db): Promise<CustomPlatform[]> {
   return cleanStored(row.platforms);
 }
 export const saveCustomPlatforms = (db: Db, platforms: CustomPlatform[]) => putSetting(db, SETTING_KEYS.platforms, { platforms });
+export const getSpecOverrides = async (db: Db): Promise<SpecOverrides> => {
+  const [row] = await db.select().from(t.appSettings).where(eq(t.appSettings.key, SETTING_KEYS.specOverrides));
+  return cleanOverrides(row?.value);
+};
+export const saveSpecOverrides = (db: Db, o: SpecOverrides) => putSetting(db, SETTING_KEYS.specOverrides, o);
+export const getSpecSources = async (db: Db): Promise<SpecSources> => {
+  const [row] = await db.select().from(t.appSettings).where(eq(t.appSettings.key, SETTING_KEYS.specSources));
+  return cleanSources(row?.value);
+};
+export const saveSpecSources = (db: Db, s: SpecSources) => putSetting(db, SETTING_KEYS.specSources, s);
 export const saveTaxonomy = (db: Db, tax: Taxonomy) => putSetting(db, SETTING_KEYS.taxonomy, tax);
 
 export interface BenchmarkRow extends Benchmark {

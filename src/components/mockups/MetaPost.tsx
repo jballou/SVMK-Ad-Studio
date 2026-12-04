@@ -18,9 +18,11 @@ const PLATFORM_LABEL: Record<MetaVariant, string> = { facebook: "Facebook", inst
 const MAX_RATIO_TALL = 0.8; // Threads crops anything taller than 4:5
 
 function Media({ media, imageUrl, width, height, crop }: { media?: ReactNode; imageUrl?: string; width: number; height: number; crop?: number }) {
-  const ratio = crop && width / height < crop ? crop : width / height;
+  const forced = crop && width / height < crop ? crop : undefined;
+  // A supplied creative sets its own height, so there is never empty space around it; only an over-tall one is cropped.
+  const ratio = forced ?? (media ? undefined : width / height);
   return (
-    <div className="w-full overflow-hidden bg-neutral-200" style={{ aspectRatio: `${ratio}` }}>
+    <div className="w-full overflow-hidden bg-neutral-200" style={ratio ? { aspectRatio: `${ratio}` } : undefined}>
       {media ? (
         // Cropped placements center the creative and let the container clip the overflow.
         <div className="flex h-full w-full items-center justify-center">{media}</div>

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ClipboardCheck, Database, FolderInput, Gauge, LayoutTemplate, Layers, PlugZap, Tags, Users, type LucideIcon } from "lucide-react";
+import { useIsAdmin } from "@/components/auth/me";
+import { ClipboardCheck, Database, FolderInput, Activity, Gauge, Ruler, LayoutTemplate, Layers, PlugZap, Tags, Users, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { database: Database, assets: FolderInput, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users };
-export interface StripTab { href: string; label: string; icon: keyof typeof ICONS }
+const ICONS: Record<string, LucideIcon> = { database: Database, assets: FolderInput, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users, activity: Activity, specs: Ruler };
+export interface StripTab { href: string; label: string; icon: keyof typeof ICONS; adminOnly?: boolean }
 
-function List({ tabs, label, pathname }: { tabs: StripTab[]; label: string; pathname: string }) {
+function List({ tabs: all, label, pathname }: { tabs: StripTab[]; label: string; pathname: string }) {
+  const admin = useIsAdmin();
+  const tabs = all.filter((t) => !t.adminOnly || admin);
   return (
     <div className="mb-6 border-b border-line"><nav aria-label={label} className="-mb-px flex max-w-full items-end gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t, i) => {

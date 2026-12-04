@@ -1,4 +1,5 @@
 "use client";
+import { useCanEdit } from "@/components/auth/me";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,7 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 import { detectFileTypesAction, findDrivePicturesAction, syncDamSheetAction } from "@/app/actions";
 
 /** Re-reads the DAM sheet (ads, file links, Campaign Index), then looks in Drive for any creative still without a picture. Safe to repeat. */
-export function Reload() {
+function ReloadInner() {
   const router = useRouter();
   const [state, setState] = useState<{ working: boolean; text: string }>({ working: false, text: "" });
   const run = async () => {
@@ -39,4 +40,8 @@ export function Reload() {
       <button type="button" onClick={run} disabled={state.working} className="btn btn-sm btn-ghost">{state.working ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />} Reload</button>
     </div>
   );
+}
+
+export function Reload() {
+  return useCanEdit() ? <ReloadInner /> : null;
 }

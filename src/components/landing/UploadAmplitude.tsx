@@ -1,4 +1,5 @@
 "use client";
+import { useCanEdit } from "@/components/auth/me";
 
 import { useRef, useState } from "react";
 import { LoaderCircle, Upload } from "lucide-react";
@@ -10,7 +11,7 @@ import { decodeExport } from "@/lib/metrics/csv";
 const LABEL = { views: "page views", forms: "form fills", signups: "sign-ups" } as const;
 
 /** Drop one or more Amplitude chart exports (CSV): page viewed, sales lead submitted form, sign up. */
-export function UploadAmplitude() {
+function UploadAmplitudeInner() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<{ busy: boolean; lines: string[] }>({ busy: false, lines: [] });
@@ -46,4 +47,8 @@ export function UploadAmplitude() {
       {state.lines.length > 0 && <ul role="status" className="text-xs text-muted">{state.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
     </div>
   );
+}
+
+export function UploadAmplitude() {
+  return useCanEdit() ? <UploadAmplitudeInner /> : null;
 }

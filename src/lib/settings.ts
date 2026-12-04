@@ -16,6 +16,6 @@ export const DEFAULT_TAXONOMY: Taxonomy = {
   offers: ["Brand", "Demo", "Free trial", "Report", "Guide", "Webinar"],
 };
 
-export const SETTING_KEYS = { gate: "learning_gate", taxonomy: "taxonomy", platforms: "custom_platforms", videoLibrary: "video_library" } as const;
+export const SETTING_KEYS = { gate: "learning_gate", taxonomy: "taxonomy", platforms: "custom_platforms", specOverrides: "spec_overrides", specSources: "spec_sources", videoLibrary: "video_library" } as const;
 export { DEFAULT_GATE };
 export type { LearningGate };

@@ -1,26 +1,34 @@
-import { Chip } from "@/components/ui/chip";
+import { connection } from "next/server";
 import { Card, DataTable } from "@/components/ui/primitives";
+import { Loadable } from "@/components/ui/loadable";
+import { AddPerson, RoleCell } from "@/components/settings/TeamAdmin";
+import { listUsers } from "@/lib/auth/access";
+import { fmtDate } from "@/lib/format";
 
 export const metadata = { title: "Team · Ad Studio" };
 
-const TEAM = [
-  { name: "Jarrod B.", role: "Admin", team: "Brand Design", last: "Today" },
-  { name: "Alex Rivera", role: "Editor", team: "Brand Design", last: "Today" },
-  { name: "Priya Shah", role: "Editor", team: "Paid Media", last: "Yesterday" },
-  { name: "Marcus Lee", role: "Editor", team: "Paid Media", last: "Oct 30" },
-  { name: "Dana Whitfield", role: "Viewer", team: "Product Marketing", last: "Oct 28" },
-];
-
-export default function Team() {
+async function People() {
+  await connection();
+  const people = await listUsers();
   return (
-    <Card title="People" description="Sign-in will use the company SSO provider once the hosted environment is set up." padded={false}>
-      <div className="px-4 py-4">
-        <DataTable caption="Team members" columns={[{ label: "Name" }, { label: "Role" }, { label: "Team" }, { label: "Last active" }]}>
-          {TEAM.map((m) => (
-            <tr key={m.name}><td className="py-2 pr-4 font-medium">{m.name}</td><td className="px-4"><Chip variant={m.role === "Admin" ? "completed" : m.role === "Editor" ? "information" : "label"} chevron={false} className="!px-2 !py-0 !text-xs">{m.role}</Chip></td><td className="px-4 text-brand-neutral-750">{m.team}</td><td className="py-2 pl-4 text-brand-neutral-650">{m.last}</td></tr>
+    <Card title="People" description="Viewers can look but not change anything (the default). Contributors can edit and upload. Admins also manage roles and see Activity." padded={false}>
+      <div className="space-y-4 px-4 py-4">
+        <AddPerson />
+        <DataTable caption="Team members" columns={[{ label: "Name" }, { label: "Email" }, { label: "Role" }, { label: "Last active" }]}>
+          {people.map((m) => (
+            <tr key={m.email}>
+              <td className="py-2 pr-4 font-medium">{m.name}</td>
+              <td className="px-4 text-brand-neutral-750">{m.email}</td>
+              <td className="px-4"><RoleCell email={m.email} role={m.role} name={m.name} /></td>
+              <td className="py-2 pl-4 text-brand-neutral-650">{m.lastSeenAt ? fmtDate(m.lastSeenAt.toISOString().slice(0, 10), { month: "short", day: "numeric" }) : "Not yet"}</td>
+            </tr>
           ))}
         </DataTable>
       </div>
     </Card>
   );
+}
+
+export default function Team() {
+  return <Loadable><People /></Loadable>;
 }

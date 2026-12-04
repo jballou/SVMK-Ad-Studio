@@ -1,3 +1,4 @@
+import { EditGate } from "@/components/auth/edit-gate";
 import { TabStrip } from "@/components/ui/tab-strip";
 import { PageHeader } from "@/components/ui/primitives";
 
@@ -11,10 +12,12 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
         { href: "/settings/benchmarks", label: "Benchmarks", icon: "gauge" },
         { href: "/settings/scorecards", label: "Scorecard rules", icon: "scorecard" },
         { href: "/settings/platforms", label: "Platforms", icon: "platforms" },
+        { href: "/settings/specs", label: "Ad specs", icon: "specs" },
         { href: "/settings/tags", label: "Tags", icon: "tags" },
         { href: "/settings/team", label: "Team", icon: "team" },
+        { href: "/settings/activity", label: "Activity", icon: "activity", adminOnly: true },
       ]} />
-      {children}
+      <EditGate>{children}</EditGate>
     </>
   );
 }

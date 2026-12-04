@@ -1,20 +1,24 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AlertTriangle, Trophy } from "lucide-react";
-import { AdThumb } from "@/components/ads/AdThumb";
-import { BandChip, PlatformBadge, UnscoredChip } from "@/components/ads/badges";
+import { AlertTriangle } from "lucide-react";
+import { BandChip, PlatformBadge, UnscoredChip, formatKind } from "@/components/ads/badges";
 import { HBar } from "@/components/charts/HBar";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
-import { Card, PageHeader, Stat } from "@/components/ui/primitives";
-import { inRange, pctChange, performanceIndex, rates, shiftDate, sumPoints, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
+import { Card, PageHeader } from "@/components/ui/primitives";
+import { Filters } from "@/components/dashboard/Filters";
+import { WinnerSections } from "@/components/dashboard/Winners";
+import { buildWinners } from "@/lib/analytics/winners";
+import { derive } from "@/lib/metrics/csv";
+import { inRange, performanceIndex, rates, shiftDate, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
 import { fatigueReport } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
 import { getChecks, periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { NoData, noDataReason } from "@/components/ui/no-data";
-import { fmtCompact, fmtMoney, fmtPct } from "@/lib/format";
+import { fmtDate, fmtMoney, fmtPct } from "@/lib/format";
+import { platformLabel } from "@/lib/specs/platforms";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import { platformKeys } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
@@ -28,13 +32,6 @@ async function Content() {
   const empty = noDataReason(ws);
   if (empty) return <><PageHeader title="Dashboard" /><NoData reason={empty} /></>;
   const { ads, daily, pointsByAd, benchmarks, today, asOf, adsByName } = ws;
-  const from30 = shiftDate(asOf, -29);
-  const prevFrom = shiftDate(asOf, -59);
-  const cur = sumPoints(inRange(daily, from30, asOf));
-  const prev = sumPoints(inRange(daily, prevFrom, shiftDate(asOf, -30)));
-  const rc = rates(cur);
-  const rp = rates(prev);
-
   const totals = totalsByAd(daily);
   const checks = await getChecks(ws.db, periodFor(today));
   const cards = scoreAll(ads, totals, benchmarks, checks, today, ws.gate);
@@ -46,7 +43,6 @@ async function Content() {
     .filter((a) => a.status !== "draft" && cards.get(a.name)?.state === "scored")
     .map((a) => ({ ad: a, idx: performanceIndex(a, totals.get(a.name)!, benchmarks) ?? 0 }))
     .sort((x, y) => y.idx - x.idx);
-  const top = ranked.slice(0, 5);
   const bottom = ranked.filter((r) => r.ad.status === "live").slice(-3).reverse();
 
   const bands = new Map<Band, number>();
@@ -67,22 +63,50 @@ async function Content() {
     points: weeklySeries(inRange(daily.filter((d) => adsByName.get(d.adName)?.platform === p), since, asOf), (t) => rates(t).ctr).slice(0, -1),
   }));
 
+  const winWindow = { from: shiftDate(asOf, -89), to: asOf };
+  const groups = buildWinners(ads, daily, winWindow, (a) => formatKind(a));
+  const all = groups.flatMap((g) => g.stages.flatMap((st) => st.winners.map((w) => ({ w, platform: g.platform }))));
+  const formats = [...new Set(all.map((x) => x.w.format))].sort();
+  const lengths = [...new Set(all.map((x) => x.w.length).filter((l): l is string => !!l))].sort((x, y) => parseInt(x) - parseInt(y));
+  const spent = groups.reduce((t, g) => t + g.total.spend, 0);
+  const best = (rows: typeof all, ok: (x: (typeof all)[number]) => boolean, score: (x: (typeof all)[number]) => number, higher: boolean) => {
+    const c = rows.filter(ok);
+    return c.length ? c.reduce((m, x) => ((higher ? score(x) > score(m) : score(x) < score(m)) ? x : m)) : undefined;
+  };
+  const topCtr = best(all, (x) => x.w.totals.impressions >= 10000 && x.w.totals.clicks > 0, (x) => derive(x.w.totals, "ctr") ?? 0, true);
+  const lowCpc = best(all, (x) => x.w.totals.clicks >= 50, (x) => derive(x.w.totals, "cpc") ?? Infinity, false);
+  const lowCpa = best(all, (x) => x.w.totals.conversions >= 5, (x) => derive(x.w.totals, "cpa") ?? Infinity, false);
+  const label = (x?: (typeof all)[number]) => (x ? `${x.w.name}${x.w.length ? ` ${x.w.length}` : ""} on ${platformLabel(x.platform)}` : "");
+  const takeaways = [
+    topCtr && { big: fmtPct(derive(topCtr.w.totals, "ctr")), text: `highest CTR: ${label(topCtr)}.` },
+    lowCpc && { big: fmtMoney(derive(lowCpc.w.totals, "cpc")!, 2), text: `lowest cost per click: ${label(lowCpc)}.` },
+    lowCpa && { big: fmtMoney(derive(lowCpa.w.totals, "cpa")!), text: `lowest cost per conversion: ${label(lowCpa)}.` },
+    { big: String(new Set(attention).size), text: `live ${new Set(attention).size === 1 ? "ad needs" : "ads need"} attention (fatigued or below benchmark).`, href: "/performance/fatigue" },
+  ].filter(Boolean) as { big: string; text: string; href?: string }[];
+
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        actions={<UploadPerformance />}
-      />
+      <PageHeader title="Dashboard" actions={<UploadPerformance />} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Spend" value={fmtMoney(cur.spend)} delta={pctChange(cur.spend, prev.spend)} goodWhen="up" href="/performance" />
-        <Stat label="Impressions" value={fmtCompact(cur.impressions)} delta={pctChange(cur.impressions, prev.impressions)} href="/performance" />
-        <Stat label="CTR" value={fmtPct(rc.ctr)} delta={pctChange(rc.ctr, rp.ctr)} href="/performance/platforms" />
-        <Stat label="Conversions" value={cur.conversions.toLocaleString("en-US")} delta={pctChange(cur.conversions, prev.conversions)} href="/performance/platforms" />
-        <Stat label="Live ads" value={String(live.length)} sub={`${ads.filter((a) => a.status === "paused").length} paused`} href="/gallery?status=live" />
-        <Stat label="Needs attention" value={String(new Set(attention).size)} sub="fatigued or refresh" href="/performance/fatigue" />
+      <header className="pb-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Last 90 days through {fmtDate(asOf, { month: "short", day: "numeric", year: "numeric" })} · {groups.length} {groups.length === 1 ? "platform" : "platforms"} · {fmtMoney(spent)} spend</p>
+        <h1 className="mt-2 text-3xl font-bold leading-tight text-ink [text-wrap:balance]">Which creatives are driving results</h1>
+        <p className="mt-2 max-w-2xl text-muted">Winning concepts by platform and funnel stage. Each concept combines all of its sizes and placements. Lower cost per click and per conversion is better.</p>
+      </header>
+
+      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(256px,1fr))] gap-4">
+        {takeaways.map((t) => {
+          const body = <><b className="block text-3xl font-bold leading-tight tabular-nums text-brand">{t.big}</b><p className="mt-2 text-sm text-ink">{t.text}</p></>;
+          return t.href ? <Link key={t.text} href={t.href} className="card block !rounded-tight p-4 hover:border-control">{body}</Link> : <div key={t.text} className="card !rounded-tight p-4">{body}</div>;
+        })}
       </div>
 
+      <div id="winners" className="mt-6">
+        <Filters formats={formats} lengths={lengths} rootId="winners" />
+        <WinnerSections groups={groups} window="the last 90 days" />
+      </div>
+
+      <h2 className="mb-4 mt-12 text-xl font-bold text-ink">Trends and alerts</h2>
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2" title="CTR by platform" description="Weekly click-through rate, last 12 weeks">
           <LineChart label="Weekly CTR by platform" series={ctrByPlatform} unit="pct" />
@@ -100,23 +124,6 @@ async function Content() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Top performers" description="Primary metric vs benchmark (1.0× = at benchmark)" actions={<Trophy className="size-4 text-brand-yellow-500" aria-hidden />} padded={false}>
-          <ul className="divide-y divide-brand-neutral-150">
-            {top.map(({ ad, idx }) => (
-              <li key={ad.id}>
-                <Link href={`/gallery/${ad.name}`} className="flex items-center gap-4 px-4 py-4 hover:bg-brand-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-periwinkle-500">
-                  <AdThumb ad={ad} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{ad.name}</span>
-                    <span className="mt-0 flex items-center gap-2"><PlatformBadge platform={ad.platform} /><span className="text-xs text-brand-neutral-650">{ad.tags.funnel}</span></span>
-                  </span>
-                  <span className="text-right text-sm tabular-nums"><span className="font-semibold text-brand-green-600">{idx.toFixed(2)}×</span><span className="block text-xs text-brand-neutral-650">CTR {fmtPct(rates(totals.get(ad.name)!).ctr)}</span></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
         <Card title="Fatigue alerts" description="Live ads whose 7-day CTR is falling from its peak" actions={<AlertTriangle className="size-4 text-brand-orange-500" aria-hidden />} padded={false}>
           {fatigue.length === 0 ? <p className="p-4 text-sm text-brand-neutral-650">No live ads show signs of fatigue.</p> : (
             <ul className="divide-y divide-brand-neutral-150">

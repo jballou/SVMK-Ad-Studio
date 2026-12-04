@@ -22,7 +22,7 @@ export async function ingestImage(db: Db, input: { bytes: Uint8Array; name: stri
     const row = await insertAsset(db, {
       id, kind: input.kind, name: cleanName(input.name), origin: input.origin, originRef: input.originRef ?? null,
       storageKey: key, storageKind: storage.kind, contentType: info.mime, bytes: info.bytes, width: info.width, height: info.height,
-      approved: false, createdBy: input.createdBy ?? "Jarrod B.",
+      approved: false, createdBy: input.createdBy ?? "Unknown",
     });
     return toDto(row);
   } catch (e) {

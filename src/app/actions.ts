@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE, decodeSession } from "@/lib/auth/session";
+import { currentUser, guard } from "@/lib/auth/access";
 import { z } from "zod";
 import { getDb, invalidatePlatforms } from "@/db";
 import { addBenchmark, createBatch, createTemplate, deleteTemplate, setTemplateStatus, getCustomPlatforms, saveCustomPlatforms, deleteBenchmark, importMetricRows, linkExternalAd, listAds, periodFor, saveChecks, saveGate, saveTaxonomy, setAdStatus, setAssetApproved, updateAdTags, type ImportSummary } from "@/lib/db/repo";
@@ -32,6 +32,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const statusInput = z.object({ name: z.string().min(1), status: z.enum(["draft", "live", "paused", "retired"]) });
 
 export async function updateAdStatus(input: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Update ad status");
   const { name, status } = statusInput.parse(input);
   const ok = await setAdStatus(await getDb(), name, status, today());
   revalidatePath("/gallery");
@@ -50,6 +51,7 @@ const checksInput = z.object({
 });
 
 export async function saveManualChecks(input: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Save manual checks");
   const { name, checks } = checksInput.parse(input);
   const ok = await saveChecks(await getDb(), name, periodFor(today()), checks);
   revalidatePath("/scorecards");
@@ -77,6 +79,7 @@ const linkPlatformInput = z.string().regex(/^[a-z0-9-]{2,24}$/).refine((p) => pl
 
 /** `platform` turns on matching through saved links (the platform's IDs and names), and tags rows with that source. */
 export async function importMetrics(input: unknown, platform?: string): Promise<ImportSummary> {
+  await guard("contributor", "Import metrics");
   const rows = rowsInput.parse(input);
   const p = platform ? linkPlatformInput.parse(platform) : undefined;
   const res = await importMetricRows(await getDb(), rows, p ?? "csv", p);
@@ -89,6 +92,7 @@ const linksInput = z.array(z.object({ key: z.string().min(1).max(200), adName: z
 
 /** Saves "this platform ad is that Ad Studio ad". Returns how many were saved; the ad must be on the same platform. */
 export async function linkPlatformAds(platform: string, links: unknown): Promise<{ saved: number }> {
+  await guard("contributor", "Link platform ads");
   const p = linkPlatformInput.parse(platform);
   const db = await getDb();
   let saved = 0;
@@ -108,6 +112,7 @@ const tagsInput = z.object({
 });
 
 export async function saveAdTags(input: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Save ad tags");
   const { name, tags } = tagsInput.parse(input);
   const ok = await updateAdTags(await getDb(), name, tags);
   revalidatePath("/gallery");
@@ -168,6 +173,7 @@ export interface BatchResult {
 
 /** Re-plans on the server (never trusts the client's list), then creates draft ads and a batch record. */
 export async function generateBatch(input: unknown): Promise<BatchResult> {
+  const me = await guard("contributor", "Generate batch");
   const parsed = batchInput.safeParse(input);
   if (!parsed.success) return { ok: false, created: 0, skipped: [], names: [], error: "Check the batch name, month and selections." };
   const { name, month, year, conceptKeys, placementKeys, copy, designs } = parsed.data;
@@ -209,7 +215,7 @@ export async function generateBatch(input: unknown): Promise<BatchResult> {
   if (problems.length) return { ok: false, created: 0, skipped: [], names: [], error: `Fix these before generating: ${problems.slice(0, 3).join(" ")}${problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}` };
 
   const res = await createBatch(db, {
-    name, createdBy: decodeSession((await cookies()).get(SESSION_COOKIE)?.value)?.name ?? "Unknown", placements: placementKeys, concepts,
+    name, createdBy: me.name, placements: placementKeys, concepts,
     ads: plan.filter((p) => tagsByKey.has(p.conceptKey)).map((p) => ({ conceptKey: p.conceptKey, placement: p.placement, platform: p.platform, width: p.width, height: p.height, name: p.name, tags: { ...tagsByKey.get(p.conceptKey)!, geo: ["US"] }, composition: compositions.get(p.name), templateSlug: conceptIntent(p.conceptKey) })),
   });
   revalidatePath("/gallery");
@@ -221,6 +227,7 @@ export async function generateBatch(input: unknown): Promise<BatchResult> {
 const gateInput = z.object({ minDays: z.number().int().min(1).max(90), minImpressions: z.number().int().min(100).max(10_000_000) });
 
 export async function saveLearningGate(input: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Save learning gate");
   const parsed = gateInput.safeParse(input);
   if (!parsed.success) return { ok: false };
   await saveGate(await getDb(), parsed.data);
@@ -232,6 +239,7 @@ const list = z.array(z.string().trim().min(1).max(40)).max(30);
 const taxonomyInput = z.object({ personas: list, funnels: list, icps: list, geos: list, offers: list });
 
 export async function saveTaxonomySettings(input: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Save taxonomy settings");
   const parsed = taxonomyInput.safeParse(input);
   if (!parsed.success) return { ok: false };
   await saveTaxonomy(await getDb(), parsed.data);
@@ -249,6 +257,7 @@ const benchmarkInput = z.object({
 });
 
 export async function createBenchmark(input: unknown): Promise<{ ok: boolean; error?: string }> {
+  await guard("contributor", "Create benchmark");
   const parsed = benchmarkInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the values and try again." };
   const b = parsed.data;
@@ -260,6 +269,7 @@ export async function createBenchmark(input: unknown): Promise<{ ok: boolean; er
 }
 
 export async function removeBenchmark(id: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Remove benchmark");
   const parsed = z.number().int().positive().safeParse(id);
   if (!parsed.success) return { ok: false };
   const ok = await deleteBenchmark(await getDb(), parsed.data);
@@ -271,6 +281,7 @@ const platformInput = z.object({ label: z.string().max(60), color: z.string().ma
 
 /** Adds a platform ("vendor") from Settings. It shows up in filters, batches, scorecards and exports straight away. */
 export async function addPlatform(input: unknown): Promise<{ ok: true; warnings: string[] } | { ok: false; error: string }> {
+  await guard("contributor", "Add platform");
   const parsed = platformInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the form and try again." };
   const db = await getDb();
@@ -288,6 +299,7 @@ export async function addPlatform(input: unknown): Promise<{ ok: true; warnings:
 
 /** Removes an added platform. Refused while ads or benchmarks still use it, so nothing is left pointing at a name that no longer exists. */
 export async function removePlatform(key: unknown): Promise<{ ok: boolean; error?: string }> {
+  await guard("contributor", "Remove platform");
   const parsed = z.string().min(1).max(40).safeParse(key);
   if (!parsed.success || isBuiltin(parsed.data)) return { ok: false, error: "That platform can't be removed." };
   const db = await getDb();
@@ -303,6 +315,7 @@ export async function removePlatform(key: unknown): Promise<{ ok: boolean; error
 const assetId = z.string().uuid();
 
 export async function setAssetApprovedAction(id: unknown, approved: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Set asset approved");
   const a = assetId.safeParse(id);
   const b = z.boolean().safeParse(approved);
   if (!a.success || !b.success) return { ok: false };
@@ -312,6 +325,7 @@ export async function setAssetApprovedAction(id: unknown, approved: unknown): Pr
 }
 
 export async function deleteAssetAction(id: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Delete asset");
   const a = assetId.safeParse(id);
   if (!a.success) return { ok: false };
   const ok = await removeAsset(await getDb(), a.data);
@@ -346,6 +360,7 @@ const templateInput = z.object({
 
 /** Step 3: save the confirmed template. A published template can't have blocking errors; save it as a draft instead. */
 export async function publishTemplate(input: unknown): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  await guard("contributor", "Publish template");
   const parsed = templateInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const spec = validateSpecInput(parsed.data.spec);
@@ -355,13 +370,14 @@ export async function publishTemplate(input: unknown): Promise<{ ok: true; id: n
   const db = await getDb();
   const first = spec.spec.frames[0];
   const thumb = first ? await thumbnailFor(spec.spec.source.fileKey, first.nodeId, first.width, first.height) : undefined;
-  const row = await createTemplate(db, { ...parsed.data, spec: spec.spec as TemplateSpec, thumb, createdBy: "Jarrod B." });
+  const row = await createTemplate(db, { ...parsed.data, spec: spec.spec as TemplateSpec, thumb, createdBy: (await currentUser())?.name ?? "Unknown" });
   revalidatePath("/settings/templates");
   revalidatePath("/", "layout");
   return { ok: true, id: row.id };
 }
 
 export async function changeTemplateStatus(id: unknown, status: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Change template status");
   const a = z.number().int().positive().safeParse(id);
   const b = z.enum(["draft", "published"]).safeParse(status);
   if (!a.success || !b.success) return { ok: false };
@@ -371,6 +387,7 @@ export async function changeTemplateStatus(id: unknown, status: unknown): Promis
 }
 
 export async function removeTemplate(id: unknown): Promise<{ ok: boolean; error?: string }> {
+  await guard("contributor", "Remove template");
   const a = z.number().int().positive().safeParse(id);
   if (!a.success) return { ok: false };
   const ok = await deleteTemplate(await getDb(), a.data);
@@ -400,6 +417,7 @@ const importMeta = z.object({
  * Returns the questions instead when something is ambiguous or stored numbers disagree; call again with `decisions`.
  */
 export async function importPerformance(input: { platform: string; rows: unknown; ads: unknown; decisions?: unknown; meta?: unknown }): Promise<ImportResult> {
+  await guard("contributor", "Import performance");
   const platform = linkPlatformInput.parse(input.platform);
   const res = await runPerformanceImport(await getDb(), { platform, rows: rowsInput.parse(input.rows), ads: sourceAdInput.parse(input.ads), decisions: decisionsInput.parse(input.decisions), ...importMeta.parse(input.meta) });
   if (res.status === "done") { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
@@ -408,6 +426,7 @@ export async function importPerformance(input: { platform: string; rows: unknown
 
 /** Shows or hides the demo ads and numbers for this browser only. */
 export async function setDummyData(on: boolean): Promise<void> {
+  await guard("admin", "Set dummy data");
   (await cookies()).set(DUMMY_COOKIE, on ? "on" : "off", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 }
 
@@ -427,6 +446,7 @@ const damPlanInput = z.array(z.object({
 })).max(5000);
 
 export async function importDamAdsAction(ads: unknown) {
+  await guard("contributor", "Import dam ads");
   const db = await getDb();
   const res = await importDamAds(db, damAdInput.parse(ads));
   await linkImportedAds(db);
@@ -434,6 +454,7 @@ export async function importDamAdsAction(ads: unknown) {
   return res;
 }
 export async function importLandingPagesAction(pages: unknown) {
+  await guard("contributor", "Import landing pages");
   const res = await importLandingPages(await getDb(), damLandingInput.parse(pages));
   revalidatePath("/", "layout");
   return res;
@@ -444,12 +465,14 @@ const lpSiteInput = z.object({
 });
 /** One batch of an Amplitude export's rows; the first batch clears the days the file covers. */
 export async function importLpSiteAction(input: unknown) {
+  await guard("contributor", "Import lp site");
   const i = lpSiteInput.parse(input);
   const res = await saveLpSite(await getDb(), i.metric, i.from, i.to, i.rows, i.first);
   revalidatePath("/", "layout");
   return res;
 }
 export async function importCalendarAction(plans: unknown) {
+  await guard("contributor", "Import calendar");
   const res = await importCalendar(await getDb(), damPlanInput.parse(plans));
   revalidatePath("/", "layout");
   return res;
@@ -461,6 +484,7 @@ const damIndexInput = z.array(z.object({
   adNames: z.array(z.string().min(1).max(200)).min(1).max(300),
 })).max(2000);
 export async function importCampaignIndexAction(rows: unknown) {
+  await guard("contributor", "Import campaign index");
   const res = await importCampaignIndex(await getDb(), damIndexInput.parse(rows));
   revalidatePath("/", "layout");
   return { ...res, adsMissing: res.adsMissing.slice(0, 20) };
@@ -475,6 +499,7 @@ export async function searchDamAdsAction(q: unknown) {
 }
 /** Maps a report-created ad to the DAM ad the user chose; its file and campaign come across. */
 export async function mapAdToDamAction(adName: unknown, damName: unknown) {
+  await guard("contributor", "Map ad to dam");
   const ok = await mapAdToDam(await getDb(), z.string().min(1).max(300).parse(adName), z.string().min(1).max(300).parse(damName));
   if (ok) revalidatePath("/", "layout");
   return { ok };
@@ -482,12 +507,14 @@ export async function mapAdToDamAction(adName: unknown, damName: unknown) {
 
 /** Links a report-created ad to a pasted Google Drive file link. Returns an error message, or null when it worked. */
 export async function linkAdToDriveAction(adName: unknown, link: unknown) {
+  await guard("contributor", "Link ad to drive");
   const error = await linkAdToDriveFile(await getDb(), z.string().min(1).max(300).parse(adName), z.string().max(500).parse(link));
   if (!error) revalidatePath("/", "layout");
   return { error };
 }
 
 export async function setAdCampaignAction(adName: unknown, campaign: unknown) {
+  await guard("contributor", "Set ad campaign");
   const error = await setAdCampaign(await getDb(), z.string().min(1).max(300).parse(adName), z.string().min(1).max(300).parse(campaign));
   if (!error) revalidatePath("/", "layout");
   return { error };
@@ -495,6 +522,7 @@ export async function setAdCampaignAction(adName: unknown, campaign: unknown) {
 
 /** One slice of "read each linked file's real type from Drive"; the page calls it again until `remaining` is 0. */
 export async function detectFileTypesAction() {
+  await guard("contributor", "Detect file types");
   try {
     const { fileMimeTypes } = await import("@/lib/import/drive");
     const res = await detectFileTypes(await getDb(), fileMimeTypes);
@@ -507,6 +535,7 @@ export async function detectFileTypesAction() {
 
 /** One slice of "find the pictures in Drive"; the page calls it again with `nextAfter` until `done`. */
 export async function findDrivePicturesAction(afterId: number) {
+  await guard("contributor", "Find drive pictures");
   const { findCreativeFiles } = await import("@/lib/import/drive");
   try {
     const res = await attachDrivePictures(await getDb(), findCreativeFiles, z.number().int().min(0).parse(afterId));
@@ -519,6 +548,7 @@ export async function findDrivePicturesAction(afterId: number) {
 
 /** Reads the DAM sheet through Google (no CSVs): ads with their Drive files, and the Campaign Index. */
 export async function syncDamSheetAction() {
+  await guard("contributor", "Sync dam sheet");
   try {
     const { readDamSheet } = await import("@/lib/google/sheets");
     const sheet = await readDamSheet();
@@ -541,6 +571,7 @@ export async function syncDamSheetAction() {
 
 /** Saves the Drive folder of non-ad video content (blank clears it) and lists its videos; with no input, refreshes the saved folder. */
 export async function syncVideoFolderAction(input?: string) {
+  await guard("contributor", "Sync video folder");
   try {
     const { parseDriveId, listVideoFolder } = await import("@/lib/import/drive");
     const { getVideoLibrary, saveVideoLibrary, clearVideoLibrary } = await import("@/lib/db/videos");
@@ -564,6 +595,7 @@ export async function syncVideoFolderAction(input?: string) {
 
 /** Adds ads from the Asset management form: the same path as a sheet row, so names, tags and pictures work identically. */
 export async function createAssetsAction(fields: import("@/lib/assets/naming").AssetFields, files: import("@/lib/assets/naming").AssetFile[]) {
+  await guard("contributor", "Create assets");
   try {
     const { checkFields, checkFile, fileName, adName } = await import("@/lib/assets/naming");
     const { parseDriveId } = await import("@/lib/import/drive");
@@ -608,6 +640,7 @@ export async function previewImportDeleteAction(id: unknown) {
 
 /** Deletes the data an upload put in place, and its log entries. */
 export async function deleteImportAction(id: unknown) {
+  await guard("contributor", "Delete import");
   const res = await (await import("@/lib/db/import-log")).deleteImportData(await getDb(), z.number().int().positive().parse(id));
   revalidatePath("/", "layout");
   return res;

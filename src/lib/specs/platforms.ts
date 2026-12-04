@@ -1,6 +1,7 @@
 // Placement specs are data, not code. `verifiedOn: null` means not yet checked against the
 // platform's current docs; do not treat those rows as authoritative.
 import type { CustomPlatform } from "./custom";
+import { withOverride, type SpecOverrides } from "./overrides";
 
 /** Platforms the app ships with. More can be added in Settings; see custom.ts. */
 export const BUILTIN_PLATFORMS = ["meta", "linkedin", "native", "display", "audio", "ctv", "youtube", "newsletter"] as const;
@@ -188,6 +189,10 @@ export const PLACEMENTS: Placement[] = [
 let custom: CustomPlatform[] = [];
 export function setCustomPlatforms(list: CustomPlatform[]) { custom = list; }
 export const customPlatforms = () => custom;
+// Approved refreshes from platform spec pages (Settings → Ad specs), laid over the built-in placements.
+let overrides: SpecOverrides = {};
+export function setSpecOverrides(o: SpecOverrides) { overrides = o; }
+export const specOverrides = () => overrides;
 
 export const platformKeys = (): PlatformKey[] => [...BUILTIN_PLATFORMS, ...custom.map((c) => c.key)];
 export const isBuiltin = (k: string) => (BUILTIN_PLATFORMS as readonly string[]).includes(k);
@@ -207,7 +212,7 @@ export function platformColor(k: PlatformKey): string {
 /** Every placement, built-in and added. */
 export function allPlacements(): Placement[] {
   return [
-    ...PLACEMENTS,
+    ...PLACEMENTS.map((p) => withOverride(p, overrides[p.key])),
     ...custom.flatMap((c) => c.placements.map((p): Placement => ({
       key: p.key, platform: c.key, label: p.label, sizes: p.sizes, mockup: "display-page", ctaRequired: c.ctaRequired,
       notes: "Added in Settings. Sizes are as entered; not checked against the platform.", verifiedOn: null,

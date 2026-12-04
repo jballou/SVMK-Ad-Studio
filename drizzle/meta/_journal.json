@@ -127,6 +127,13 @@
       "when": 1796360771218,
       "tag": "0017_ad_file_mime",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796406311854,
+      "tag": "0018_users_activity",
+      "breakpoints": true
     }
   ]
 }

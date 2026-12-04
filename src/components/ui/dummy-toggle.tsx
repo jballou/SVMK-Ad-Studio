@@ -1,4 +1,5 @@
 "use client";
+import { useIsAdmin } from "@/components/auth/me";
 
 import { useSyncExternalStore, useTransition } from "react";
 import { setDummyData } from "@/app/actions";
@@ -8,7 +9,7 @@ const read = () => (typeof document !== "undefined" && document.cookie.split("; 
 const subscribe = (cb: () => void) => { window.addEventListener("dummy-data", cb); return () => window.removeEventListener("dummy-data", cb); };
 
 /** A floating switch for the demo data. Off shows only real ads and real numbers, with plain messages where data is missing. */
-export function DummyToggle() {
+function DummyToggleInner() {
   const state = useSyncExternalStore(subscribe, read, () => "on");
   const [pending, start] = useTransition();
   const on = state === "on";
@@ -27,4 +28,8 @@ export function DummyToggle() {
       Dummy data {on ? "on" : "off"}
     </button>
   );
+}
+
+export function DummyToggle() {
+  return useIsAdmin() ? <DummyToggleInner /> : null;
 }

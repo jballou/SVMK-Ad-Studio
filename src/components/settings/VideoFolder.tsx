@@ -1,4 +1,5 @@
 "use client";
+import { useCanEdit } from "@/components/auth/me";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,7 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 import { syncVideoFolderAction } from "@/app/actions";
 
 /** The Drive folder of video content that isn't an ad (brand films, customer stories, social cuts). Shown in the Video Gallery. */
-export function VideoFolder({ saved }: { saved: string }) {
+function VideoFolderInner({ saved }: { saved: string }) {
   const router = useRouter();
   const [value, setValue] = useState(saved);
   const [state, setState] = useState<{ working: boolean; text: string; error?: boolean }>({ working: false, text: "" });
@@ -29,4 +30,8 @@ export function VideoFolder({ saved }: { saved: string }) {
       {state.text && <p role="status" className={`text-sm ${state.error ? "text-red-700" : "text-muted"}`}>{state.text}</p>}
     </form>
   );
+}
+
+export function VideoFolder(props: React.ComponentProps<typeof VideoFolderInner>) {
+  return useCanEdit() ? <VideoFolderInner {...props} /> : null;
 }

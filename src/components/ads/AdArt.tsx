@@ -10,12 +10,12 @@ const FALLBACK: AdArtSpec = { bg: "#EDEBE8", fg: "#2F2E2D", accent: "#686764", l
  * Generated stand-in for a Figma creative. Sizes everything from the container (cq units),
  * so it holds up from a 48px thumbnail to a full-size preview.
  */
-export function AdArt({ imageUrl, ...restIn }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string; /** An audio ad with no picture shows a headphones tile instead of generated art. */ audio?: boolean }) {
-  const { audio: _audio, ...rest } = restIn;
+export function AdArt({ imageUrl, ...restIn }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string; /** An audio ad with no picture shows a headphones tile instead of generated art. */ audio?: boolean; /** Let a real picture set the box's shape (see AdImage). */ adapt?: boolean }) {
+  const { audio: _audio, adapt, ...rest } = restIn;
   void _audio;
   const generated = restIn.audio ? <AudioTile width={restIn.width} height={restIn.height} className={restIn.className} /> : <GeneratedArt {...rest} />;
   if (!imageUrl) return generated;
-  return <AdImage src={imageUrl} width={rest.width} height={rest.height} label={rest.copy ? `Ad creative, ${rest.width} by ${rest.height}: ${rest.copy.headline}` : `Ad creative, ${rest.width} by ${rest.height}`} fallback={generated} className={rest.className} />;
+  return <AdImage src={imageUrl} width={rest.width} height={rest.height} label={rest.copy ? `Ad creative, ${rest.width} by ${rest.height}: ${rest.copy.headline}` : `Ad creative, ${rest.width} by ${rest.height}`} fallback={generated} className={rest.className} adapt={adapt} />;
 }
 
 function GeneratedArt({ art = FALLBACK, copy, width, height, className = "", showCta = true, composition, placementKey }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string }) {

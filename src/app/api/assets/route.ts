@@ -1,3 +1,4 @@
+import { guard } from "@/lib/auth/access";
 import { getDb } from "@/db";
 import { capabilities, jsonError } from "@/lib/assets/api";
 import { ingestImage, toDto } from "@/lib/assets/ingest";
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    await guard("contributor", "Upload or import asset");
     const declared = Number(req.headers.get("content-length") ?? 0);
     if (declared > MAX_BYTES + 64 * 1024) throw new AssetError(`That file is over the ${MAX_BYTES / 1e6 | 0} MB limit. Export a smaller version.`, 413);
     const form = await req.formData();

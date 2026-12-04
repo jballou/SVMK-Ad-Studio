@@ -7,6 +7,7 @@ import { AdArt } from "@/components/ads/AdArt";
 import { AdImage } from "@/components/ads/AdImage";
 import { formatKind } from "@/components/ads/badges";
 import { playSource, slideList } from "@/lib/ads/media";
+import { claimPlayback } from "@/lib/ads/playback";
 import type { AdRecord } from "@/lib/ads/types";
 
 type Ad = Pick<AdRecord, "name" | "platform" | "adType" | "placement" | "width" | "height" | "art" | "copy" | "composition" | "imageUrl" | "fileUrl" | "driveFileId" | "slides">;
@@ -54,6 +55,15 @@ function AudioPlayer({ src, name }: { src: string; name: string }) {
   const [now, setNow] = useState(0);
   const [total, setTotal] = useState(0);
   const [failed, setFailed] = useState(false);
+  // Only one thing plays at a time, and it stops when this page is left (the page can stay mounted but hidden).
+  useEffect(() => {
+    const a = el.current;
+    if (!a) return;
+    let release = () => {};
+    const onPlay = () => { release(); release = claimPlayback(() => a.pause()); };
+    a.addEventListener("play", onPlay);
+    return () => { a.removeEventListener("play", onPlay); a.pause(); release(); };
+  }, []);
   const toggle = () => {
     const a = el.current;
     if (!a) return;
@@ -123,6 +133,12 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
   const [zoomed, setZoomed] = useState(false);
   const r = ad.width / ad.height;
   const width = vh ? `min(100%, calc(${vh}vh * ${r}))` : height ? `min(100%, ${Math.round(height * r)}px)` : max ? `${r >= 1 ? max : Math.round(max * r)}px` : "100%";
+  // Starting another video or audio closes this one; so does leaving the page.
+  useEffect(() => {
+    if (!playing) return;
+    const release = claimPlayback(() => setPlaying(false));
+    return () => { release(); setPlaying(false); };
+  }, [playing]);
   const step = (d: number) => setI((n) => (n + d + slides.length) % slides.length);
   // Arrow keys step through the slides in the enlarged view.
   const count = slides.length;

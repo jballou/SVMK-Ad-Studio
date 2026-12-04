@@ -1,4 +1,5 @@
 "use client";
+import { useCanEdit } from "@/components/auth/me";
 
 import { useRef, useState } from "react";
 import { FileUp, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
@@ -13,7 +14,7 @@ const batches = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.leng
 const n = (x: number) => x.toLocaleString("en-US");
 
 /** Drop the sheet's tabs (File → Download → CSV, one per tab). Ad Repository + For Thumbnail Previews together give ads with pictures. */
-export function ImportDam() {
+function ImportDamInner() {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [stage, setStage] = useState<Stage>({ name: "idle" });
@@ -125,4 +126,8 @@ export function ImportDam() {
       </dialog>
     </>
   );
+}
+
+export function ImportDam() {
+  return useCanEdit() ? <ImportDamInner /> : null;
 }

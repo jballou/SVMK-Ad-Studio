@@ -6,6 +6,8 @@ import { Calendar, ChevronLeft, TriangleAlert, CircleCheck, CircleX } from "luci
 import { AdArt } from "@/components/ads/AdArt";
 import { BandChip, NoDataChip, PlatformBadge, StatusChip, TooEarlyChip } from "@/components/ads/badges";
 import { LineChart } from "@/components/charts/LineChart";
+import { CanEdit } from "@/components/auth/me";
+import { EditGate } from "@/components/auth/edit-gate";
 import { StatusControl, TagEditor } from "@/components/gallery/AdControls";
 import { PreviewSwitcher } from "@/components/gallery/PreviewSwitcher";
 import { Card, Stat } from "@/components/ui/primitives";
@@ -22,7 +24,7 @@ import { getChecks, periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtDate, fmtLaunch, fmtMoney, fmtPct } from "@/lib/format";
 import { MAX_POINTS, type Criterion } from "@/lib/scorecard/score";
-import { allPlacements, customPlatforms, platformLabel } from "@/lib/specs/platforms";
+import { allPlacements, customPlatforms, specOverrides, platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Loadable } from "@/components/ui/loadable";
 import { getDb } from "@/db";
@@ -114,7 +116,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
 
   return (
     <>
-      <PlatformRegistry platforms={customPlatforms()} />
+      <PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} />
       <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-brand-neutral-650">
         <ChevronLeft className="size-4" aria-hidden />
         {crumbs(origin, qs).map((c, i) => <span key={c.href} className="flex items-center gap-2">{i > 0 && <span aria-hidden>/</span>}<Link href={c.href} className="hover:text-brand-neutral-900 hover:underline">{c.label}</Link></span>)}
@@ -132,9 +134,9 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusControl name={ad.name} status={ad.status} />
-          {ad.tags.source === "dam-sheet" && <MapToDam adName={ad.name} review={false} linkOnly />}
-          {fromReport && !ad.tags.damMissing && <MapToDam adName={ad.name} review={false} campaigns={campaignNames} campaign={ad.campaign ?? ""} />}
+          <CanEdit><StatusControl name={ad.name} status={ad.status} /></CanEdit>
+          {ad.tags.source === "dam-sheet" && <CanEdit><MapToDam adName={ad.name} review={false} linkOnly /></CanEdit>}
+          {fromReport && !ad.tags.damMissing && <CanEdit><MapToDam adName={ad.name} review={false} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>}
         </div>
       </header>
 
@@ -142,7 +144,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
           <TriangleAlert aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
-          <MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} />
+          <CanEdit><MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
@@ -232,7 +234,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
             </dl>
           ) : <p className="text-sm text-brand-neutral-650">No copy linked.</p>}
         </Card>
-        <Card title="Tags" description={`Persona, funnel stage, and targeting used in filters and reports${ad.templateName ? ` · Template: ${ad.templateName}` : ""}`}><TagEditor key={JSON.stringify(ad.tags)} name={ad.name} tags={ad.tags} taxonomy={ws.taxonomy} /></Card>
+        <Card title="Tags" description={`Persona, funnel stage, and targeting used in filters and reports${ad.templateName ? ` · Template: ${ad.templateName}` : ""}`}><EditGate notice={false}><TagEditor key={JSON.stringify(ad.tags)} name={ad.name} tags={ad.tags} taxonomy={ws.taxonomy} /></EditGate></Card>
       </div>
       <p className="mt-6 text-xs text-brand-neutral-550">Launched {fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
     </>

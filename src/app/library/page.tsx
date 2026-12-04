@@ -1,3 +1,4 @@
+import { EditGate } from "@/components/auth/edit-gate";
 import { connection } from "next/server";
 import { AssetManager } from "@/components/settings/AssetManager";
 import { TemplateChecker } from "@/components/settings/TemplateChecker";
@@ -30,7 +31,7 @@ const SLOTS: [string, string, string][] = [
 
 async function Assets() {
   await connection();
-  return <AssetManager assets={(await listAssetRows(await getDb())).map(toDto)} />;
+  return <EditGate><AssetManager assets={(await listAssetRows(await getDb())).map(toDto)} /></EditGate>;
 }
 
 export default function Library() {

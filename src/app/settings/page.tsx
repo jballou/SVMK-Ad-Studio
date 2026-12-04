@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminOnly } from "@/components/auth/me";
 import { LinkBroken, LinkInterlocked } from "lucide-react";
 import { connection } from "next/server";
 import { getDb } from "@/db";
@@ -162,13 +163,13 @@ async function Content({ flag }: { flag?: string }) {
       <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} icon={connected ? LinkInterlocked : LinkBroken} chevron={false}>{connected ? "Connected" : "Not connected"}</Chip>}>
         <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
         {flag && GOOGLE_MSG[flag] && <p className="mt-2 text-sm" role="status">{GOOGLE_MSG[flag]}</p>}
-        {!driveConfigured() && <a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a>}
+        {!driveConfigured() && <AdminOnly><a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a></AdminOnly>}
       </Card>
     </div>
   );
 }
 
-const GOOGLE_MSG: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Both Drive and Sheets permissions are needed. Tick them and try again.", "wrong-account": "Use your surveymonkey.com account.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
+const GOOGLE_MSG: Record<string, string> = { connected: "Google Drive connected.", denied: "Google sign-in was cancelled.", failed: "Couldn't connect. Try again.", partial: "Both Drive and Sheets permissions are needed. Tick them and try again.", "wrong-account": "Use your surveymonkey.com account.", "admin-only": "Only admins can connect Google Drive.", "not-configured": "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't set." };
 
 async function WithFlag({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   return <Content flag={(await searchParams).google} />;

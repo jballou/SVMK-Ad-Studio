@@ -360,3 +360,24 @@ export const lpSiteDaily = pgTable(
   },
   (t) => [primaryKey({ columns: [t.path, t.day, t.metric] })],
 );
+
+export const userRole = pgEnum("user_role", ["admin", "contributor", "viewer"]);
+
+/** People who have signed in, or were added ahead of time. Email is the identity; viewer is the default role. */
+export const users = pgTable("users", {
+  email: text("email").primaryKey(),
+  name: text("name").notNull(),
+  role: userRole("role").default("viewer").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastSeenAt: timestamp("last_seen_at"),
+});
+
+/** Sign-ins, role changes and edits, newest first on the admin Activity page. */
+export const activityLog = pgTable("activity_log", {
+  id: serial("id").primaryKey(),
+  at: timestamp("at").defaultNow().notNull(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  event: text("event").notNull(),
+  detail: text("detail"),
+});

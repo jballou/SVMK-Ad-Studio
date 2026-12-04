@@ -1,4 +1,5 @@
 "use client";
+import { useCanEdit } from "@/components/auth/me";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -40,7 +41,7 @@ const add = (a: ImportSummary2 | null, b: ImportSummary2): ImportSummary2 =>
  * One button, one file. Drop a platform export (CSV or xlsx) and the ads in it are matched or created automatically.
  * Where a day already has numbers the newer report wins, so the only question is an ad that could be two different ones.
  */
-export function UploadPerformance({ label = "Upload performance", variant = "secondary" }: { label?: string; variant?: "primary" | "secondary" }) {
+function UploadPerformanceInner({ label = "Upload performance", variant = "secondary" }: { label?: string; variant?: "primary" | "secondary" }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [stage, setStage] = useState<Stage>({ name: "idle" });
@@ -257,4 +258,8 @@ function Done({ item, many, last, onAdd, onClose }: { item: DoneItem; many: bool
       )}
     </div>
   );
+}
+
+export function UploadPerformance(props: React.ComponentProps<typeof UploadPerformanceInner>) {
+  return useCanEdit() ? <UploadPerformanceInner {...props} /> : null;
 }
