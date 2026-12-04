@@ -61,7 +61,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads:
   const label = "block text-xs font-medium text-brand-neutral-650";
   const sel = `${selectCls} mt-2 block w-full`;
   return (
-    <div className="flex flex-wrap items-start gap-4">
+    <div className="sticky top-2 z-30 flex flex-wrap items-start gap-4">
       <div className="min-w-0 flex-1 basis-[32rem] space-y-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
         <label className="sr-only" htmlFor="ad-search">Search ads</label>
         <span className="relative block"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad or concept" className="h-12 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>

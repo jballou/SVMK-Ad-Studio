@@ -77,10 +77,12 @@ async function Content() {
   const lowCpc = best(all, (x) => x.w.totals.clicks >= 50, (x) => derive(x.w.totals, "cpc") ?? Infinity, false);
   const lowCpa = best(all, (x) => x.w.totals.conversions >= 5, (x) => derive(x.w.totals, "cpa") ?? Infinity, false);
   const label = (x?: (typeof all)[number]) => (x ? `${x.w.name}${x.w.length ? ` ${x.w.length}` : ""} on ${platformLabel(x.platform)}` : "");
+  // Each leader opens that concept's ads in the gallery, the same way a winner card does.
+  const toAds = (x: (typeof all)[number]) => `/gallery?platform=${encodeURIComponent(x.platform)}&q=${encodeURIComponent(x.w.name)}`;
   const takeaways = [
-    topCtr && { big: fmtPct(derive(topCtr.w.totals, "ctr")), text: `highest CTR: ${label(topCtr)}.` },
-    lowCpc && { big: fmtMoney(derive(lowCpc.w.totals, "cpc")!, 2), text: `lowest cost per click: ${label(lowCpc)}.` },
-    lowCpa && { big: fmtMoney(derive(lowCpa.w.totals, "cpa")!), text: `lowest cost per conversion: ${label(lowCpa)}.` },
+    topCtr && { big: fmtPct(derive(topCtr.w.totals, "ctr")), text: `highest CTR: ${label(topCtr)}.`, href: toAds(topCtr) },
+    lowCpc && { big: fmtMoney(derive(lowCpc.w.totals, "cpc")!, 2), text: `lowest cost per click: ${label(lowCpc)}.`, href: toAds(lowCpc) },
+    lowCpa && { big: fmtMoney(derive(lowCpa.w.totals, "cpa")!), text: `lowest cost per conversion: ${label(lowCpa)}.`, href: toAds(lowCpa) },
     { big: String(new Set(attention).size), text: `live ${new Set(attention).size === 1 ? "ad needs" : "ads need"} attention (fatigued or below benchmark).`, href: "/performance/fatigue" },
   ].filter(Boolean) as { big: string; text: string; href?: string }[];
 
