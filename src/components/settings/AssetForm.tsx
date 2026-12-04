@@ -206,9 +206,9 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
 
       {state.errors.length > 0 && <ul role="alert" className="space-y-2 text-sm text-red-700">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       {state.done && <p role="status" className="text-sm text-muted">Added {state.done.length} {state.done.length === 1 ? "ad" : "ads"}: {state.done.join(", ")}. {state.done.length === 1 ? "It is" : "They are"} in the Ad gallery now.</p>}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
-        <p className="min-w-0 break-all text-xs text-muted">{ready && <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></>}</p>
+      <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={state.working} className="btn btn-md btn-primary">{state.working && <LoaderCircle className="animate-spin" aria-hidden />} Add to the library</button>
+        <p className="min-w-0 break-all text-xs text-muted">{ready && <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></>}</p>
       </div>
     </form>
   );
