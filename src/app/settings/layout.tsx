@@ -10,7 +10,6 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
         { href: "/settings/assets", label: "Asset management", icon: "assets" },
         { href: "/settings/benchmarks", label: "Benchmarks", icon: "gauge" },
         { href: "/settings/scorecards", label: "Scorecard rules", icon: "scorecard" },
-        { href: "/settings/templates", label: "Templates", icon: "template" },
         { href: "/settings/platforms", label: "Platforms", icon: "platforms" },
         { href: "/settings/tags", label: "Tags", icon: "tags" },
         { href: "/settings/team", label: "Team", icon: "team" },
