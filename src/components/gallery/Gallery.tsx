@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
 import { distinct, filterAds, sortAds } from "@/lib/ads/query";
 import { STATUSES, type AdRecord, type AdStatus, type SortKey, type ViewMode } from "@/lib/ads/types";
+import { PLATFORM_LABEL } from "@/lib/ui/colors";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 
 export interface AdStat {
@@ -112,7 +113,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
         <label className="text-xs font-medium text-brand-neutral-650">Search
           <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Ad or concept" className={`${selectCls} w-48 pl-8`} /></span>
         </label>
-        <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Media<select value={media} onChange={(e) => { setMedia(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Status<select value={status} onChange={(e) => { setStatusFilter(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Persona<select value={persona} onChange={(e) => { setPersona(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
@@ -145,7 +146,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
           {visible.map((ad) => (
             <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
               <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
-                <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={`/gallery/${ad.name}`} height={192} /></div>
+                <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={`/gallery/${ad.name}`} height={192} zoomable /></div>
                 <span className={`absolute left-2 top-2 ${picked.has(ad.name) ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"}`}>{pick(ad)}</span>
               </div>
               <div className="min-w-0 space-y-2">

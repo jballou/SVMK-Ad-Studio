@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, X, ZoomIn } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdImage } from "@/components/ads/AdImage";
 import { formatKind } from "@/components/ads/badges";
@@ -29,20 +29,36 @@ function VideoDialog({ name, embed, open, onClose }: { name: string; embed: stri
   );
 }
 
+/** The ad large, in a modal, with the same play button and slide arrows. */
+function ZoomDialog({ ad, onClose }: { ad: Ad; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={`${ad.name}, enlarged`} className="m-auto w-[min(64rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/60">
+      <div className="flex items-center justify-between gap-4 border-b border-brand-neutral-200 p-4">
+        <p className="min-w-0 truncate text-sm font-medium" title={ad.name}>{ad.name}</p>
+        <button type="button" onClick={onClose} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden /></button>
+      </div>
+      <div className="flex justify-center bg-brand-neutral-100 p-6"><AdVisual ad={ad} vh={70} /></div>
+    </dialog>
+  );
+}
+
 const arrow = "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white opacity-100 transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100";
 
 /**
  * An ad's creative, with what its type needs on top: a play button for video ads that have a file to play, and
  * previous / next arrows for carousels, which step through every slide. `href` makes the picture a link.
  */
-export function AdVisual({ ad, href, height, max }: { ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number }) {
+export function AdVisual({ ad, href, height, max, vh, zoomable = false }: { ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number; /** Or as large as fits in this share of the window height. */ vh?: number; /** Adds a zoom button that shows the ad large in a modal. */ zoomable?: boolean }) {
   const kind = formatKind(ad);
   const source = ["Video", "CTV", "Streaming"].includes(kind) ? videoSource(ad) : null;
   const slides = kind === "Carousel" ? slideImages(ad) : [];
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const r = ad.width / ad.height;
-  const width = height ? `min(100%, ${Math.round(height * r)}px)` : max ? `${r >= 1 ? max : Math.round(max * r)}px` : "100%";
+  const width = vh ? `min(100%, calc(${vh}vh * ${r}))` : height ? `min(100%, ${Math.round(height * r)}px)` : max ? `${r >= 1 ? max : Math.round(max * r)}px` : "100%";
   const step = (d: number) => setI((n) => (n + d + slides.length) % slides.length);
   const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} />;
   const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Slide ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
@@ -62,6 +78,12 @@ export function AdVisual({ ad, href, height, max }: { ad: Ad; href?: string; /**
           <span aria-live="polite" className="pointer-events-none absolute bottom-2 right-2 rounded-tight bg-black/60 px-2 py-0 text-xs tabular-nums text-white">{i + 1} / {slides.length}</span>
         </>
       )}
+      {zoomable && (
+        <button type="button" onClick={() => setZoomed(true)} aria-label={`Enlarge ${ad.name}`} className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-round bg-black/60 text-white transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100">
+          <ZoomIn aria-hidden className="size-4" />
+        </button>
+      )}
+      {zoomed && <ZoomDialog ad={ad} onClose={() => setZoomed(false)} />}
       {playing && source && <VideoDialog name={ad.name} embed={source.embed} open={source.open} onClose={() => setPlaying(false)} />}
     </div>
   );

@@ -1,8 +1,9 @@
 // Writes what the DAM sheet importer reads, and reads back the campaign calendar and landing pages.
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { baseAdName, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
+import { parseLinkedInAdName, parseStudioName } from "@/lib/import/linkedin";
 import { placementsFor } from "@/lib/specs/platforms";
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -61,6 +62,7 @@ export async function importDamAds(db: Db, ads: DamAd[]): Promise<DamAdSummary> 
         },
       });
     }
+    await mirrorToLinkedInTwins(tx as unknown as Db, ads);
     return { created: ads.filter((a) => !existing.has(a.name)).length, updated: ads.filter((a) => existing.has(a.name)).length, withThumbnail: ads.filter((a) => a.driveFileId).length };
   });
 }
@@ -184,4 +186,35 @@ export async function replaceAdCopy(db: Db, rows: import("@/lib/import/copy").Co
 
 export async function listAdCopy(db: Db, adName: string) {
   return db.select().from(t.adCopy).where(eq(t.adCopy.adName, adName)).orderBy(t.adCopy.id);
+}
+
+
+/**
+ * A LinkedIn performance import creates ads under the LinkedIn name (`LI_Carousel_Concept102026_Design_..._1200x1200_...`),
+ * while the sheet names the same ad `Concept102026_1200x1200`. Copy the sheet's file, slides, campaign and tag onto the
+ * LinkedIn-named twin (gaps only) so it previews with its real creative.
+ */
+async function mirrorToLinkedInTwins(db: Db, ads: DamAd[]) {
+  const key = (c: string, m: string, w: number, h: number) => `${c}|${m}|${w}x${h}`;
+  const byKey = new Map<string, DamAd>();
+  for (const a of ads) {
+    if (a.platform !== "linkedin") continue;
+    const p = parseStudioName(a.name);
+    if (p) byKey.set(key(p.conceptKey, p.month, p.width, p.height), a);
+  }
+  if (!byKey.size) return;
+  for (const r of await db.select({ id: t.ads.id, name: t.ads.name }).from(t.ads).where(like(t.ads.name, "LI\\_%"))) {
+    const p = parseLinkedInAdName(r.name);
+    if (!p?.month || !p.width || !p.height) continue;
+    const a = byKey.get(key(p.conceptKey, p.month, p.width, p.height));
+    if (!a || !(a.fileUrl || a.slides?.length)) continue;
+    await db.update(t.ads).set({
+      fileUrl: sql`coalesce(${t.ads.fileUrl}, ${a.fileUrl ?? null})`,
+      driveFileId: sql`coalesce(${t.ads.driveFileId}, ${a.driveFileId ?? null})`,
+      campaign: sql`coalesce(${t.ads.campaign}, ${a.campaign ?? null})`,
+      contentTag: sql`coalesce(${t.ads.contentTag}, ${a.contentTag ?? null})`,
+      slides: a.slides?.length ? sql`${JSON.stringify(a.slides)}::jsonb` : t.ads.slides,
+      adType: a.slides && a.slides.length > 1 ? "Carousel" : t.ads.adType,
+    }).where(eq(t.ads.id, r.id));
+  }
 }

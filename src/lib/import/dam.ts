@@ -127,7 +127,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     // "101GoodCompany102026" -> concept "101GoodCompany" (the same key a LinkedIn export name yields).
     const conceptKey = /^.+\d{6}$/.test(base) ? base.slice(0, -6) : `${get(r, "Content Tag")}${creative}`;
     const id = files.get(fileName.toLowerCase());
-    const slideNo = Number(get(r, "Slide # (Carousel Only)")) || undefined;
+    const slideNo = Number(/\d+/.exec(get(r, "Slide # (Carousel Only)"))?.[0]) || undefined;
 
     const existing = byName.get(name);
     if (existing) {

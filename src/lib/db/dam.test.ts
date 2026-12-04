@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -64,6 +65,22 @@ describe("DAM import", () => {
     expect(first).toMatchObject({ status: "retired", campaign: "Camp A", imageUrl: expect.stringContaining("DRIVEID"), fileUrl: expect.stringContaining("DRIVEID") });
     expect(await importDamAds(db, parse("Live").ads)).toMatchObject({ created: 0, updated: 1 });
     expect((await listAds(db)).find((a) => a.name === first.name)!.status).toBe("retired");
+  });
+
+  it("builds a carousel from C1..C5 slide rows and mirrors it onto the LinkedIn-named twin", async () => {
+    const rows = [1, 2, 3].map((n) => adRow({ Platform: "LI", Format: "Carousel", CreativeName: "MoreSurveys", Month: "10", Year: "2026", Size: "1200x1200", "Slide # (Carousel Only)": `C${n}`, "File Name": `S${n}`, "Ad Name": "MoreSurveys102026", "Campaign Name": "Camp C" }));
+    const parsed = parseAdRepository(toObjects([AD_HEAD, ...rows]).rows, new Map([["s1", "ID1"], ["s2", "ID2"], ["s3", "ID3"]]));
+    expect(parsed.ads).toHaveLength(1);
+    expect(parsed.ads[0].slides).toEqual([{ n: 1, fileId: "ID1" }, { n: 2, fileId: "ID2" }, { n: 3, fileId: "ID3" }]);
+    const twin = "LI_Carousel_MoreSurveys102026_Design_Static_1200x1200_Oct_";
+    await importDamAds(db, parsed.ads);
+    const base = (await db.select().from(schema.ads).where(eq(schema.ads.name, "MoreSurveys102026_1200x1200")))[0];
+    await db.insert(schema.ads).values({ creativeId: base.creativeId, name: twin, platform: "linkedin", placement: "linkedin-feed", adType: "Static" });
+    await importDamAds(db, parsed.ads);
+    const got = (await db.select().from(schema.ads).where(eq(schema.ads.name, twin)))[0];
+    expect(got.slides).toHaveLength(3);
+    expect(got.adType).toBe("Carousel");
+    expect(got.campaign).toBe("Camp C");
   });
 
   it("saves landing pages and replaces a year of calendar rows", async () => {
