@@ -16,13 +16,20 @@ export async function loadWorkspace() {
   const names = new Set(visible.map((a) => a.name));
   const daily = dummy ? allDaily : allDaily.filter((p) => names.has(p.adName));
   const pointsByAd = groupBy<DailyPoint>(daily, (p) => p.adName);
-  // A launch date on the 1st usually comes from the month in the ad's name. When the ad has daily data, its first day is the
-  // launch day. With no daily data only the month is known.
+  // A launch date on the 1st usually comes from the month in the ad's name. When the ad has daily data that starts after its
+  // platform's data begins, that first day is the real launch day. An ad whose data starts when the platform's data does was
+  // already running, so its real day is unknown and only the month shows (as it does with no daily data at all).
+  const firstDay = (name: string) => pointsByAd.get(name)?.reduce((m, p) => (p.day < m ? p.day : m), "9999-99-99");
+  const platformStart = new Map<string, string>();
+  for (const a of visible) {
+    const f = firstDay(a.name);
+    if (f && f !== "9999-99-99" && f < (platformStart.get(a.platform) ?? "9999-99-99")) platformStart.set(a.platform, f);
+  }
   const ads = visible.map((a) => {
     if (a.launchedAt?.slice(8, 10) !== "01") return a;
-    const first = pointsByAd.get(a.name)?.reduce((m, p) => (p.day < m ? p.day : m), "9999-99-99");
+    const first = firstDay(a.name);
     if (first === a.launchedAt) return a;
-    if (first && first !== "9999-99-99") return { ...a, launchedAt: first };
+    if (first && first !== "9999-99-99" && first > (platformStart.get(a.platform) ?? first)) return { ...a, launchedAt: first };
     return { ...a, launchMonthOnly: true };
   });
   const adsByName = new Map<string, AdRecord>(ads.map((a) => [a.name, a]));
