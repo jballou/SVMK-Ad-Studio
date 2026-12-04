@@ -46,8 +46,9 @@ function VideoTile({ v }: { v: VideoFile }) {
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await connection();
+  const params = await searchParams;
   const ws = await loadWorkspace();
   const lib = await getVideoLibrary(ws.db ?? (await getDb()));
   const ads = ws.ads.filter(isVideoAd);
@@ -58,7 +59,7 @@ async function Content() {
   }
   return (
     <div className="space-y-8">
-      <VideoAds ads={ads} stats={stats} />
+      <VideoAds ads={ads} stats={stats} initial={{ q: params.q, platform: params.platform, status: params.status, persona: params.persona, funnel: params.funnel, sort: params.sort }} />
       {lib && (
         <section aria-labelledby="video-other">
           <h2 id="video-other" className="mb-4 text-sm font-medium">Other video <span className="font-normal text-muted">· {lib.files.length} from {lib.folderName}</span></h2>
@@ -69,11 +70,11 @@ async function Content() {
   );
 }
 
-export default function VideoGalleryPage() {
+export default function VideoGalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return (
     <>
       <PageHeader title="Video Gallery" />
-      <Loadable><Content /></Loadable>
+      <Loadable><Content searchParams={searchParams} /></Loadable>
     </>
   );
 }

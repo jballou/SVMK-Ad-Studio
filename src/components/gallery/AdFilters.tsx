@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { MEDIA, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
@@ -24,9 +24,23 @@ export const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-w
 export interface AdFilterState { q: string; platform: string; media: string; status: string; persona: string; funnel: string; sort: string }
 const EMPTY: AdFilterState = { q: "", platform: "", media: "", status: "", persona: "", funnel: "", sort: "launched" };
 
-/** The gallery's search, filters and sort, shared by the Ad gallery and the Video Gallery. `onChange` runs whenever a filter changes. */
-export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, initial: Partial<AdFilterState> = {}, onChange?: () => void) {
-  const [f, setF] = useState<AdFilterState>({ ...EMPTY, ...initial });
+const FILTER_KEYS = ["q", "platform", "media", "status", "persona", "funnel", "sort"] as const;
+/** The filters as a query string: only what differs from the defaults, plus any `extra` values (like the layout). */
+export function filtersQuery(f: AdFilterState, extra: Record<string, string> = {}): string {
+  const p = new URLSearchParams();
+  for (const k of FILTER_KEYS) if (f[k] && f[k] !== EMPTY[k]) p.set(k, f[k]);
+  for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
+  return p.toString();
+}
+
+/** The gallery's search, filters and sort, shared by the Ad gallery and the Video Gallery. `onChange` runs whenever a filter changes. The state is kept in the URL, so reloads, bookmarks and Back keep it. */
+export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, initial: Partial<AdFilterState> = {}, onChange?: () => void, extra: Record<string, string> = {}) {
+  const [f, setF] = useState<AdFilterState>({ ...EMPTY, ...Object.fromEntries(Object.entries(initial).filter(([, v]) => v)) });
+  const qs = filtersQuery(f, extra);
+  useEffect(() => {
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", url);
+  }, [qs]);
   const set = (patch: Partial<AdFilterState>) => { setF((s) => ({ ...s, ...patch })); if (!("sort" in patch)) onChange?.(); };
   const shown = useMemo(() => {
     const filtered = filterAds(f.media ? ads.filter((a) => mediaOf(a) === f.media) : ads, { q: f.q, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined });
@@ -36,7 +50,7 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
   }, [ads, f, stats]);
   const active = !!(f.q || f.platform || f.media || f.status || f.persona || f.funnel);
   const clear = () => { setF({ ...EMPTY, sort: f.sort }); onChange?.(); };
-  return { f, set, shown, active, clear };
+  return { f, set, shown, active, clear, qs };
 }
 
 /** The search and filter bar. `children` sit at the right end (the Ad gallery's Grid / Gallery / List switch). */

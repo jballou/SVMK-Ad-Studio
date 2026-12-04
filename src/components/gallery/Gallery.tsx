@@ -8,9 +8,10 @@ import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdVisual } from "@/components/gallery/AdVisual";
 import { FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
-import { AdFilterBar, useAdFilters, type AdStat } from "@/components/gallery/AdFilters";
+import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
+import { adPath } from "@/lib/ads/origin";
 import type { AdRecord, ViewMode } from "@/lib/ads/types";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 
@@ -53,11 +54,12 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 
 const card = (selected: boolean) => `rounded-loose border bg-white transition-colors ${selected ? "border-ink ring-1 ring-ink" : "border-brand-neutral-200 hover:border-brand-green-500"}`;
 
-export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
+export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
-  const [view, setView] = useState<ViewMode>("grid");
+  const [view, setView] = useState<ViewMode>(initialFilters.layout === "gallery" || initialFilters.layout === "list" ? initialFilters.layout : "grid");
   const [limit, setLimit] = useState(PAGE);
-  const filters = useAdFilters(ads, stats, initialFilters, () => setLimit(PAGE));
+  const filters = useAdFilters(ads, stats, initialFilters, () => setLimit(PAGE), { layout: view === "grid" ? "" : view });
+  const href = (name: string) => adPath({ kind: "gallery" }, name, filters.qs);
   const { shown, clear } = filters;
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
@@ -105,11 +107,11 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
           {visible.map((ad) => (
             <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
               <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
-                <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={`/gallery/${ad.name}`} height={192} zoomable anchored /></div>
+                <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={href(ad.name)} height={192} zoomable anchored /></div>
                 <span className={`absolute left-2 top-2 ${picked.has(ad.name) ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"}`}>{pick(ad)}</span>
               </div>
               <div className="min-w-0 space-y-2">
-                <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
+                <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
@@ -123,10 +125,10 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((ad) => (
             <li key={ad.id} className={`flex flex-col gap-4 p-4 ${card(picked.has(ad.name))}`}>
-              <div className="relative flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><AdVisual ad={ad} href={`/gallery/${ad.name}`} max={260} anchored /></div>
+              <div className="relative flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><AdVisual ad={ad} href={href(ad.name)} max={260} anchored /></div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link href={`/gallery/${ad.name}`} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
+                  <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                   <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtDate(ad.launchedAt)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
                 </div>
                 {pick(ad)}
@@ -150,8 +152,8 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
               {visible.map((ad) => (
                 <tr key={ad.id} className="hover:bg-brand-neutral-50">
                   <td className="px-4 py-2">{pick(ad)}</td>
-                  <td className="px-2 py-2"><Link href={`/gallery/${ad.name}`} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={56} /></Link></td>
-                  <td className="px-2"><Link href={`/gallery/${ad.name}`} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span></td>
+                  <td className="px-2 py-2"><Link href={href(ad.name)} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={56} /></Link></td>
+                  <td className="px-2"><Link href={href(ad.name)} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span></td>
                   <td className="px-2"><PlatformBadge platform={ad.platform} /><span className="block text-xs text-brand-neutral-650">{ad.width}×{ad.height}</span></td>
                   <td className="px-2 text-brand-neutral-750">{fmtDate(ad.launchedAt)}{ad.pausedAt && <span className="block text-xs text-brand-orange-600">paused {fmtDate(ad.pausedAt)}</span>}</td>
                   <td className="px-2 text-right tabular-nums">{fmtCompact(stats[ad.name]?.impressions ?? 0)}</td>

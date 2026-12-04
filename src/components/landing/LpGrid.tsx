@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eye, File, Form, Images, Search, UserPlus, X } from "lucide-react";
 import { Reload } from "@/components/gallery/FindPictures";
 import { selectCls } from "@/components/gallery/AdFilters";
@@ -15,10 +15,16 @@ export interface LpCardData { key: string; url: string; title: string; host: str
 /** Landing pages as cards: a picture of the page, how many ads send people there, and what they delivered. */
 const SORTS = [["ads", "Most ads"], ["impressions", "Most impressions"], ["spend", "Most spend"], ["name", "Name"]] as const;
 
-export function LpGrid({ pages }: { pages: LpCardData[] }) {
-  const [q, setQ] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("ads");
+export function LpGrid({ pages, initial = {} }: { pages: LpCardData[]; initial?: { q?: string; platform?: string; sort?: string } }) {
+  const [q, setQ] = useState(initial.q ?? "");
+  const [platform, setPlatform] = useState(initial.platform ?? "");
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>(SORTS.some(([v]) => v === initial.sort) ? (initial.sort as (typeof SORTS)[number][0]) : "ads");
+  // The view is kept in the URL, so reloads, bookmarks and the Back link return to it.
+  const qs = useMemo(() => { const p = new URLSearchParams(); if (q) p.set("q", q); if (platform) p.set("platform", platform); if (sort !== "ads") p.set("sort", sort); return p.toString(); }, [q, platform, sort]);
+  useEffect(() => {
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", url);
+  }, [qs]);
   const platforms = useMemo(() => [...new Set(pages.flatMap((p) => p.platforms))].sort(), [pages]);
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -46,7 +52,7 @@ export function LpGrid({ pages }: { pages: LpCardData[] }) {
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((p) => (
             <li key={p.key} className="card overflow-hidden !rounded-tight">
-              <Link href={`/landing-gallery/${p.key}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
+              <Link href={`/landing-gallery/${p.key}${qs ? `?${qs}` : ""}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
                 <LpShot url={p.url} title={p.title} width={800} className="w-full border-b border-line" />
                 <div className="space-y-2 p-4">
                   <p className="truncate text-sm font-semibold text-ink" title={p.title}>{p.title}</p>

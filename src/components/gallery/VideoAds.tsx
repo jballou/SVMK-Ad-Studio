@@ -4,8 +4,9 @@ import Link from "next/link";
 import { AdArt } from "@/components/ads/AdArt";
 import { FormatIcon, PlatformBadge } from "@/components/ads/badges";
 import { Reload } from "@/components/gallery/FindPictures";
-import { AdFilterBar, useAdFilters, type AdStat } from "@/components/gallery/AdFilters";
+import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
 import { EmptyState } from "@/components/ui/primitives";
+import { adPath } from "@/lib/ads/origin";
 import type { AdRecord } from "@/lib/ads/types";
 
 const WELL = 200;
@@ -13,8 +14,8 @@ const tile = "rounded-loose border border-brand-neutral-200 bg-white p-4 transit
 const well = "flex items-center justify-center overflow-hidden rounded-tight bg-brand-neutral-100";
 
 /** The Video Gallery's ads, with the same search, filters and sort as the Ad gallery (minus Media, since everything here is video). */
-export function VideoAds({ ads, stats }: { ads: AdRecord[]; stats: Record<string, AdStat> }) {
-  const filters = useAdFilters(ads, stats);
+export function VideoAds({ ads, stats, initial }: { ads: AdRecord[]; stats: Record<string, AdStat>; initial?: Partial<AdFilterState> }) {
+  const filters = useAdFilters(ads, stats, initial);
   const { shown, active, clear } = filters;
   return (
     <section aria-labelledby="video-ads" className="space-y-4">
@@ -27,7 +28,7 @@ export function VideoAds({ ads, stats }: { ads: AdRecord[]; stats: Record<string
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((a) => (
             <li key={a.id}>
-              <Link href={`/gallery/${encodeURIComponent(a.name)}`} className={`${tile} flex flex-col gap-4`}>
+              <Link href={adPath({ kind: "video" }, a.name, filters.qs)} className={`${tile} flex flex-col gap-4`}>
                 <div className={well} style={{ height: WELL }}>
                   <div style={{ width: `min(100%, ${Math.round(WELL * (a.width / a.height))}px)` }} className="overflow-hidden"><AdArt art={a.art} copy={a.copy} width={a.width} height={a.height} showCta composition={a.composition} placementKey={a.placement} imageUrl={a.imageUrl} /></div>
                 </div>

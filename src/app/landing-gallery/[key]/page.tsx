@@ -13,13 +13,15 @@ import { listLandingLinks, lpSiteTotals } from "@/lib/db/dam";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 import { siteStats } from "@/lib/landing/dummy-stats";
+import { adPath, carriedQuery } from "@/lib/ads/origin";
 import { groupLandingPages, lpSitePath, normalizeLpUrl } from "@/lib/landing/links";
 
 export const metadata = { title: "Landing Page · Ad Studio" };
 
-async function Content({ params }: { params: Promise<{ key: string }> }) {
+async function Content({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   const { key } = await params;
+  const qs = carriedQuery(await searchParams);
   const ws = await loadWorkspace();
   const links = await listLandingLinks(ws.db ?? (await getDb()));
   const totals = totalsByAd(ws.daily);
@@ -30,7 +32,7 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
   const site = siteStats(page.key, ads.length, page.totals.clicks, sp ? (await lpSiteTotals(ws.db ?? (await getDb()))).get(sp) : undefined, ws.dummy);
   return (
     <>
-      <Link href="/landing-gallery" className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" /> Landing Pages</Link>
+      <Link href={qs ? `/landing-gallery?${qs}` : "/landing-gallery"} className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" /> Landing Pages</Link>
       <PageHeader title={page.title} description={normalizeLpUrl(page.url)} actions={<a href={page.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm underline"><ExternalLink aria-hidden className="size-4" /> Open page</a>} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-6">
@@ -43,7 +45,7 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
                   const t = totals.get(a.name);
                   return (
                     <li key={a.name}>
-                      <Link href={`/gallery/${encodeURIComponent(a.name)}`} className="flex items-center gap-4 px-6 py-4 hover:bg-brand-neutral-100">
+                      <Link href={adPath({ kind: "landing", key: page.key }, a.name, qs)} className="flex items-center gap-4 px-6 py-4 hover:bg-brand-neutral-100">
                         <AdThumb ad={a} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium text-ink">{a.name}</span>
@@ -86,6 +88,6 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
   );
 }
 
-export default function LandingPageDetail({ params }: { params: Promise<{ key: string }> }) {
-  return <Loadable><Content params={params} /></Loadable>;
+export default function LandingPageDetail({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <Loadable><Content params={params} searchParams={searchParams} /></Loadable>;
 }
