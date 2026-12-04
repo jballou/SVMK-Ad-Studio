@@ -708,6 +708,94 @@ export async function createAssetsAction(fields: import("@/lib/assets/naming").A
   }
 }
 
+// ---- Upload to Drive ----
+export interface UploadPlan { index: number; name: string; url: string; path: string[]; missed: string[] }
+
+/** Where this form's files will land in Drive, for the preview under the file list. */
+export async function previewRouteAction(fields: Pick<import("@/lib/assets/naming").AssetFields, "ssScs" | "icp" | "platform" | "funnel">): Promise<{ ok: true; path: string[]; missed: string[] } | { ok: false; error: string }> {
+  await guard("contributor", "Preview Drive folder");
+  try {
+    const [{ routeFolder }, { getRoots }, { listSubfolders }] = await Promise.all([import("@/lib/assets/drive-route"), import("@/lib/assets/drive-roots"), import("@/lib/import/drive")]);
+    const r = await routeFolder(fields, await getRoots(), listSubfolders);
+    return { ok: true, path: r.path, missed: r.missed };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't look up the Drive folder." };
+  }
+}
+
+/**
+ * Checks a batch and opens one Drive upload per file, in the folder the routing rules pick. The browser then sends
+ * each file straight to Drive. Nothing is created in Ad Studio until the files are there.
+ */
+export async function prepareUploadsAction(fields: import("@/lib/assets/naming").AssetFields, items: { size: string; slide?: string; mimeType: string; bytes: number; ext: string }[]): Promise<{ ok: true; plans: UploadPlan[] } | { ok: false; errors: string[] }> {
+  await guard("contributor", "Upload assets to Drive");
+  try {
+    const { checkFields, fileName, adName, SIZE, isCarousel } = await import("@/lib/assets/naming");
+    const problems = checkFields(fields);
+    if (!items.length) problems.push("Add at least one file.");
+    items.forEach((it, i) => {
+      if (!SIZE.test(it.size.trim().toLowerCase())) problems.push(`File ${i + 1}: set its size in pixels like 1200x628.`);
+      if (isCarousel(fields.format) && !it.slide) problems.push(`File ${i + 1}: pick the slide.`);
+      if (it.bytes > 2e9) problems.push(`File ${i + 1} is over 2 GB.`);
+    });
+    const names = items.map((it) => fileName(fields, it));
+    names.forEach((n, i) => { if (names.indexOf(n) !== i) problems.push(`File ${i + 1}: the same name as an earlier file (${n}).`); });
+    if (problems.length) return { ok: false, errors: problems };
+
+    const db = await getDb();
+    const { inArray } = await import("drizzle-orm");
+    const { ads } = await import("@/db/schema");
+    const adNames = [...new Set(items.map((it) => `${adName(fields)}_${it.size.trim().toLowerCase()}`))];
+    const taken = await db.select({ n: ads.name }).from(ads).where(inArray(ads.name, adNames));
+    if (taken.length) return { ok: false, errors: taken.map((x) => `${x.n} already exists.`) };
+
+    const [{ routeFolder }, { getRoots }, { listSubfolders, startUpload }, { headers }] = await Promise.all([import("@/lib/assets/drive-route"), import("@/lib/assets/drive-roots"), import("@/lib/import/drive"), import("next/headers")]);
+    const route = await routeFolder(fields, await getRoots(), listSubfolders);
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+    const origin = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
+    const plans: UploadPlan[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const name = `${names[i]}.${items[i].ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "bin"}`;
+      const url = await startUpload({ name, parentId: route.folderId, mimeType: items[i].mimeType || "application/octet-stream", bytes: items[i].bytes, origin });
+      plans.push({ index: i, name, url, path: route.path, missed: route.missed });
+    }
+    return { ok: true, plans };
+  } catch (e) {
+    return { ok: false, errors: [e instanceof Error ? e.message : "Couldn't start the Drive upload."] };
+  }
+}
+
+/** Files in a Drive folder, so a whole folder can be added at once. */
+export async function listDriveFolderAction(link: unknown) {
+  await guard("contributor", "List a Drive folder");
+  try {
+    const { parseDriveId, listFolderFiles } = await import("@/lib/import/drive");
+    const id = parseDriveId(typeof link === "string" ? link : "");
+    if (!id) return { ok: false as const, error: "That isn't a Drive folder link." };
+    const r = await listFolderFiles(id);
+    return { ok: true as const, name: r.name, items: r.items };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Couldn't open that folder." };
+  }
+}
+
+export async function saveUploadRootsAction(input: { SS?: string; SCS?: string }) {
+  await guard("admin", "Set Drive upload folders");
+  const { parseDriveId } = await import("@/lib/import/drive");
+  const out: { SS?: string; SCS?: string } = {};
+  for (const k of ["SS", "SCS"] as const) {
+    const v = (input[k] ?? "").trim();
+    if (!v) continue;
+    const id = parseDriveId(v);
+    if (!id) return { ok: false as const, error: `${k} isn't a Drive folder link.` };
+    out[k] = id;
+  }
+  await (await import("@/lib/assets/drive-roots")).saveRoots(out);
+  revalidatePath("/settings");
+  return { ok: true as const };
+}
+
 // ---- Import log ----
 export async function previewImportDeleteAction(id: unknown) {
   return (await import("@/lib/db/import-log")).previewImportDelete(await getDb(), z.number().int().positive().parse(id));

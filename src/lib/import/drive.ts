@@ -40,7 +40,7 @@ export const driveServiceEmail = () => credentials()?.client_email;
 export async function client() {
   const creds = credentials();
   // A service account is the real setup; until it exists, a connected person's Google account stands in.
-  if (creds) return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/spreadsheets"] }).getClient();
+  if (creds) return new GoogleAuth({ credentials: creds, scopes: ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/spreadsheets"] }).getClient();
   const person = await oauthDriveClient();
   if (person) return person;
   throw new AssetError("Google Drive isn't connected yet. Connect it under Settings, or add GOOGLE_SERVICE_ACCOUNT_JSON.", 503);
@@ -180,5 +180,59 @@ export async function listVideoFolder(folderId: string): Promise<{ name: string;
     return { name: meta.data.name, files, truncated };
   } catch (e) {
     friendly(e);
+  }
+}
+
+/** Sub-folders of a folder, for routing uploads. */
+export async function listSubfolders(parentId: string): Promise<{ id: string; name: string }[]> {
+  const c = await client();
+  try {
+    const q = encodeURIComponent(`'${parentId}' in parents and mimeType = '${FOLDER}' and trashed = false`);
+    const res = await c.request<{ files: { id: string; name: string }[] }>({ url: `${API}?q=${q}&fields=files(id,name)&pageSize=200&orderBy=name&includeItemsFromAllDrives=true&${COMMON}` });
+    return res.data.files;
+  } catch (e) {
+    friendly(e);
+  }
+}
+
+export interface FolderItem { id: string; name: string; mimeType: string; width?: number; height?: number }
+
+/** Every file in a folder (any type, no sub-folders) with its pixel size when Drive knows it, for bulk adding from a folder link. */
+export async function listFolderFiles(folderId: string): Promise<{ name: string; items: FolderItem[] }> {
+  const c = await client();
+  try {
+    const meta = await c.request<{ name: string; mimeType: string }>({ url: `${API}/${encodeURIComponent(folderId)}?fields=name,mimeType&${COMMON}` });
+    if (meta.data.mimeType !== FOLDER) throw new AssetError("That link is a file, not a folder.", 400);
+    const q = encodeURIComponent(`'${folderId}' in parents and mimeType != '${FOLDER}' and trashed = false`);
+    const fields = encodeURIComponent("files(id,name,mimeType,imageMediaMetadata(width,height),videoMediaMetadata(width,height))");
+    const res = await c.request<{ files: { id: string; name: string; mimeType: string; imageMediaMetadata?: { width?: number; height?: number }; videoMediaMetadata?: { width?: number; height?: number } }[] }>({ url: `${API}?q=${q}&fields=${fields}&pageSize=200&orderBy=name&includeItemsFromAllDrives=true&${COMMON}` });
+    return { name: meta.data.name, items: res.data.files.map((f) => { const m = f.imageMediaMetadata ?? f.videoMediaMetadata; return { id: f.id, name: f.name, mimeType: f.mimeType, width: m?.width, height: m?.height }; }) };
+  } catch (e) {
+    friendly(e);
+  }
+}
+
+/**
+ * Starts a resumable upload straight into a folder and returns the one-time URL the browser PUTs the file to, so
+ * large videos never pass through the server. `origin` lets the browser read Drive's reply.
+ */
+export async function startUpload(o: { name: string; parentId: string; mimeType: string; bytes: number; origin: string }): Promise<string> {
+  const c = await client();
+  try {
+    const res = await c.request({
+      url: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id",
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": o.mimeType, "X-Upload-Content-Length": String(o.bytes), Origin: o.origin },
+      data: { name: o.name, parents: [o.parentId] },
+    });
+    const h = res.headers as unknown as { get?: (k: string) => string | null } & Record<string, string>;
+    const url = typeof h.get === "function" ? h.get("location") : h.location;
+    if (!url) throw new AssetError("Google Drive didn't start the upload.", 502);
+    return url;
+  } catch (e) {
+    const status = (e as { response?: { status?: number } })?.response?.status;
+    if (status === 403 || status === 404) throw new AssetError("Ad Studio can't add files to that Drive folder. Reconnect Google under Settings and make sure your account can edit it.", 403);
+    if (e instanceof AssetError) throw e;
+    throw new AssetError("Google Drive didn't respond. Try again in a moment.", 502);
   }
 }

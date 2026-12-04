@@ -1,19 +1,25 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Plus, X } from "lucide-react";
+import { FolderOpen, LoaderCircle, Plus, UploadCloud, X } from "lucide-react";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { ContentTagPicker } from "@/components/settings/ContentTagPicker";
 import type { ContentTag } from "@/lib/content-tags/parse";
 import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
-import { createAssetsAction } from "@/app/actions";
+import { createAssetsAction, listDriveFolderAction, prepareUploadsAction, previewRouteAction } from "@/app/actions";
+import { extOf, probe, putToDrive } from "@/lib/assets/probe";
 import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, expandSlides, fileName, hasLength, slideCount, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
 const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
 const blank: AssetFields = { ssScs: "", icp: "", geo: "", platform: "", funnel: "", format: "", contentTag: "", creativeName: "", month: "", year: String(new Date().getFullYear()), campaign: "", status: "Live" };
-const emptyFile = (): AssetFile => ({ size: "", link: "" });
+/** A file row in the form. `blob` / `blobs` are files from this computer that upload to Drive on submit (one per slide for a carousel). */
+type Row = AssetFile & { blob?: File; blobs?: File[] };
+const emptyFile = (): Row => ({ size: "", link: "" });
+const driveLink = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
+const mb = (n: number) => `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB`;
 
 /** Label on the left, control on the right (stacked on narrow screens). */
 const row = "grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-4";
@@ -125,18 +131,98 @@ export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; 
   const router = useRouter();
   const ids = { tag: useId(), name: useId(), campaign: useId(), slides: useId() };
   const [f, setF] = useState<AssetFields>(blank);
-  const [files, setFiles] = useState<AssetFile[]>([emptyFile()]);
+  const [files, setFiles] = useState<Row[]>([emptyFile()]);
+  const [route, setRoute] = useState<{ path: string[]; missed: string[] } | { error: string } | null>(null);
+  const [progress, setProgress] = useState<{ label: string; pct: number } | null>(null);
+  const [over, setOver] = useState(false);
+  const [folderLink, setFolderLink] = useState("");
+  const [intake, setIntake] = useState<{ working: boolean; error?: string }>({ working: false });
+  const pick = useRef<HTMLInputElement>(null);
+  const pickFolder = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[]; sheetError?: string }>({ working: false, errors: [] });
   const set = (k: keyof AssetFields) => (v: string) => setF((p) => ({ ...p, [k]: v }));
-  const setFile = (i: number, patch: Partial<AssetFile>) => setFiles((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const setFile = (i: number, patch: Partial<Row>) => setFiles((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const { kind, length } = splitFormat(f.format);
   const carousel = isCarousel(f.format), video = isVideo(f.format);
   const ready = checkFields(f).length === 0;
 
+  const hasLocal = files.some((x) => x.blob || x.blobs?.length);
+  const routable = hasLocal && !!f.ssScs && !!f.icp && !!f.platform && !!f.funnel;
+  const routeKey = [f.ssScs, f.icp, f.platform, f.funnel].join("|");
+  useEffect(() => {
+    if (!routable) return;
+    let live = true;
+    previewRouteAction({ ssScs: f.ssScs, icp: f.icp, platform: f.platform, funnel: f.funnel }).then((r) => { if (live) setRoute(r.ok ? { path: r.path, missed: r.missed } : { error: r.error }); });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routable, routeKey]);
+
+  /** Puts dropped or chosen files into the form: a carousel takes them as its slides, anything else gets a row per file. */
+  const addLocal = async (list: File[]) => {
+    const picked = list.filter((x) => x.size > 0 && !x.name.startsWith(".")).sort(byName);
+    if (!picked.length) return;
+    setIntake({ working: true });
+    const dims = await Promise.all(picked.map(probe));
+    const size = (i: number) => (dims[i].w && dims[i].h ? `${dims[i].w}x${dims[i].h}` : "");
+    setFiles((prev) => {
+      const keep = prev.filter((x) => x.size || x.link || x.blob || x.blobs?.length || x.slideLinks?.some(Boolean));
+      if (carousel) {
+        const slides = picked.slice(0, OPTIONS.slide.length);
+        setF((p) => ({ ...p, slides: String(Math.max(2, slides.length)) }));
+        return [...keep, { size: size(0), link: "", blobs: slides }];
+      }
+      return [...keep, ...picked.map((blob, i): Row => ({ size: size(i), link: "", blob }))];
+    });
+    setIntake({ working: false, error: carousel && picked.length > OPTIONS.slide.length ? `A carousel has up to ${OPTIONS.slide.length} slides, so only the first ${OPTIONS.slide.length} were added.` : undefined });
+  };
+
+  const addFromFolder = async () => {
+    setIntake({ working: true });
+    const r = await listDriveFolderAction(folderLink);
+    if (!r.ok) return setIntake({ working: false, error: r.error });
+    const items = r.items.filter((x) => /^(image|video|audio)\//.test(x.mimeType) || x.mimeType === "text/html" || x.mimeType === "application/zip");
+    if (!items.length) return setIntake({ working: false, error: `No pictures, videos or audio in "${r.name}".` });
+    const sz = (x: { width?: number; height?: number }) => (x.width && x.height ? `${x.width}x${x.height}` : "");
+    setFiles((prev) => {
+      const keep = prev.filter((x) => x.size || x.link || x.slideLinks?.some(Boolean) || x.blob || x.blobs?.length);
+      if (carousel) {
+        const slides = items.slice(0, OPTIONS.slide.length);
+        setF((p) => ({ ...p, slides: String(Math.max(2, slides.length)) }));
+        return [...keep, { size: sz(slides[0]), link: "", slideLinks: slides.map((x) => driveLink(x.id)) }];
+      }
+      return [...keep, ...items.map((x): Row => ({ size: sz(x), link: driveLink(x.id) }))];
+    });
+    setFolderLink("");
+    setIntake({ working: false });
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setState({ working: true, errors: [] });
-    const r = await createAssetsAction(f, files.flatMap((x) => expandSlides(f, x)).map(({ slideLinks, ...x }) => { void slideLinks; return x; }));
+    const slides = slideCount(f);
+    const flat: (AssetFile & { blob?: File })[] = files.flatMap((x): (AssetFile & { blob?: File })[] => slides
+      ? Array.from({ length: slides }, (_, k) => ({ size: x.size, slide: `C${k + 1}`, link: x.slideLinks?.[k] ?? "", blob: x.blobs?.[k] }))
+      : [{ size: x.size, link: x.link, srtLink: x.srtLink, blob: x.blob }]);
+    const pending = flat.map((x, i) => ({ x, i })).filter(({ x }) => x.blob);
+    if (pending.length) {
+      const prep = await prepareUploadsAction(f, pending.map(({ x }) => ({ size: x.size, slide: x.slide, mimeType: x.blob!.type, bytes: x.blob!.size, ext: extOf(x.blob!.name) })));
+      if (!prep.ok) return setState({ working: false, errors: prep.errors });
+      const total = pending.reduce((n, { x }) => n + x.blob!.size, 0);
+      let before = 0;
+      try {
+        for (const [k, { x, i }] of pending.entries()) {
+          const plan = prep.plans[k];
+          const id = await putToDrive(plan.url, x.blob!, (sent) => setProgress({ label: `${k + 1} of ${pending.length}: ${x.blob!.name}`, pct: Math.round(((before + sent) / total) * 100) }));
+          before += x.blob!.size;
+          flat[i] = { ...x, link: driveLink(id) };
+        }
+      } catch (err) {
+        setProgress(null);
+        return setState({ working: false, errors: [`${err instanceof Error ? err.message : "Upload failed."} Nothing was added to the library${before ? "; files that finished are already in Drive" : ""}.`] });
+      }
+      setProgress(null);
+    }
+    const r = await createAssetsAction(f, flat.map(({ blob, ...x }) => { void blob; return x; }));
     if (!r.ok) return setState({ working: false, errors: r.errors });
     setState({ working: false, errors: [], done: r.names, sheetError: r.sheetError });
     setFiles([emptyFile()]);
@@ -178,11 +264,32 @@ export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; 
       </Section>
 
       <Section title="Files">
-        <p className="text-sm text-muted">One entry per size{carousel ? ", with a Drive link for each slide" : ""}. Enter each size as width and height in pixels.</p>
+        <p className="text-sm text-muted">Drop the files here and they upload to the right Drive folder when you add them. Or paste Drive links, one entry per size{carousel ? ", with a link for each slide" : ""}.</p>
+        <div
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); void addLocal([...e.dataTransfer.files]); }}
+          className={`flex flex-col items-center gap-2 rounded-tight border border-dashed p-6 text-center text-sm ${over ? "border-brand bg-brand/10" : "border-line bg-n-100"}`}>
+          <UploadCloud aria-hidden className="size-6 text-n-500" />
+          <p className="m-0 text-ink">{intake.working ? "Reading files…" : carousel ? "Drop the slides here, in order" : "Drop files here"}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => pick.current?.click()} className="btn btn-sm btn-secondary">Choose files</button>
+            <button type="button" onClick={() => pickFolder.current?.click()} className="btn btn-sm btn-secondary"><FolderOpen aria-hidden /> Choose a folder</button>
+          </div>
+          <input ref={pick} type="file" multiple hidden onChange={(e) => { void addLocal([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          <input ref={pickFolder} type="file" multiple hidden {...{ webkitdirectory: "" }} onChange={(e) => { void addLocal([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          <div className="mt-2 flex w-full max-w-lg items-center gap-2">
+            <input value={folderLink} onChange={(e) => setFolderLink(e.target.value)} placeholder="Or paste a Drive folder link to add everything in it" aria-label="Drive folder link" className={control} />
+            <button type="button" onClick={addFromFolder} disabled={!folderLink.trim() || intake.working} className="btn btn-md btn-secondary shrink-0">Add folder</button>
+          </div>
+          {intake.error && <p role="alert" className="m-0 text-xs text-red-700">{intake.error}</p>}
+        </div>
+        {routable && route && ("error" in route
+          ? <p role="alert" className="text-xs text-red-700">{route.error}</p>
+          : <p className="text-xs text-muted">Local files upload to <span className="font-medium text-ink">{route.path.join(" / ")}</span>{route.missed.length > 0 && ` (no ${route.missed.join(" or ").toLowerCase()} folder yet, so they stop there; sort them from Drive afterwards)`}.</p>)}
         <div className="space-y-6">
           {files.map((file, i) => {
             const slides = slideCount(f);
-            const problems = ready ? [...new Set(expandSlides(f, file).flatMap((x) => checkFile(f, x)))].filter((p) => !(!file.size && p.startsWith("Size")) && !(!file.link && !file.size && p.startsWith("Add the Drive"))) : [];
+            const problems = ready ? [...new Set(expandSlides(f, file).flatMap((x) => checkFile(f, { ...x, link: x.link || (file.blob || file.blobs ? "pending" : "") })))].filter((p) => !(!file.size && p.startsWith("Size")) && !(!file.link && !file.size && p.startsWith("Add the Drive"))) : [];
             return (
               <fieldset key={i} className="space-y-4 rounded-tight border border-line p-4">
                 <legend className="flex items-center gap-2 px-2 text-sm font-medium">File {i + 1}
@@ -191,7 +298,9 @@ export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; 
                 <div className="space-y-4">
                   <SizeFields size={file.size} onChange={(size) => setFile(i, { size })} />
                 </div>
-                {slides > 0 ? Array.from({ length: slides }, (_, k) => (
+                {file.blob && <p className="text-sm text-ink">{file.blob.name} <span className="text-muted">· {mb(file.blob.size)}, uploads to Drive when you add</span></p>}
+                {file.blobs && <ol className="m-0 list-none space-y-0 p-0 text-sm text-ink">{file.blobs.map((b, k) => <li key={b.name}>Slide {k + 1}: {b.name} <span className="text-muted">· {mb(b.size)}</span></li>)}</ol>}
+                {file.blob || file.blobs ? null : slides > 0 ? Array.from({ length: slides }, (_, k) => (
                   <Field key={k} label={`Slide ${k + 1} Drive link`} icon={<DriveIcon className="size-4 shrink-0" />}>
                     <input value={file.slideLinks?.[k] ?? ""} onChange={(e) => setFile(i, { slideLinks: Array.from({ length: slides }, (_, j) => (j === k ? e.target.value : file.slideLinks?.[j] ?? "")) })} placeholder="https://drive.google.com/file/d/…" className={control} />
                   </Field>
@@ -206,11 +315,12 @@ export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; 
         <button type="button" onClick={() => setFiles((p) => [...p, emptyFile()])} className="btn btn-sm btn-ghost"><Plus aria-hidden /> Add another file</button>
       </Section>
 
+      {progress && <div role="status" className="space-y-2 text-sm text-muted"><p className="m-0">Uploading to Drive, {progress.label}</p><div className="h-2 overflow-hidden rounded-round bg-line"><div className="h-full rounded-round bg-brand" style={{ width: `${progress.pct}%` }} /></div></div>}
       {state.errors.length > 0 && <ul role="alert" className="space-y-2 text-sm text-red-700">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       {state.done && <p role="status" className="text-sm text-muted">Added {state.done.length} {state.done.length === 1 ? "ad" : "ads"}: {state.done.join(", ")}. {state.done.length === 1 ? "It is" : "They are"} in the Ad gallery now.{!state.sheetError && " Added to the DAM sheet."}</p>}
       {state.sheetError && <p role="alert" className="text-sm text-red-700">Saved in Ad Studio, but not added to the DAM sheet: {state.sheetError}</p>}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={state.working} className="btn btn-md btn-primary">{state.working && <LoaderCircle className="animate-spin" aria-hidden />} Add to the library</button>
+        <button type="submit" disabled={state.working} className="btn btn-md btn-primary">{state.working && <LoaderCircle className="animate-spin" aria-hidden />} {progress ? "Uploading…" : "Add to the library"}</button>
         <p className="min-w-0 break-all text-xs text-muted">{ready && <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></>}</p>
       </div>
     </form>

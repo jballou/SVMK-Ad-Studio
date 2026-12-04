@@ -16,6 +16,8 @@ import { RecentUploads } from "@/components/settings/RecentUploads";
 import { Reload } from "@/components/gallery/FindPictures";
 import { listDams } from "@/lib/dams/repo";
 import { DamSources } from "@/components/settings/DamSources";
+import { UploadFolders } from "@/components/settings/UploadFolders";
+import { getRoots } from "@/lib/assets/drive-roots";
 import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
 import { listCampaignIndex, listCampaignPlans, listLandingPages, lpSiteCoverage } from "@/lib/db/dam";
@@ -139,6 +141,8 @@ async function Content({ flag }: { flag?: string }) {
       </Card>
 
       <DamSources dams={await listDams()} />
+
+      <UploadFolders roots={await getRoots()} />
 
       <Card title="Creative library" description="Ads, campaigns and landing pages from the Paid Marketing DAM sheet." actions={<div className="flex items-center gap-2"><Reload /><ImportDam /></div>}>
         <Facts items={[
