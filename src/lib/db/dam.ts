@@ -218,3 +218,9 @@ async function mirrorToLinkedInTwins(db: Db, ads: DamAd[]) {
     }).where(eq(t.ads.id, r.id));
   }
 }
+
+/** Every ad-copy line that names a landing page, for the landing page gallery. */
+export async function listLandingLinks(db: Db): Promise<{ adName: string; platform: string; url: string; geo: string | null }[]> {
+  const rows = await db.selectDistinct({ adName: t.adCopy.adName, platform: t.adCopy.platform, url: t.adCopy.url, geo: t.adCopy.geo }).from(t.adCopy).where(sql`${t.adCopy.url} is not null and ${t.adCopy.url} <> ''`);
+  return rows.map((r) => ({ ...r, url: r.url! }));
+}
