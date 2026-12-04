@@ -586,7 +586,7 @@ export async function createAssetsAction(fields: import("@/lib/assets/naming").A
     }
     const rows = files.map((f, i) => ({
       "SS/SCS": fields.ssScs, ICP: fields.icp, Geo: fields.geo, Platform: fields.platform, Funnel: fields.funnel, Format: fields.format,
-      "Content Tag": fields.contentTag.trim(), CreativeName: fields.creativeName.trim(), "Slide # (Carousel Only)": f.slide ?? "", Month: fields.month, Year: fields.year,
+      "Content Tag": fields.contentTag.trim(), CreativeName: fields.creativeName.trim(), "Slide # (Carousel Only)": f.slide ?? "", Month: fields.month, Year: fields.year, "Date Launched": fields.day && /^\d{2}$/.test(fields.day) ? `${fields.year}-${fields.month}-${fields.day}` : "",
       Size: f.size.trim().toLowerCase(), "File Name": names[i], "Ad Name": adName(fields), "Link to SRT": f.srtLink?.trim() ?? "", "Campaign Name": fields.campaign.trim(), Status: fields.status,
     }));
     const links = new Map(names.map((n, i) => [n.toLowerCase(), ids[i]!] as const));

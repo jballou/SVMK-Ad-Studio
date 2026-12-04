@@ -15,7 +15,7 @@ export const OPTIONS = {
 
 export interface AssetFields {
   ssScs: string; icp: string; geo: string; platform: string; funnel: string; format: string;
-  contentTag: string; creativeName: string; month: string; year: string; campaign: string; status: string;
+  contentTag: string; creativeName: string; month: string; year: string; /** Optional day of the month (DD) when the exact launch day is known. */ day?: string; campaign: string; status: string;
 }
 export interface AssetFile { size: string; slide?: string; link: string; srtLink?: string }
 

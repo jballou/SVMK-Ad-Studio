@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, X } from "lucide-react";
+import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
 import { OPTIONS, adName, checkFields, checkFile, fileName, isCarousel, isVideo, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
@@ -98,10 +99,7 @@ export function AssetForm({ campaigns }: { campaigns: string[] }) {
         <Field label="Content tag" hint="Optional, numbers only" htmlFor={ids.tag}>
           <input id={ids.tag} value={f.contentTag} onChange={(e) => set("contentTag")(e.target.value)} inputMode="numeric" placeholder="368" className={control} />
         </Field>
-        <div className="grid gap-6 sm:grid-cols-2">
-          <Select label="Launch month" value={f.month} onChange={set("month")} options={OPTIONS.month} />
-          <Select label="Launch year" value={f.year} onChange={set("year")} options={OPTIONS.year} />
-        </div>
+        <LaunchDatePicker label="Launch date" value={{ month: f.month, year: f.year, day: f.day ?? "" }} onChange={(v) => setF((p) => ({ ...p, ...v }))} />
       </Section>
 
       <Section title="Files">
