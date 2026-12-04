@@ -7,6 +7,7 @@ import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
+import { deleteImportData, listImports, previewImportDelete } from "./import-log";
 import { createBatch, getDailyMetrics, listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -123,6 +124,22 @@ describe("runPerformanceImport", () => {
     const ttd = await runPerformanceImport(db, { platform: "ttd", asOf: iso(0), ads: [yt("Gap032025_15s", 50)], rows: [{ adName: "Gap032025_15s", day: "2026-03-02", spend: 1, impressions: 50, clicks: 0, conversions: 0 }], decisions: { addMissing: true } });
     expect(ttd).toMatchObject({ status: "done", summary: { created: 1 } });
     expect(await stored("Gap032025_15s_ttd", "2026-03-02")).toMatchObject({ impressions: 50 });
+  });
+
+  it("deleting an upload removes only what its report put in place", async () => {
+    const name = "LI_Carousel_DelTest012026_Design_Static_1080x1080_Feb_V1";
+    const base = { platform: "linkedin", asOf: iso(0), ads: [src({ key: "d1", externalId: "d1", name })] };
+    await runPerformanceImport(db, { ...base, rows: [row(name, "d1", "2026-02-02", 700, 9)], batchId: "perf-1", fileName: "perf.csv" });
+    await runPerformanceImport(db, { ...base, kind: "conversions", typed: true, rows: [{ ...row(name, "d1", "2026-02-02", 0, 0), conversions: 4, conv: { free_signup: 4 } }], batchId: "conv-1", fileName: "conv.csv" });
+    const logs = await listImports(db, 50);
+    const conv = logs.find((l) => l.batchId === "conv-1")!, perf = logs.find((l) => l.batchId === "perf-1")!;
+    expect(await previewImportDelete(db, conv.id)).toMatchObject({ adDays: 1, entries: 1, kind: "conversions" });
+    await deleteImportData(db, conv.id);
+    expect(await stored(name, "2026-02-02")).toMatchObject({ impressions: 700, spend: 9, conversions: 0, convAsOf: null });
+    await deleteImportData(db, perf.id);
+    const ad = (await db.select().from(schema.ads).where(eq(schema.ads.name, name)))[0];
+    expect((await db.select().from(schema.metricsDaily)).filter((d) => d.adId === ad.id)).toEqual([]);
+    expect((await listImports(db, 50)).some((l) => l.batchId === "perf-1" || l.batchId === "conv-1")).toBe(false);
   });
 
   it("asks which ad when two Ad Studio ads fit one LinkedIn ad", async () => {

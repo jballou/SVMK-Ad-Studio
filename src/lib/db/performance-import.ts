@@ -91,6 +91,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   const monthly = period !== "daily";
   const tbl = (monthly ? t.metricsPeriod : t.metricsDaily) as typeof t.metricsDaily;
   const typed = input.typed ?? kind === "conversions";
+  const batch = input.batchId ?? crypto.randomUUID();
   const asOf = input.asOf && input.asOf <= today() ? input.asOf : today();
   if (!["linkedin", "youtube", "ttd"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
 
@@ -283,6 +284,8 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         videoCompletions: perfWins ? m.videoCompletions ?? null : s?.videoCompletions ?? null,
         conversions: convWins ? m.conversions : s?.conversions ?? 0,
         extra,
+        perfBatch: perfWins ? batch : s?.perfBatch ?? null,
+        convBatch: convWins ? batch : s?.convBatch ?? null,
         perfAsOf: perfWins ? asOf : s?.perfAsOf ?? null,
         convAsOf: convWins ? asOf : s?.convAsOf ?? null,
         source: perfWins ? platform : s?.source ?? platform,
@@ -296,7 +299,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     for (const part of chunk(out, 500)) {
       await tx.insert(tbl).values(part).onConflictDoUpdate({
         target: monthly ? [t.metricsPeriod.adId, t.metricsPeriod.period, t.metricsPeriod.day] : [tbl.adId, tbl.day],
-        set: { spend: sql`excluded.spend`, impressions: sql`excluded.impressions`, clicks: sql`excluded.clicks`, conversions: sql`excluded.conversions`, videoStarts: sql`excluded.video_starts`, videoCompletions: sql`excluded.video_completions`, extra: sql`excluded.extra`, perfAsOf: sql`excluded.perf_as_of`, convAsOf: sql`excluded.conv_as_of`, source: sql`excluded.source` },
+        set: { spend: sql`excluded.spend`, impressions: sql`excluded.impressions`, clicks: sql`excluded.clicks`, conversions: sql`excluded.conversions`, videoStarts: sql`excluded.video_starts`, videoCompletions: sql`excluded.video_completions`, extra: sql`excluded.extra`, perfBatch: sql`excluded.perf_batch`, convBatch: sql`excluded.conv_batch`, perfAsOf: sql`excluded.perf_as_of`, convAsOf: sql`excluded.conv_as_of`, source: sql`excluded.source` },
       });
     }
     const matchedIds = new Set([...resolved.values()].map((r) => r.adId));
@@ -310,7 +313,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     };
     // The import log: one line per file, added to as each chunk of it arrives.
     await tx.insert(t.importLog).values({
-      batchId: input.batchId ?? crypto.randomUUID(), platform, kind, period, fileName: input.fileName ?? null, reportDate: asOf,
+      batchId: batch, platform, kind, period, fileName: input.fileName ?? null, reportDate: asOf,
       days: summary.days, updatedDays: updated, newerKeptDays: kept, adsMatched: matchedIds.size, adsCreated: created.length, adsSkipped: skipped.length,
       spend: summary.spend, impressions: summary.impressions, conversions: summary.conversions,
     }).onConflictDoUpdate({

@@ -127,6 +127,9 @@ export const metricsDaily = pgTable(
     // The report date of the file each group of columns came from. A file older than this can't overwrite them.
     perfAsOf: date("perf_as_of"),
     convAsOf: date("conv_as_of"),
+    /** The upload (import_log.batch_id) whose report put each part in place, so deleting an upload removes exactly its numbers. */
+    perfBatch: text("perf_batch"),
+    convBatch: text("conv_batch"),
   },
   (t) => [primaryKey({ columns: [t.adId, t.day] })],
 );
@@ -149,6 +152,9 @@ export const metricsPeriod = pgTable(
     source: text("source").notNull(),
     perfAsOf: date("perf_as_of"),
     convAsOf: date("conv_as_of"),
+    /** The upload (import_log.batch_id) whose report put each part in place, so deleting an upload removes exactly its numbers. */
+    perfBatch: text("perf_batch"),
+    convBatch: text("conv_batch"),
   },
   (t) => [primaryKey({ columns: [t.adId, t.period, t.day] })],
 );

@@ -9,6 +9,7 @@ import { getVideoLibrary } from "@/lib/db/videos";
 import { daysBetween, freshness, lastUploadByPlatform, listImports } from "@/lib/db/import-log";
 import { platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
+import { RecentUploads } from "@/components/settings/RecentUploads";
 import { Reload } from "@/components/gallery/FindPictures";
 import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
@@ -105,21 +106,11 @@ async function Content() {
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-ink">Recent uploads</h3>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="text-muted"><tr><th className="py-2 pr-4 font-medium">Uploaded</th><th className="py-2 pr-4 font-medium">File</th><th className="py-2 pr-4 font-medium">Report date</th><th className="py-2 pr-4 text-right font-medium">Days written</th><th className="py-2 pr-4 text-right font-medium">Updated</th><th className="py-2 text-right font-medium">Kept (newer)</th></tr></thead>
-                <tbody>
-                  {imports.map((i) => (
-                    <tr key={i.id} className="border-t border-line">
-                      <td className="py-2 pr-4 whitespace-nowrap">{fmtDate(i.uploadedAt.toISOString().slice(0, 10), { month: "short", day: "numeric" })}</td>
-                      <td className="max-w-64 truncate py-2 pr-4" title={i.fileName ?? undefined}>{(PLATFORM_LABEL as Record<string, string>)[i.platform] ?? i.platform.toUpperCase()} {i.period !== "daily" ? `${i.period} ` : ""}{i.kind === "conversions" ? "conversions" : "performance"}{i.fileName ? ` · ${i.fileName}` : ""}</td>
-                      <td className="py-2 pr-4 whitespace-nowrap">{i.reportDate ?? "unknown"}</td>
-                      <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.days)}</td>
-                      <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(i.updatedDays)}</td>
-                      <td className="py-2 text-right tabular-nums">{fmtInt(i.newerKeptDays)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <RecentUploads rows={imports.map((i) => ({
+                id: i.id, uploaded: fmtDate(i.uploadedAt.toISOString().slice(0, 10), { month: "short", day: "numeric" }),
+                label: `${(PLATFORM_LABEL as Record<string, string>)[i.platform] ?? i.platform.toUpperCase()} ${i.period !== "daily" ? `${i.period} ` : ""}${i.kind === "conversions" ? "conversions" : "performance"}${i.fileName ? ` · ${i.fileName}` : ""}`,
+                file: i.fileName ?? "", reportDate: i.reportDate ?? "unknown", days: i.days, updated: i.updatedDays, kept: i.newerKeptDays,
+              }))} />
             </div>
           </div>
         )}

@@ -546,3 +546,15 @@ export async function createAssetsAction(fields: import("@/lib/assets/naming").A
     return { ok: false as const, errors: ["Couldn't save those. Try again in a moment."] };
   }
 }
+
+// ---- Import log ----
+export async function previewImportDeleteAction(id: unknown) {
+  return (await import("@/lib/db/import-log")).previewImportDelete(await getDb(), z.number().int().positive().parse(id));
+}
+
+/** Deletes the data an upload put in place, and its log entries. */
+export async function deleteImportAction(id: unknown) {
+  const res = await (await import("@/lib/db/import-log")).deleteImportData(await getDb(), z.number().int().positive().parse(id));
+  revalidatePath("/", "layout");
+  return res;
+}
