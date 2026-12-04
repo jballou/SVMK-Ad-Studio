@@ -32,8 +32,8 @@ export function ConceptMedia({ ad }: { ad: ThumbAd }) {
   return (
     <div data-thumb className="flex h-40 items-center justify-center overflow-hidden rounded-tight bg-brand-neutral-100 [[data-media=off]_&]:hidden">
       {video ? <MutedLoop src={video} poster={ad.imageUrl} /> : (
-        <div className="max-w-full" style={{ height: "100%", aspectRatio: `${ad.width} / ${ad.height}` }}>
-          <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={undefined} imageUrl={ad.imageUrl} audio={kind === "Audio"} className="!h-full" />
+        <div style={{ width: `min(100%, ${(10 * ad.width / ad.height).toFixed(3)}rem)` }}>
+          <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={undefined} imageUrl={ad.imageUrl} audio={kind === "Audio"} />
         </div>
       )}
     </div>
