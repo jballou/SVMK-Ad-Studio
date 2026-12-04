@@ -128,7 +128,7 @@ export interface CampaignAdGroup { name: string; sizes: number; cover: { name: s
 export interface CampaignGroup { campaign: string; rows: { row: CampaignIndexRow; ads: CampaignAdGroup[]; missing: number }[]; adCount: number; pictureCount: number }
 
 /** Campaign Index rows -> campaigns -> ads (all sizes of an ad folded into one tile), matched on the ad name. */
-export function groupByCampaign(index: CampaignIndexRow[], ads: { name: string; width: number; height: number; imageUrl?: string; status: string; platform: string }[]): CampaignGroup[] {
+export function groupByCampaign(index: CampaignIndexRow[], ads: { name: string; width: number; height: number; imageUrl?: string; status: string; platform: string; campaign?: string | null }[]): CampaignGroup[] {
   const byBase = new Map<string, typeof ads>();
   for (const a of ads) { const k = baseAdName(a.name).toLowerCase(); byBase.set(k, [...(byBase.get(k) ?? []), a]); }
   const out = new Map<string, CampaignGroup>();
@@ -144,6 +144,16 @@ export function groupByCampaign(index: CampaignIndexRow[], ads: { name: string; 
     }
     g.rows.push({ row, ads: tiles, missing });
     g.adCount += tiles.length; g.pictureCount += tiles.filter((x) => x.hasPicture).length;
+  }
+  // Ads put in a campaign by hand (report-created ads the Campaign Index doesn't name) join that campaign's first row.
+  const named = new Set(index.flatMap((r) => r.adNames.map((n) => n.toLowerCase())));
+  for (const g of out.values()) {
+    const extra = new Map<string, typeof ads>();
+    for (const a of ads) if (a.campaign === g.campaign && !named.has(baseAdName(a.name).toLowerCase())) extra.set(a.name, [a]);
+    for (const [name, sizes] of extra) {
+      g.rows[0].ads.push({ name, sizes: 1, cover: sizes[0], hasPicture: !!sizes[0].imageUrl });
+      g.adCount += 1; if (sizes[0].imageUrl) g.pictureCount += 1;
+    }
   }
   return [...out.values()];
 }
@@ -348,6 +358,21 @@ export async function mapAdToDam(db: Db, adName: string, damName: string): Promi
   if (!ad || !dam) return false;
   await applyDamMatch(db, ad.id, dam);
   return true;
+}
+
+/** Campaign names from the DAM's Campaign Index, the same ones the By-campaign gallery lists. */
+export async function listCampaignNames(db: Db): Promise<string[]> {
+  const rows = await db.selectDistinct({ campaign: t.campaignIndex.campaign }).from(t.campaignIndex).orderBy(t.campaignIndex.campaign);
+  return rows.map((r) => r.campaign);
+}
+
+/** Puts a report-created ad in one of the DAM's campaigns. Null on success, else what was wrong. */
+export async function setAdCampaign(db: Db, adName: string, campaign: string): Promise<string | null> {
+  if (!(await listCampaignNames(db)).includes(campaign)) return "That campaign isn't in the DAM's Campaign Index.";
+  const [ad] = await db.select({ id: t.ads.id, source: sql<string | null>`${t.ads.tags}->>'source'` }).from(t.ads).where(eq(t.ads.name, adName)).limit(1);
+  if (!ad?.source?.endsWith("-import")) return "Only ads created from a report can be put in a campaign by hand.";
+  await db.update(t.ads).set({ campaign }).where(eq(t.ads.id, ad.id));
+  return null;
 }
 
 /** Links an ad (report-created or from the DAM sheet) straight to a Google Drive file the user pasted, with no DAM ad involved. Null on success, else what was wrong. */

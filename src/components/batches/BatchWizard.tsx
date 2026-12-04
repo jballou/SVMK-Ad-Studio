@@ -120,7 +120,6 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
           <p className="mt-0 text-sm text-brand-neutral-650">{result.created} draft ad{result.created === 1 ? "" : "s"} added to the gallery{result.skipped.length > 0 && `, ${result.skipped.length} skipped because they already exist`}.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Button asChild><Link href={`/gallery?status=draft&q=${picked[0]}`}>View in gallery</Link></Button>
-            <Button variant="outline" asChild><Link href={`/export?ads=${encodeURIComponent(result.names.slice(0, 60).join(","))}`}>Export batch</Link></Button>
             <Button variant="ghost" onClick={() => { setResult(null); setStep(0); setName(""); }}>Create another</Button>
           </div>
         </div>

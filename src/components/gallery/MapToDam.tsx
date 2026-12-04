@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloudDownload, LoaderCircle, X } from "lucide-react";
-import { damSuggestionsAction, linkAdToDriveAction, mapAdToDamAction, searchDamAdsAction } from "@/app/actions";
+import { damSuggestionsAction, linkAdToDriveAction, mapAdToDamAction, searchDamAdsAction, setAdCampaignAction } from "@/app/actions";
 import type { DamChoice } from "@/lib/db/dam";
 
 /**
  * "DAM entry missing" with a way out: lists the DAM ads that look like this one (other size, several candidates, another
  * month) plus a name search, and maps the ad to the one the user picks. Opens by itself once when there are close candidates.
  */
-export function MapToDam({ adName, review, linkOnly = false }: { adName: string; review: boolean; linkOnly?: boolean }) {
+export function MapToDam({ adName, review, linkOnly = false, campaigns = [], campaign = "" }: { adName: string; review: boolean; linkOnly?: boolean; campaigns?: string[]; campaign?: string }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [choices, setChoices] = useState<DamChoice[] | null>(null);
@@ -20,6 +20,8 @@ export function MapToDam({ adName, review, linkOnly = false }: { adName: string;
   const [state, setState] = useState<"idle" | "saving" | "error">("idle");
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [camp, setCamp] = useState(campaign);
+  const [campState, setCampState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const seen = `dam-review:${adName}`;
 
   const load = () => { void damSuggestionsAction(adName).then(setChoices); };
@@ -50,6 +52,15 @@ export function MapToDam({ adName, review, linkOnly = false }: { adName: string;
     if (r.error) return setLinkError(r.error);
     dialog.current?.close();
     router.refresh();
+  };
+
+  const saveCampaign = async (value: string) => {
+    setCamp(value);
+    if (!value) return;
+    setCampState("saving");
+    const r = await setAdCampaignAction(adName, value).catch(() => ({ error: "x" }));
+    setCampState(r.error ? "error" : "saved");
+    if (!r.error) router.refresh();
   };
 
   const list = (items: DamChoice[]) => (
@@ -89,7 +100,19 @@ export function MapToDam({ adName, review, linkOnly = false }: { adName: string;
           {found && (found.length ? list(found) : <p className="text-sm text-brand-neutral-650">Nothing in the DAM matches “{q}”.</p>)}
             </>
           )}
-          <form onSubmit={saveLink} className={linkOnly ? "space-y-2" : "space-y-2 border-t border-brand-neutral-200 pt-4"}>
+          {campaigns.length > 0 && (
+            <div className="space-y-2 border-t border-brand-neutral-200 pt-4">
+              <label className="block text-xs font-medium text-brand-neutral-650">Campaign (from the DAM&apos;s Campaign Index)
+                <select value={camp} onChange={(e) => void saveCampaign(e.target.value)} className="mt-0 block h-8 w-full rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm font-normal text-ink">
+                  <option value="">{campaign ? "Choose another campaign…" : "No campaign"}</option>
+                  {campaigns.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              {campState === "saved" && <p role="status" className="text-sm text-brand-neutral-650">Saved. The ad now shows under this campaign.</p>}
+              {campState === "error" && <p role="alert" className="text-sm text-brand-red-500">Couldn&apos;t save that. Try again.</p>}
+            </div>
+          )}
+          <form onSubmit={saveLink} className="space-y-2 border-t border-brand-neutral-200 pt-4">
             <label className="block text-xs font-medium text-brand-neutral-650">{linkOnly ? "Google Drive link to its file" : "Or paste a Google Drive link to its file"}
               <span className="mt-0 flex items-center gap-2">
                 <input value={link} onChange={(e) => { setLink(e.target.value); setLinkError(""); }} className="block h-8 min-w-0 flex-1 rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm font-normal text-ink" placeholder="https://drive.google.com/file/d/…" />

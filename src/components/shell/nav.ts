@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardCheck, Download, Clapperboard, Images, LayoutDashboard, Library, Link2, PanelsTopLeft, CalendarRange, Settings, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardCheck, Clapperboard, Images, LayoutDashboard, Library, Link2, PanelsTopLeft, CalendarRange, Settings, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -20,7 +20,6 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
     { href: "/scorecards", label: "Scorecards", icon: ClipboardCheck },
   ] },
   { heading: "Manage", items: [
-    { href: "/export", label: "Export", icon: Download },
     { href: "/campaigns", label: "Campaigns", icon: CalendarRange },
     { href: "/landing-pages", label: "LP repository", icon: Link2 },
     { href: "/library", label: "Library", icon: Library },

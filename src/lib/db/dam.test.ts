@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
-import { linkAdToDriveFile, damSuggestions, mapAdToDam, searchDamAds, linkImportedAds, attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
+import { setAdCampaign, listCampaignNames, linkAdToDriveFile, damSuggestions, mapAdToDam, searchDamAds, linkImportedAds, attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
 import { listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -234,5 +234,22 @@ describe("linking a report ad to a pasted Drive link", () => {
     expect(dam).toMatchObject({ driveFileId: "DAMPASTE123456789" });
     expect(dam.tags).toMatchObject({ source: "dam-sheet" });
     expect(await linkAdToDriveFile(db, "nope", "https://drive.google.com/file/d/X123456789012/view")).toMatch(/wasn't found/);
+  });
+});
+
+describe("putting a report ad in a DAM campaign", () => {
+  it("accepts only Campaign Index names, only for report ads, and shows the ad under that campaign", async () => {
+    const [any] = await db.select().from(schema.ads).limit(1);
+    await db.insert(schema.campaignIndex).values({ campaign: "Camp Test", adNames: ["SomethingElse012026"] });
+    await db.insert(schema.ads).values({ creativeId: any.creativeId, name: "CampPick092026_15s", platform: "youtube", placement: "youtube-video", adType: "Video", status: "live", tags: { persona: [], source: "youtube-import" } });
+    expect(await listCampaignNames(db)).toContain("Camp Test");
+    expect(await setAdCampaign(db, "CampPick092026_15s", "Nope")).toMatch(/Campaign Index/);
+    expect(await setAdCampaign(db, any.name, "Camp Test")).toMatch(/report/);
+    expect(await setAdCampaign(db, "CampPick092026_15s", "Camp Test")).toBeNull();
+    const [ad] = await db.select().from(schema.ads).where(eq(schema.ads.name, "CampPick092026_15s"));
+    expect(ad.campaign).toBe("Camp Test");
+    const idx = await db.select().from(schema.campaignIndex);
+    const g = groupByCampaign(idx, [{ name: ad.name, width: 1920, height: 1080, status: "live", platform: "youtube", campaign: "Camp Test" }]).find((x) => x.campaign === "Camp Test")!;
+    expect(g.rows[0].ads.map((a) => a.name)).toContain("CampPick092026_15s");
   });
 });

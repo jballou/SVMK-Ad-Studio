@@ -2,13 +2,12 @@ import Link from "next/link";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Calendar, ChevronLeft, TriangleAlert, CircleCheck, CircleX, Download } from "lucide-react";
+import { Calendar, ChevronLeft, TriangleAlert, CircleCheck, CircleX } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
 import { BandChip, NoDataChip, PlatformBadge, StatusChip, TooEarlyChip } from "@/components/ads/badges";
 import { LineChart } from "@/components/charts/LineChart";
 import { StatusControl, TagEditor } from "@/components/gallery/AdControls";
 import { PreviewSwitcher } from "@/components/gallery/PreviewSwitcher";
-import { Button } from "@/components/ui/button-1";
 import { Card, Stat } from "@/components/ui/primitives";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { AdVisual } from "@/components/gallery/AdVisual";
@@ -31,7 +30,7 @@ import { eq } from "drizzle-orm";
 import { ads } from "@/db/schema";
 import { MapToDam } from "@/components/gallery/MapToDam";
 import { adPath, carriedQuery, crumbs, type Origin } from "@/lib/ads/origin";
-import { listAdCopy } from "@/lib/db/dam";
+import { listAdCopy, listCampaignNames } from "@/lib/db/dam";
 import { copyPlatformKey, stripSize } from "@/lib/import/copy";
 import type { AdRecord } from "@/lib/ads/types";
 
@@ -91,6 +90,8 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   const siblings = ws.ads.filter((a) => a.conceptKey === ad.conceptKey && a.name !== name);
   const placement = allPlacements().find((p) => p.key === ad.placement);
   const sheetCopy = await listAdCopy(ws.db ?? (await getDb()), stripSize(name));
+  const fromReport = !!ad.tags.source?.endsWith("-import");
+  const campaignNames = fromReport ? await listCampaignNames(ws.db ?? (await getDb())) : [];
   const own = sheetCopy.filter((c) => copyPlatformKey(c.platform) === ad.platform);
   const others = sheetCopy.filter((c) => copyPlatformKey(c.platform) !== ad.platform);
   // Platform text for the preview comes from the sheet when it has this ad; the concept's own copy fills the rest.
@@ -133,7 +134,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
         <div className="flex flex-wrap items-center gap-2">
           <StatusControl name={ad.name} status={ad.status} />
           {ad.tags.source === "dam-sheet" && <MapToDam adName={ad.name} review={false} linkOnly />}
-          <Button variant="outline" asChild><Link href={`/export?ads=${encodeURIComponent(ad.name)}`}><Download /> Export</Link></Button>
+          {fromReport && !ad.tags.damMissing && <MapToDam adName={ad.name} review={false} campaigns={campaignNames} campaign={ad.campaign ?? ""} />}
         </div>
       </header>
 
@@ -141,7 +142,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
           <TriangleAlert aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
-          <MapToDam adName={ad.name} review={!!ad.tags.damReview} />
+          <MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} />
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
