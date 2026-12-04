@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConceptMedia } from "./ConceptMedia";
 import { PlatformLogo } from "@/components/ads/PlatformLogo";
 import { derive } from "@/lib/metrics/csv";
 import type { PlatformGroup, Winner } from "@/lib/analytics/winners";
@@ -12,6 +13,7 @@ function Card({ w, platform, maxCpa }: { w: Winner; platform: string; maxCpa: nu
   const pct = cpa && maxCpa ? Math.max(4, Math.round((cpa / maxCpa) * 100)) : 0;
   return (
     <Link href={`/gallery?platform=${encodeURIComponent(platform)}&q=${encodeURIComponent(w.name)}`} data-card data-fmt={w.format} data-len={w.length ?? ""} className="card flex min-w-0 flex-col gap-2 !rounded-tight p-4 hover:border-control">
+      <ConceptMedia ad={{ name: w.lead.name, platform: w.lead.platform, adType: w.lead.adType, placement: w.lead.placement, width: w.lead.width, height: w.lead.height, art: w.lead.art, copy: w.lead.copy, imageUrl: w.lead.imageUrl, fileUrl: w.lead.fileUrl, driveFileId: w.lead.driveFileId }} />
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 text-sm font-semibold leading-6 text-ink [overflow-wrap:anywhere]">{w.name}{w.month && <span className="font-normal text-muted"> ({w.month})</span>}</span>
         <span className="shrink-0 rounded-round bg-n-100 px-2 text-xs font-medium text-n-800">{w.format}{w.length ? ` · ${w.length}` : ""}</span>

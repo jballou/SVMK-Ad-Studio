@@ -19,6 +19,8 @@ export interface Winner {
   sizes: number;
   totals: Totals;
   badges: string[];
+  /** The size to show as the concept's thumbnail: one that has a picture or file, then the one with the most spend. */
+  lead: AdRecord;
 }
 export interface StageGroup { stage: Stage; label: string; total: Totals; concepts: number; winners: Winner[] }
 export interface PlatformGroup { platform: string; total: Totals; stages: StageGroup[] }
@@ -57,7 +59,8 @@ export function buildWinners(
   perStage = 6,
 ): PlatformGroup[] {
   const byAd = totalsByAd(inRange(daily, window.from, window.to));
-  type Acc = Omit<Winner, "badges"> & { stage: Stage; platform: string };
+  type Acc = Omit<Winner, "badges"> & { stage: Stage; platform: string; leadSpend: number };
+  const hasMedia = (a: AdRecord) => !!(a.imageUrl || a.fileUrl || a.driveFileId);
   const concepts = new Map<string, Acc>();
   for (const ad of ads) {
     const t = byAd.get(ad.name);
@@ -66,8 +69,12 @@ export function buildWinners(
     const length = lengthOf(ad.name);
     const key = `${ad.platform}|${stage}|${ad.conceptKey}|${length ?? ""}`;
     const c = concepts.get(key);
-    if (c) { c.totals = addTotals(c.totals, t); c.sizes += 1; continue; }
-    concepts.set(key, { key, platform: ad.platform, stage, name: ad.conceptKey, month: monthOf(ad.name), format: formatOf(ad), length, sizes: 1, totals: addTotals(ZERO, t) });
+    if (c) {
+      c.totals = addTotals(c.totals, t); c.sizes += 1;
+      if ((hasMedia(ad) && !hasMedia(c.lead)) || (hasMedia(ad) === hasMedia(c.lead) && t.spend > c.leadSpend)) { c.lead = ad; c.leadSpend = t.spend; }
+      continue;
+    }
+    concepts.set(key, { key, platform: ad.platform, stage, name: ad.conceptKey, month: monthOf(ad.name), format: formatOf(ad), length, sizes: 1, totals: addTotals(ZERO, t), lead: ad, leadSpend: t.spend });
   }
   const platforms = new Map<string, Map<Stage, Acc[]>>();
   for (const c of concepts.values()) {
@@ -78,7 +85,7 @@ export function buildWinners(
   return [...platforms.entries()].map(([platform, stages]) => {
     const groups: StageGroup[] = STAGE_ORDER.filter((s) => stages.has(s)).map((stage) => {
       const all = stages.get(stage)!;
-      const winners: Winner[] = all.slice().sort((a, b) => b.totals.spend - a.totals.spend).slice(0, perStage).map(({ stage: _s, platform: _p, ...w }) => { void _s; void _p; return { ...w, badges: [] }; });
+      const winners: Winner[] = all.slice().sort((a, b) => b.totals.spend - a.totals.spend).slice(0, perStage).map(({ stage: _s, platform: _p, leadSpend: _l, ...w }) => { void _s; void _p; void _l; return { ...w, badges: [] }; });
       award(winners);
       return { stage, label: STAGE_LABEL[stage], total: all.reduce((t, c) => addTotals(t, c.totals), ZERO), concepts: all.length, winners };
     });

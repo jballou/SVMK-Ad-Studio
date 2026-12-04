@@ -551,7 +551,17 @@ export async function syncDamSheetAction() {
   await guard("contributor", "Sync dam sheet");
   try {
     const { readDamSheet } = await import("@/lib/google/sheets");
-    const sheet = await readDamSheet();
+    const { listDams } = await import("@/lib/dams/repo");
+    const dams = await listDams();
+    if (!dams.length) return { ok: false as const, error: "No DAM is connected. Add one under Settings → Data sources." };
+    // Every connected DAM, in order; an ad name found in more than one keeps the first.
+    const sheets = [];
+    for (const d of dams) sheets.push(await readDamSheet(d.id));
+    const seen = new Set<string>();
+    const sheet = {
+      ads: sheets.flatMap((x) => x.ads).filter((a) => !seen.has(a.name) && !!seen.add(a.name)),
+      skipped: sheets.flatMap((x) => x.skipped), index: sheets.flatMap((x) => x.index), copy: sheets.flatMap((x) => x.copy),
+    };
     const db = await getDb();
     let created = 0, updated = 0, pictures = 0;
     for (let i = 0; i < sheet.ads.length; i += 700) {
@@ -627,7 +637,22 @@ export async function createAssetsAction(fields: import("@/lib/assets/naming").A
     if (!parsed.ads.length) return { ok: false as const, errors: parsed.skipped.map((s) => `${s.name}: ${s.reason}`) };
     const r = await importDamAds(db, parsed.ads);
     revalidatePath("/", "layout");
-    return { ok: true as const, created: r.created, names: parsed.ads.map((a) => a.name) };
+    let sheetError: string | undefined;
+    try {
+      const { appendDamRows } = await import("@/lib/google/sheets");
+      const { writeTarget } = await import("@/lib/dams/repo");
+      const target = await writeTarget();
+      if (!target) throw new Error("No DAM is connected to add rows to. Add one under Settings → Data sources.");
+      await appendDamRows(files.map((f) => ({
+        ssScs: fields.ssScs, icp: fields.icp, geo: fields.geo, platform: fields.platform, funnel: fields.funnel, format: fields.format,
+        contentTag: fields.contentTag.trim(), creativeName: fields.creativeName.trim(), slide: f.slide ?? "", month: fields.month, year: fields.year,
+        size: f.size.trim().toLowerCase(), link: f.link.trim(), srtLink: f.srtLink?.trim() ?? "", campaign: fields.campaign.trim(), status: fields.status,
+      })), target.id);
+    } catch (e) {
+      console.error(e);
+      sheetError = e instanceof Error ? e.message : "Couldn't add the rows to the DAM sheet.";
+    }
+    return { ok: true as const, created: r.created, names: parsed.ads.map((a) => a.name), sheetError };
   } catch {
     return { ok: false as const, errors: ["Couldn't save those. Try again in a moment."] };
   }

@@ -134,6 +134,13 @@
       "when": 1796406311854,
       "tag": "0018_users_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796419560344,
+      "tag": "0019_material_doctor_faustus",
+      "breakpoints": true
     }
   ]
 }

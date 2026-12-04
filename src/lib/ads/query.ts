@@ -2,6 +2,8 @@ import type { AdRecord, AdStatus, SortKey } from "./types";
 
 export interface AdFilters {
   q?: string;
+  topic?: string;
+  type?: string;
   platform?: string;
   status?: AdStatus;
   persona?: string;
@@ -12,7 +14,9 @@ export function filterAds(ads: AdRecord[], f: AdFilters): AdRecord[] {
   const q = f.q?.trim().toLowerCase();
   return ads.filter(
     (a) =>
-      (!q || a.name.toLowerCase().includes(q) || a.conceptKey.toLowerCase().includes(q)) &&
+      (!q || a.name.toLowerCase().includes(q) || a.conceptKey.toLowerCase().includes(q) || !!a.content?.keywords.toLowerCase().includes(q) || !!a.content?.topic.toLowerCase().includes(q)) &&
+      (!f.topic || a.content?.topic === f.topic) &&
+      (!f.type || a.content?.type === f.type) &&
       (!f.platform || a.platform === f.platform) &&
       (!f.status || a.status === f.status) &&
       (!f.persona || a.tags.persona.includes(f.persona)) &&

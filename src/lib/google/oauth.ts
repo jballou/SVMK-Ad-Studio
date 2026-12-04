@@ -7,7 +7,8 @@ import * as t from "@/db/schema";
 // Placeholder until a service account exists: one person connects their Google account and the app reads Drive as them.
 const KEY = "google_drive";
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
-export const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+/** Read and write: new assets are appended to the DAM sheet. */
+export const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 export const oauthConfigured = () => !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
 export const oauthClient = (redirectUri?: string) => new OAuth2Client(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, redirectUri);
 

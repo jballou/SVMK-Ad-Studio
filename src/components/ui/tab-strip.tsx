@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { useIsAdmin } from "@/components/auth/me";
-import { ClipboardCheck, Database, FolderInput, Activity, Gauge, Ruler, LayoutTemplate, Layers, PlugZap, Tags, Users, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Database, FolderInput, Activity, Gauge, Ruler, LayoutTemplate, Layers, PlugZap, Tags, Hash, Users, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { database: Database, assets: FolderInput, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users, activity: Activity, specs: Ruler };
+const ICONS: Record<string, LucideIcon> = { database: Database, assets: FolderInput, plug: PlugZap, gauge: Gauge, scorecard: ClipboardCheck, template: LayoutTemplate, platforms: Layers, tags: Tags, team: Users, activity: Activity, specs: Ruler, hash: Hash };
 export interface StripTab { href: string; label: string; icon: keyof typeof ICONS; adminOnly?: boolean }
 
 function List({ tabs: all, label, pathname }: { tabs: StripTab[]; label: string; pathname: string }) {

@@ -381,3 +381,22 @@ export const activityLog = pgTable("activity_log", {
   event: text("event").notNull(),
   detail: text("detail"),
 });
+
+/** The messaging library's content tags (Brand, Product and Feature tabs of the Paid Messaging sheet). The id is the number used in ad names. */
+export const contentTags = pgTable("content_tags", {
+  id: text("id").primaryKey(),
+  source: text("source").notNull(),
+  category: text("category").notNull().default(""),
+  topic: text("topic").notNull(),
+  description: text("description").notNull().default(""),
+  keywords: text("keywords").notNull().default(""),
+  lp: text("lp").notNull().default(""),
+  type: text("type").notNull().default(""),
+  tier: text("tier").notNull().default(""),
+  pillar: text("pillar").notNull().default(""),
+  icp: text("icp").notNull().default(""),
+  ssScs: text("ss_scs").notNull().default(""),
+  funnel: text("funnel").notNull().default(""),
+  geo: text("geo").notNull().default(""),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

@@ -33,6 +33,8 @@ export interface AdRecord {
   fileMime?: string;
   srtUrl?: string;
   contentTag?: string;
+  /** What the ad's content tag means in the messaging library (set when the tag is found there). */
+  content?: { id: string; topic: string; type: string; keywords: string };
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];
   copy?: AdCopy;
   art?: AdArtSpec;

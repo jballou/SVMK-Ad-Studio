@@ -14,6 +14,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
         { href: "/settings/platforms", label: "Platforms", icon: "platforms" },
         { href: "/settings/specs", label: "Ad specs", icon: "specs" },
         { href: "/settings/tags", label: "Tags", icon: "tags" },
+        { href: "/settings/content-tags", label: "Content tags", icon: "hash" },
         { href: "/settings/team", label: "Team", icon: "team" },
         { href: "/settings/activity", label: "Activity", icon: "activity", adminOnly: true },
       ]} />

@@ -4,6 +4,7 @@ import { groupBy } from "@/lib/analytics/aggregate";
 import type { DailyPoint } from "@/lib/analytics/aggregate";
 import type { AdRecord } from "@/lib/ads/types";
 import { dummyDataOn } from "@/lib/dummy-mode";
+import { listContentTags } from "@/lib/content-tags/repo";
 import { countPeriodRows } from "./periods";
 import { getBenchmarks, getDailyMetrics, getGate, getTaxonomy, listAds } from "./repo";
 
@@ -32,6 +33,13 @@ export async function loadWorkspace() {
     if (first && first !== "9999-99-99" && first > (platformStart.get(a.platform) ?? first)) return { ...a, launchedAt: first };
     return { ...a, launchMonthOnly: true };
   });
+  const library = new Map((await listContentTags()).map((c) => [c.id, c]));
+  // An ad's content tag is the number in front of its concept name (368IntuitiveMeetsPowerful...), or its sheet's Content Tag cell.
+  for (const a of ads) {
+    const id = (a.contentTag || /^(\d{1,6})(?=\D)/.exec(a.conceptKey)?.[1] || "").trim();
+    const c = library.get(id);
+    if (c) a.content = { id: c.id, topic: c.topic, type: c.type, keywords: c.keywords };
+  }
   const adsByName = new Map<string, AdRecord>(ads.map((a) => [a.name, a]));
   const today = new Date().toLocaleDateString("en-CA");
   // Reports are anchored to the newest data so windows ("last 30 days") are never empty.

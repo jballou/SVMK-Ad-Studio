@@ -8,6 +8,8 @@ import { BandChip, NoDataChip, PlatformBadge, StatusChip, TooEarlyChip } from "@
 import { LineChart } from "@/components/charts/LineChart";
 import { CanEdit } from "@/components/auth/me";
 import { EditGate } from "@/components/auth/edit-gate";
+import { listContentTags } from "@/lib/content-tags/repo";
+import { keywordList } from "@/lib/content-tags/parse";
 import { StatusControl, TagEditor } from "@/components/gallery/AdControls";
 import { PreviewSwitcher } from "@/components/gallery/PreviewSwitcher";
 import { Card, Stat } from "@/components/ui/primitives";
@@ -91,6 +93,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   const card = scoreAll(ws.ads, totalsByAd(ws.daily), ws.benchmarks, checks, ws.today, ws.gate).get(name);
   const siblings = ws.ads.filter((a) => a.conceptKey === ad.conceptKey && a.name !== name);
   const placement = allPlacements().find((p) => p.key === ad.placement);
+  const tag = ad.content ? (await listContentTags()).find((c) => c.id === ad.content!.id) : undefined;
   const sheetCopy = await listAdCopy(ws.db ?? (await getDb()), stripSize(name));
   const fromReport = !!ad.tags.source?.endsWith("-import");
   const campaignNames = fromReport ? await listCampaignNames(ws.db ?? (await getDb())) : [];
@@ -132,6 +135,17 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
             {ad.fileUrl && <a href={ad.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm underline">{/drive\.google\.com/.test(ad.fileUrl) && <DriveIcon className="size-3.5" />}Open file</a>}
             {ad.srtUrl && <a href={ad.srtUrl} target="_blank" rel="noreferrer" className="text-sm underline">Captions (SRT)</a>}
           </div>
+          {tag && (
+            <div className="mt-4 max-w-3xl space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Link href={`/gallery?${new URLSearchParams({ topic: tag.topic })}`} className="inline-flex items-center gap-2 rounded-round bg-brand-green-100 px-4 py-2 leading-none font-medium text-brand-green-600 hover:bg-brand-green-200">{tag.topic}</Link>
+                {tag.type && <Link href={`/gallery?${new URLSearchParams({ type: tag.type })}`} className="rounded-round bg-brand-periwinkle-100 px-4 py-2 leading-none text-brand-periwinkle-800 hover:bg-brand-periwinkle-200">{tag.type}</Link>}
+                {keywordList(tag).map((k) => <Link key={k} href={`/gallery?${new URLSearchParams({ q: k })}`} className="rounded-round bg-brand-neutral-100 px-4 py-2 leading-none text-brand-neutral-850 hover:bg-brand-neutral-150">{k}</Link>)}
+                <span className="text-xs text-brand-neutral-650">Content tag {tag.id}</span>
+              </div>
+              {tag.description && <p className="text-sm text-brand-neutral-750">{tag.description}</p>}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <CanEdit><StatusControl name={ad.name} status={ad.status} /></CanEdit>

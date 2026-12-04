@@ -27,7 +27,7 @@ function RoleSelect({ role, label, disabled, onChange }: { role: Role; label: st
   return (
     <span className={`relative ${PILL} ${tone} ${disabled ? "opacity-60" : "hover:brightness-95"} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-periwinkle-500`}>
       <Icon aria-hidden />
-      <select aria-label={label} value={role} disabled={disabled} onChange={(e) => onChange(e.target.value as Role)} className="cursor-pointer appearance-none bg-transparent pr-6 font-medium outline-none disabled:cursor-not-allowed before:absolute before:inset-0">
+      <select aria-label={label} style={{ backgroundImage: "none", paddingRight: 24 }} value={role} disabled={disabled} onChange={(e) => onChange(e.target.value as Role)} className="cursor-pointer appearance-none bg-transparent font-medium outline-none disabled:cursor-not-allowed before:absolute before:inset-0">
         {ROLES.slice().reverse().map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
       </select>
       <ChevronDown aria-hidden className="pointer-events-none absolute right-4" />

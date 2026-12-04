@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, X } from "lucide-react";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
+import { ContentTagPicker } from "@/components/settings/ContentTagPicker";
+import type { ContentTag } from "@/lib/content-tags/parse";
 import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
 import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, expandSlides, fileName, hasLength, slideCount, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
@@ -119,12 +121,12 @@ function Choice({ label, value, onChange, options }: { label: string; value: str
 }
 
 /** The Ad Repository tab as an intake form: answer top to bottom, add a row per file, and the file and ad names are built exactly as the sheet builds them. */
-export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
+export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; tags?: ContentTag[] }) {
   const router = useRouter();
   const ids = { tag: useId(), name: useId(), campaign: useId(), slides: useId() };
   const [f, setF] = useState<AssetFields>(blank);
   const [files, setFiles] = useState<AssetFile[]>([emptyFile()]);
-  const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[] }>({ working: false, errors: [] });
+  const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[]; sheetError?: string }>({ working: false, errors: [] });
   const set = (k: keyof AssetFields) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const setFile = (i: number, patch: Partial<AssetFile>) => setFiles((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const { kind, length } = splitFormat(f.format);
@@ -136,7 +138,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
     setState({ working: true, errors: [] });
     const r = await createAssetsAction(f, files.flatMap((x) => expandSlides(f, x)).map(({ slideLinks, ...x }) => { void slideLinks; return x; }));
     if (!r.ok) return setState({ working: false, errors: r.errors });
-    setState({ working: false, errors: [], done: r.names });
+    setState({ working: false, errors: [], done: r.names, sheetError: r.sheetError });
     setFiles([emptyFile()]);
     router.refresh();
   };
@@ -169,8 +171,8 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
         <Field label="Creative name" hint="Letters and numbers, no spaces" htmlFor={ids.name}>
           <input id={ids.name} value={f.creativeName} onChange={(e) => set("creativeName")(e.target.value.replace(/\s+/g, ""))} placeholder="IntuitiveMeetsPowerful" className={control} />
         </Field>
-        <Field label="Content tag" hint="Optional, numbers only" htmlFor={ids.tag}>
-          <input id={ids.tag} value={f.contentTag} onChange={(e) => set("contentTag")(e.target.value)} inputMode="numeric" placeholder="368" className={control} />
+        <Field label="Content tag" hint="Optional. Search the messaging library" htmlFor={ids.tag}>
+          <ContentTagPicker id={ids.tag} value={f.contentTag} onChange={set("contentTag")} tags={tags} />
         </Field>
         <LaunchDatePicker label="Launch date" value={{ month: f.month, year: f.year, day: f.day ?? "" }} onChange={(v) => setF((p) => ({ ...p, ...v }))} />
       </Section>
@@ -205,7 +207,8 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
       </Section>
 
       {state.errors.length > 0 && <ul role="alert" className="space-y-2 text-sm text-red-700">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-      {state.done && <p role="status" className="text-sm text-muted">Added {state.done.length} {state.done.length === 1 ? "ad" : "ads"}: {state.done.join(", ")}. {state.done.length === 1 ? "It is" : "They are"} in the Ad gallery now.</p>}
+      {state.done && <p role="status" className="text-sm text-muted">Added {state.done.length} {state.done.length === 1 ? "ad" : "ads"}: {state.done.join(", ")}. {state.done.length === 1 ? "It is" : "They are"} in the Ad gallery now.{!state.sheetError && " Added to the DAM sheet."}</p>}
+      {state.sheetError && <p role="alert" className="text-sm text-red-700">Saved in Ad Studio, but not added to the DAM sheet: {state.sheetError}</p>}
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={state.working} className="btn btn-md btn-primary">{state.working && <LoaderCircle className="animate-spin" aria-hidden />} Add to the library</button>
         <p className="min-w-0 break-all text-xs text-muted">{ready && <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></>}</p>
