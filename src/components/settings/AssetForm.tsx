@@ -6,17 +6,21 @@ import { LoaderCircle, Plus, X } from "lucide-react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
-import { OPTIONS, adName, checkFields, checkFile, fileName, isCarousel, isVideo, type AssetFields, type AssetFile } from "@/lib/assets/naming";
+import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, fileName, hasLength, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
 const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand/30";
 const blank: AssetFields = { ssScs: "", icp: "", geo: "", platform: "", funnel: "", format: "", contentTag: "", creativeName: "", month: "", year: String(new Date().getFullYear()), campaign: "", status: "Live" };
 const emptyFile = (): AssetFile => ({ size: "", link: "" });
 
+/** Label on the left, control on the right (stacked on narrow screens). */
+const row = "grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-4";
+const labelBox = "flex flex-col justify-center sm:min-h-10";
+
 function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor?: string }) {
   return (
-    <div className="space-y-2">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">{label}{hint && <span className="ml-2 text-xs font-normal text-muted">{hint}</span>}</label>
-      {children}
+    <div className={row}>
+      <label htmlFor={htmlFor} className={`${labelBox} text-sm font-medium text-ink`}>{label}{hint && <span className="text-xs font-normal text-muted">{hint}</span>}</label>
+      <div className="min-w-0 space-y-2">{children}</div>
     </div>
   );
 }
@@ -48,9 +52,10 @@ function SizeFields({ size, onChange }: { size: string; onChange: (size: string)
   const join = (nw: string, nh: string) => onChange(nw || nh ? `${nw}x${nh}` : "");
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 5);
   return (
-    <fieldset className="space-y-2">
-      <legend className="block text-sm font-medium text-ink">Size<span className="ml-2 text-xs font-normal text-muted">Pixels</span></legend>
-      <div className="grid grid-cols-2 gap-4">
+    <fieldset className={row}>
+      <legend className="sr-only">Size in pixels</legend>
+      <span aria-hidden className={`${labelBox} text-sm font-medium text-ink`}>Size<span className="text-xs font-normal text-muted">Pixels</span></span>
+      <div className="grid max-w-sm grid-cols-2 gap-4">
         {([["W", "Width", wId, w, (v: string) => join(digits(v), h)], ["H", "Height", hId, h, (v: string) => join(w, digits(v))]] as const).map(([abbr, name, id, value, set]) => (
           <label key={id} htmlFor={id} className="relative block">
             <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-n-500">{abbr}</span>
@@ -60,6 +65,42 @@ function SizeFields({ size, onChange }: { size: string; onChange: (size: string)
         ))}
       </div>
     </fieldset>
+  );
+}
+
+const ADD = "__add__";
+
+/** A dropdown with "+ Add new" at the bottom; a new value joins the list for this form. */
+function SelectAdd({ label, value, onChange, options, emptyLabel = "Select…", clean }: { label: string; value: string; onChange: (v: string) => void; options: readonly (string | { value: string; label: string })[]; emptyLabel?: string; clean?: (v: string) => string | null }) {
+  const id = useId();
+  const [extra, setExtra] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const base = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+  const all = [...base, ...extra.filter((e) => !base.some((b) => b.value === e)).map((e) => ({ value: e, label: e }))];
+  const add = () => {
+    const v = clean ? clean(draft.trim()) : draft.trim();
+    if (!v) return;
+    const same = all.find((o) => o.value.toLowerCase() === v.toLowerCase() || o.label.toLowerCase() === v.toLowerCase());
+    if (!same) setExtra((p) => [...p, v]);
+    onChange(same?.value ?? v);
+    setAdding(false); setDraft("");
+  };
+  return (
+    <Field label={label} htmlFor={id}>
+      <select id={id} value={adding ? ADD : value} onChange={(e) => { if (e.target.value === ADD) setAdding(true); else { setAdding(false); onChange(e.target.value); } }} className={control}>
+        <option value="">{emptyLabel}</option>
+        {all.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <option value={ADD}>+ Add new</option>
+      </select>
+      {adding && (
+        <div className="flex items-center gap-2">
+          <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } if (e.key === "Escape") { setAdding(false); setDraft(""); } }} placeholder={`New ${label.toLowerCase()} value`} aria-label={`New ${label} value`} maxLength={20} className={control} />
+          <button type="button" onClick={add} disabled={!draft.trim()} className="btn btn-md btn-secondary shrink-0">Add</button>
+          <button type="button" onClick={() => { setAdding(false); setDraft(""); }} className="btn btn-md btn-ghost shrink-0">Cancel</button>
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -85,6 +126,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
   const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[] }>({ working: false, errors: [] });
   const set = (k: keyof AssetFields) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const setFile = (i: number, patch: Partial<AssetFile>) => setFiles((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const { kind, length } = splitFormat(f.format);
   const carousel = isCarousel(f.format), video = isVideo(f.format);
   const ready = checkFields(f).length === 0;
 
@@ -99,7 +141,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-2xl space-y-8">
+    <form onSubmit={submit} className="max-w-3xl space-y-8">
       <Section title="Campaign">
         <Field label="Campaign" htmlFor={ids.campaign}>
           <Combobox id={ids.campaign} value={f.campaign} onChange={set("campaign")} options={campaigns} placeholder="Search campaigns or type a new one" className={control} />
@@ -108,12 +150,13 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
       </Section>
 
       <Section title="Audience and placement">
-        <Choice label="SS or SCS" value={f.ssScs} onChange={set("ssScs")} options={OPTIONS.ssScs} />
-        <Choice label="Geo" value={f.geo} onChange={set("geo")} options={OPTIONS.geo} />
-        <Select label="ICP" value={f.icp} onChange={set("icp")} options={OPTIONS.icp} />
-        <Select label="Platform" value={f.platform} onChange={set("platform")} options={OPTIONS.platform} />
+        <SelectAdd label="SS or SCS" value={f.ssScs} onChange={set("ssScs")} options={OPTIONS.ssScs} />
+        <SelectAdd label="Geo" value={f.geo} onChange={set("geo")} options={OPTIONS.geo} />
+        <SelectAdd label="ICP / Audience" value={f.icp} onChange={set("icp")} options={OPTIONS.icp} />
+        <SelectAdd label="Platform" value={f.platform} onChange={set("platform")} options={OPTIONS.platform.map((value) => ({ value, label: PLATFORM_LABELS[value] ?? value }))} />
         <Select label="Funnel stage" value={f.funnel} onChange={set("funnel")} options={OPTIONS.funnel} />
-        <Select label="Format" value={f.format} onChange={set("format")} options={OPTIONS.format} />
+        <Select label="Format" value={kind} onChange={(k) => set("format")(joinFormat(k, length))} options={OPTIONS.format} />
+        {hasLength(kind) && <SelectAdd label="Length" value={length} onChange={(l) => set("format")(joinFormat(kind, l))} options={OPTIONS.length} emptyLabel="No length" clean={(v) => { const m = /^(\d{1,3})\s*s?$/i.exec(v); return m ? `${Number(m[1])}s` : null; }} />}
       </Section>
 
       <Section title="Creative">
@@ -136,7 +179,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
                 <legend className="flex items-center gap-2 px-2 text-sm font-medium">File {i + 1}
                   {files.length > 1 && <button type="button" aria-label={`Remove file ${i + 1}`} onClick={() => setFiles((p) => p.filter((_, j) => j !== i))} className="btn btn-sm btn-ghost"><X aria-hidden /></button>}
                 </legend>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-4">
                   <SizeFields size={file.size} onChange={(size) => setFile(i, { size })} />
                   {carousel && <Select label="Slide" value={file.slide ?? ""} onChange={(v) => setFile(i, { slide: v })} options={OPTIONS.slide} />}
                 </div>
@@ -154,7 +197,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
       {state.errors.length > 0 && <ul role="alert" className="space-y-2 text-sm text-red-700">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       {state.done && <p role="status" className="text-sm text-muted">Added {state.done.length} {state.done.length === 1 ? "ad" : "ads"}: {state.done.join(", ")}. {state.done.length === 1 ? "It is" : "They are"} in the Ad gallery now.</p>}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
-        <p className="min-w-0 break-all text-xs text-muted">{ready ? <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></> : "Answer the questions above to see the names."}</p>
+        <p className="min-w-0 break-all text-xs text-muted">{ready && <>Ad name: <span className="font-medium text-ink">{adName(f)}</span></>}</p>
         <button type="submit" disabled={state.working} className="btn btn-md btn-primary">{state.working && <LoaderCircle className="animate-spin" aria-hidden />} Add to the library</button>
       </div>
     </form>

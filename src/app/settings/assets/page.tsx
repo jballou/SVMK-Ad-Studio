@@ -16,7 +16,7 @@ async function Content() {
   const extra = [...new Set(ws.ads.filter((a) => !a.isSample).map((a) => (a.campaign ?? "").trim()).filter((c) => c && !seen.has(c)))].map((value) => ({ value, tags: [] as string[] }));
   const campaigns = [...known, ...extra].sort((a, b) => a.value.localeCompare(b.value));
   return (
-    <Card title="New asset" description="The Ad Repository tab as a form. File and ad names are built exactly the way the sheet builds them, so nothing is typed twice.">
+    <Card title="New asset">
       <AssetForm campaigns={campaigns} />
     </Card>
   );

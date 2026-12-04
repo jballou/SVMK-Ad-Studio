@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adName, checkFields, checkFile, fileName, type AssetFields } from "./naming";
+import { adName, checkFields, checkFile, fileName, joinFormat, splitFormat, type AssetFields } from "./naming";
 
 const f: AssetFields = { ssScs: "SS", icp: "Gen Biz", geo: "US", platform: "LI", funnel: "Interest", format: "Static", contentTag: "", creativeName: "IntuitiveMeetsPowerful", month: "11", year: "2024", campaign: "Gen Biz M/BOF Refresh", status: "Archived" };
 
@@ -18,5 +18,22 @@ describe("asset naming", () => {
     expect(checkFields({ ...f, creativeName: "Connect B", campaign: "" })).toHaveLength(2);
     expect(checkFile(f, { size: "16:9", link: "x" })).toEqual(["Size must be pixels like 1200x628, not a ratio."]);
     expect(checkFile({ ...f, format: "Carousel" }, { size: "1200x1200", link: "x" })).toEqual(["Pick the slide for a carousel."]);
+  });
+});
+
+describe("format and length", () => {
+  it("splits and joins the sheet's Format cell", () => {
+    expect(splitFormat("15s Video")).toEqual({ kind: "Video", length: "15s" });
+    expect(splitFormat("Static")).toEqual({ kind: "Static", length: "" });
+    expect(joinFormat("Audio", "30s")).toBe("30s Audio");
+    expect(joinFormat("Video", "")).toBe("Video");
+    expect(joinFormat("Static", "15s")).toBe("Static");
+  });
+  it("accepts a kind with an optional length, only for video and audio", () => {
+    expect(checkFields({ ...f, format: "Video" })).toEqual([]);
+    expect(checkFields({ ...f, format: "60s Video" })).toEqual([]);
+    expect(checkFields({ ...f, format: "Static" })).toEqual([]);
+    expect(checkFields({ ...f, format: "15s Static" })).toEqual(["Only video and audio have a length."]);
+    expect(checkFields({ ...f, format: "Nope" })).toEqual(["Format isn't one of the options."]);
   });
 });

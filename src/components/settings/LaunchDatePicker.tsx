@@ -36,8 +36,9 @@ export function LaunchDatePicker({ label, value, onChange }: { label: string; va
   const text = value.month && value.year ? (value.day ? `${MONTHS[Number(value.month) - 1].slice(0, 3)} ${Number(value.day)}, ${value.year}` : `${MONTHS[Number(value.month) - 1]} ${value.year}`) : "Select…";
 
   return (
-    <div ref={root} className="relative space-y-2">
-      <label htmlFor={id} className="block text-sm font-medium text-ink">{label}<span className="ml-2 text-xs font-normal text-muted">Day is optional</span></label>
+    <div ref={root} className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-4">
+      <label htmlFor={id} className="flex flex-col justify-center text-sm font-medium text-ink sm:min-h-10">{label}<span className="text-xs font-normal text-muted">Day is optional</span></label>
+      <div className="relative min-w-0">
       <button id={id} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex h-10 w-full items-center justify-between rounded-tight border border-line bg-white px-4 text-left text-sm text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand/30">
         <span className={value.month ? "" : "text-n-500"}>{text}</span>
         <Calendar aria-hidden className="size-4 text-n-500" />
@@ -65,6 +66,7 @@ export function LaunchDatePicker({ label, value, onChange }: { label: string; va
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
