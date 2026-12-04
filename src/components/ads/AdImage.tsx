@@ -21,7 +21,7 @@ export function AdImage({ src, width, height, label, fallback, className = "", a
   if (failed) return <>{fallback}</>;
   const ratio = adapt && natRatio ? natRatio : width / height;
   // Fill the box when the image is close to the ad's shape; otherwise show all of it over a soft copy of itself.
-  const fits = adapt || Math.abs(Math.log(ratio / (natRatio ?? ratio))) < 0.15;
+  const fits = adapt || Math.abs(Math.log(ratio / (natRatio ?? ratio))) < 0.03;
   return (
     <div role="img" aria-label={label} className={`relative w-full overflow-hidden ${className}`} style={{ aspectRatio: adapt && natRatio ? `${natRatio}` : `${width} / ${height}`, background: "#F2F1EF" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}

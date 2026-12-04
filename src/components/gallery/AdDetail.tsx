@@ -22,7 +22,7 @@ import { getPeriodMetrics, PERIODS } from "@/lib/db/periods";
 import { dailySeries, rates, sumPoints, totalsByAd } from "@/lib/analytics/aggregate";
 import { assessFatigue } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
-import { getChecks, periodFor } from "@/lib/db/repo";
+import { periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtDate, fmtLaunch, fmtMoney, fmtPct } from "@/lib/format";
 import { MAX_POINTS, type Criterion } from "@/lib/scorecard/score";
@@ -32,7 +32,9 @@ import { Loadable } from "@/components/ui/loadable";
 import { getDb } from "@/db";
 import { eq } from "drizzle-orm";
 import { ads } from "@/db/schema";
+import { loadChecks } from "@/lib/scorecard/load";
 import { MapToDam } from "@/components/gallery/MapToDam";
+import { DeleteAd } from "@/components/gallery/DeleteAd";
 import { adPath, carriedQuery, crumbs, type Origin } from "@/lib/ads/origin";
 import { listAdCopy, listCampaignNames } from "@/lib/db/dam";
 import { copyPlatformKey, stripSize } from "@/lib/import/copy";
@@ -89,8 +91,9 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   const t = sumPoints(points);
   const r = rates(t);
   const fatigue = assessFatigue(ad, points, ws.asOf);
-  const checks = await getChecks(ws.db, periodFor(ws.today));
+  const { assess, merged: checks } = await loadChecks(ws.db, ws.ads, periodFor(ws.today));
   const card = scoreAll(ws.ads, totalsByAd(ws.daily), ws.benchmarks, checks, ws.today, ws.gate).get(name);
+  const notes = assess[name] ?? {};
   const siblings = ws.ads.filter((a) => a.conceptKey === ad.conceptKey && a.name !== name);
   const placement = allPlacements().find((p) => p.key === ad.placement);
   const tag = ad.content ? (await listContentTags()).find((c) => c.id === ad.content!.id) : undefined;
@@ -151,6 +154,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
           <CanEdit><StatusControl name={ad.name} status={ad.status} /></CanEdit>
           {ad.tags.source === "dam-sheet" && <CanEdit><MapToDam adName={ad.name} review={false} linkOnly /></CanEdit>}
           {fromReport && !ad.tags.damMissing && <CanEdit><MapToDam adName={ad.name} review={false} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>}
+          <CanEdit><DeleteAd name={ad.name} /></CanEdit>
         </div>
       </header>
 
@@ -216,7 +220,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
                     return (
                       <li key={k} className="flex items-center gap-2">
                         {v === null ? <span aria-hidden className="w-4 text-center text-brand-neutral-550">—</span> : v ? <CircleCheck aria-hidden className="size-4 text-brand-green-600" /> : <CircleX aria-hidden className="size-4 text-brand-red-500" />}
-                        <span className="flex-1">{label}</span>
+                        <span className="flex-1">{label}{(notes as Record<string, { reason: string; source: string } | undefined>)[k] && <span className="block text-xs text-brand-neutral-650">{(notes as Record<string, { source: string }>)[k].source === "ai" ? "Rated by AI" : "From the DAM"}: {(notes as Record<string, { reason: string }>)[k].reason}</span>}</span>
                         <span className="text-xs tabular-nums text-brand-neutral-650">{v === null ? "n/a" : `${v ? MAX_POINTS[k] : 0}/${MAX_POINTS[k]}`}</span>
                       </li>
                     );

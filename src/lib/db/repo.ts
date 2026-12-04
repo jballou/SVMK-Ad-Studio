@@ -1,3 +1,4 @@
+import { notDeleted } from "./live";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
@@ -21,7 +22,8 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     .from(t.ads)
     .innerJoin(t.creatives, eq(t.ads.creativeId, t.creatives.id))
     .innerJoin(t.concepts, eq(t.creatives.conceptId, t.concepts.id))
-    .leftJoin(t.templates, eq(t.ads.templateId, t.templates.id));
+    .leftJoin(t.templates, eq(t.ads.templateId, t.templates.id))
+    .where(notDeleted);
   return rows.map(({ ad, creative, concept, template }) => ({
     id: ad.name,
     name: ad.name,
@@ -74,6 +76,7 @@ export async function getTotals(db: Db): Promise<Record<string, Totals>> {
     })
     .from(t.metricsDaily)
     .innerJoin(t.ads, eq(t.metricsDaily.adId, t.ads.id))
+    .where(notDeleted)
     .groupBy(t.ads.name);
   return Object.fromEntries(rows.map(({ name, ...totals }) => [name, totals]));
 }
@@ -95,6 +98,7 @@ export async function getRawInputs(db: Db): Promise<Record<string, RawInputs>> {
     })
     .from(t.metricsDaily)
     .innerJoin(t.ads, eq(t.metricsDaily.adId, t.ads.id))
+    .where(notDeleted)
     .groupBy(t.ads.name);
   return Object.fromEntries(rows.map(({ name, ...raw }) => [name, raw]));
 }
@@ -177,24 +181,40 @@ export async function getBenchmarks(db: Db): Promise<Benchmark[]> {
   return rows.map((b) => ({ platform: b.platform, funnel: b.funnel, metric: b.metric as Benchmark["metric"], value: b.value, direction: b.direction, tier: b.tier, source: b.source ?? undefined }));
 }
 
+/** What people have ticked or unticked (inferred answers are kept apart, under `_auto`). */
 export async function getChecks(db: Db, period: string): Promise<Record<string, ManualChecks>> {
   const rows = await db
     .select({ name: t.ads.name, checks: t.scorecards.checks })
     .from(t.scorecards)
     .innerJoin(t.ads, eq(t.scorecards.adId, t.ads.id))
-    .where(eq(t.scorecards.period, period));
-  return Object.fromEntries(rows.map((r) => [r.name, r.checks as ManualChecks]));
+    .where(and(eq(t.scorecards.period, period), notDeleted));
+  return Object.fromEntries(rows.map((r) => { const { _auto, ...human } = r.checks as Record<string, unknown>; void _auto; return [r.name, human as ManualChecks]; }));
 }
 
-export async function saveChecks(db: Db, name: string, period: string, checks: ManualChecks): Promise<boolean> {
+/** The AI's answers for an ad's landing page, CTA and ICP criteria. */
+export async function getAiAssessments(db: Db, period: string): Promise<Record<string, import("@/lib/scorecard/infer").Assessments>> {
+  const rows = await db
+    .select({ name: t.ads.name, checks: t.scorecards.checks })
+    .from(t.scorecards)
+    .innerJoin(t.ads, eq(t.scorecards.adId, t.ads.id))
+    .where(and(eq(t.scorecards.period, period), notDeleted));
+  return Object.fromEntries(rows.map((r) => [r.name, ((r.checks as Record<string, unknown>)._auto ?? {}) as import("@/lib/scorecard/infer").Assessments]));
+}
+
+async function mergeIntoChecks(db: Db, name: string, period: string, patch: (cur: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> {
   const [ad] = await db.select({ id: t.ads.id }).from(t.ads).where(eq(t.ads.name, name));
   if (!ad) return false;
-  await db
-    .insert(t.scorecards)
-    .values({ adId: ad.id, period, checks })
-    .onConflictDoUpdate({ target: [t.scorecards.adId, t.scorecards.period], set: { checks } });
+  const [row] = await db.select({ checks: t.scorecards.checks }).from(t.scorecards).where(and(eq(t.scorecards.adId, ad.id), eq(t.scorecards.period, period)));
+  const checks = patch((row?.checks ?? {}) as Record<string, unknown>) as Record<string, boolean | null>;
+  await db.insert(t.scorecards).values({ adId: ad.id, period, checks }).onConflictDoUpdate({ target: [t.scorecards.adId, t.scorecards.period], set: { checks } });
   return true;
 }
+
+/** A person's answer. Only the criteria sent change; the rest, and the AI's notes, stay. */
+export const saveChecks = (db: Db, name: string, period: string, checks: ManualChecks) => mergeIntoChecks(db, name, period, (cur) => ({ ...cur, ...checks }));
+
+export const saveAiAssessments = (db: Db, name: string, period: string, auto: import("@/lib/scorecard/infer").Assessments) =>
+  mergeIntoChecks(db, name, period, (cur) => ({ ...cur, _auto: { ...((cur._auto as object) ?? {}), ...auto } }));
 
 /** Calendar quarter label, e.g. 2026-Q4. */
 export function periodFor(isoDate: string): string {
@@ -209,14 +229,19 @@ export interface DailyPoint {
   impressions: number;
   clicks: number;
   conversions: number;
+  videoStarts?: number | null;
+  videoCompletions?: number | null;
+  /** Typed conversion counts (`c_<key>`) and anything else a report broke out. */
+  extra?: Record<string, number> | null;
 }
 
 /** Every daily metric row (the dummy dataset is a few thousand rows). */
 export async function getDailyMetrics(db: Db): Promise<DailyPoint[]> {
   const rows = await db
-    .select({ adName: t.ads.name, day: t.metricsDaily.day, spend: t.metricsDaily.spend, impressions: t.metricsDaily.impressions, clicks: t.metricsDaily.clicks, conversions: t.metricsDaily.conversions })
+    .select({ adName: t.ads.name, day: t.metricsDaily.day, spend: t.metricsDaily.spend, impressions: t.metricsDaily.impressions, clicks: t.metricsDaily.clicks, conversions: t.metricsDaily.conversions, videoStarts: t.metricsDaily.videoStarts, videoCompletions: t.metricsDaily.videoCompletions, extra: t.metricsDaily.extra })
     .from(t.metricsDaily)
     .innerJoin(t.ads, eq(t.metricsDaily.adId, t.ads.id))
+    .where(notDeleted)
     .orderBy(t.metricsDaily.day);
   return rows;
 }

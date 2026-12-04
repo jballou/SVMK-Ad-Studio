@@ -29,7 +29,32 @@ import { getAsset, getPreset } from "@/lib/imagery/library";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
+const uniqueBy = <T,>(rows: T[]) => { const seen = new Set<string>(); return rows.filter((r) => { const k = JSON.stringify(r); return !seen.has(k) && !!seen.add(k); }); };
+
 const statusInput = z.object({ name: z.string().min(1), status: z.enum(["draft", "live", "paused", "retired"]) });
+
+/** Deletes an ad from Ad Studio: it is hidden from the gallery and reports, and its Status in the DAM becomes "Deleted" so a Reload doesn't bring it back.
+ * Its rows and every number from the original reports stay in the database; they are only left out of what the app shows. */
+export async function deleteAdAction(name: unknown): Promise<{ ok: boolean; error?: string; marked?: string[]; notMarked?: string[] }> {
+  const me = await guard("contributor", "Deleted an ad", typeof name === "string" ? name : undefined);
+  const n = z.string().min(1).parse(name);
+  const { eq, sql } = await import("drizzle-orm");
+  const t = await import("@/db/schema");
+  const db = await getDb();
+  const [ad] = await db.select({ id: t.ads.id }).from(t.ads).where(eq(t.ads.name, n));
+  if (!ad) return { ok: false, error: "That ad is already gone." };
+  await db.update(t.ads).set({ tags: sql`${t.ads.tags} || ${JSON.stringify({ deleted: true, deletedAt: new Date().toISOString(), deletedBy: me.email })}::jsonb` }).where(eq(t.ads.id, ad.id));
+  const marked: string[] = [], notMarked: string[] = [];
+  try {
+    const { listDams } = await import("@/lib/dams/repo");
+    const { markDamAdDeleted } = await import("@/lib/google/sheets");
+    for (const d of await listDams()) {
+      try { const r = await markDamAdDeleted(d.id, n); if (r === "marked") marked.push(d.name); else notMarked.push(d.name); } catch { notMarked.push(d.name); }
+    }
+  } catch { /* the ad is already hidden; the sheet marking is best effort */ }
+  revalidatePath("/", "layout");
+  return { ok: true, marked, notMarked };
+}
 
 export async function updateAdStatus(input: unknown): Promise<{ ok: boolean }> {
   await guard("contributor", "Update ad status");
@@ -49,6 +74,29 @@ const checksInput = z.object({
     icpMatch: z.boolean().optional(),
   }),
 });
+
+/** Has the AI rate the landing page, CTA and ICP criteria for these ads (a few at a time). A person's own answers are never replaced. */
+export async function rateAdsAction(names: unknown): Promise<{ ok: boolean; rated: string[]; skipped: string[]; error?: string }> {
+  await guard("contributor", "Rated ads with AI");
+  const list = z.array(z.string().min(1)).max(8).parse(names);
+  const { assessConfigured, rateAd } = await import("@/lib/scorecard/assess-ai");
+  if (!assessConfigured()) return { ok: false, rated: [], skipped: list, error: "AI rating needs GOOGLE_GENERATIVE_AI_API_KEY." };
+  const { loadWorkspace } = await import("@/lib/db/workspace");
+  const { saveAiAssessments } = await import("@/lib/db/repo");
+  const ws = await loadWorkspace();
+  const rated: string[] = [], skipped: string[] = [];
+  for (const name of list) {
+    const ad = ws.ads.find((a) => a.name === name);
+    if (!ad) { skipped.push(name); continue; }
+    try {
+      const a = await rateAd(await getDb(), ad);
+      if (a) { await saveAiAssessments(await getDb(), name, periodFor(today()), a); rated.push(name); } else skipped.push(name);
+    } catch (e) { console.error("rate failed", name, e); skipped.push(name); }
+  }
+  revalidatePath("/scorecards");
+  revalidatePath("/gallery", "layout");
+  return { ok: true, rated, skipped };
+}
 
 export async function saveManualChecks(input: unknown): Promise<{ ok: boolean }> {
   await guard("contributor", "Save manual checks");
@@ -560,7 +608,9 @@ export async function syncDamSheetAction() {
     const seen = new Set<string>();
     const sheet = {
       ads: sheets.flatMap((x) => x.ads).filter((a) => !seen.has(a.name) && !!seen.add(a.name)),
-      skipped: sheets.flatMap((x) => x.skipped), index: sheets.flatMap((x) => x.index), copy: sheets.flatMap((x) => x.copy),
+      skipped: sheets.flatMap((x) => x.skipped),
+      // Near-identical DAMs repeat the same rows; keep one of each.
+      index: uniqueBy(sheets.flatMap((x) => x.index)), copy: uniqueBy(sheets.flatMap((x) => x.copy)),
     };
     const db = await getDb();
     let created = 0, updated = 0, pictures = 0;

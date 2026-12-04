@@ -1,3 +1,4 @@
+import { notDeleted } from "./live";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
@@ -13,6 +14,7 @@ export async function getPeriodMetrics(db: Db): Promise<PeriodPoint[]> {
     .select({ adName: t.ads.name, platform: t.ads.platform, period: t.metricsPeriod.period, day: t.metricsPeriod.day, spend: t.metricsPeriod.spend, impressions: t.metricsPeriod.impressions, clicks: t.metricsPeriod.clicks, conversions: t.metricsPeriod.conversions })
     .from(t.metricsPeriod)
     .innerJoin(t.ads, eq(t.metricsPeriod.adId, t.ads.id))
+    .where(notDeleted)
     .orderBy(t.metricsPeriod.day);
   return rows as PeriodPoint[];
 }

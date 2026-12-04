@@ -110,3 +110,26 @@ export async function appendDamRows(rows: DamRowInput[], sheetId: string): Promi
     throw e;
   }
 }
+
+/** Sets Status to "Deleted" on the rows of an ad in one DAM. "denied" when Ad Studio can't edit that sheet. */
+export async function markDamAdDeleted(sheetId: string, fileName: string): Promise<"marked" | "notfound" | "denied"> {
+  const c = await client();
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values`;
+  const letter = (i: number) => String.fromCharCode(65 + i);
+  try {
+    const head = await c.request<{ values?: string[][] }>({ url: `${base}/${encodeURIComponent("'Ad Repository'!A1:T1")}` });
+    const header = (head.data.values?.[0] ?? []).map((h) => h.trim().toLowerCase());
+    const [nameAt, statusAt] = [header.indexOf("file name"), header.indexOf("status")];
+    if (nameAt < 0 || statusAt < 0) return "notfound";
+    const col = await c.request<{ values?: string[][] }>({ url: `${base}/${encodeURIComponent(`'Ad Repository'!${letter(nameAt)}2:${letter(nameAt)}5000`)}` });
+    const want = fileName.trim().toLowerCase();
+    const rows = (col.data.values ?? []).flatMap((r, i) => ((r[0] ?? "").trim().toLowerCase() === want ? [i + 2] : []));
+    if (!rows.length) return "notfound";
+    await c.request({ url: `${base}:batchUpdate`, method: "POST", data: { valueInputOption: "USER_ENTERED", data: rows.map((n) => ({ range: `'Ad Repository'!${letter(statusAt)}${n}`, values: [["Deleted"]] })) } });
+    return "marked";
+  } catch (e) {
+    const status = (e as { response?: { status?: number } }).response?.status;
+    if (status === 403 || status === 404) return "denied";
+    throw e;
+  }
+}

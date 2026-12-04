@@ -4,7 +4,8 @@ import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { Scorecards } from "@/components/scorecards/Scorecards";
 import { PageHeader } from "@/components/ui/primitives";
 import { totalsByAd } from "@/lib/analytics/aggregate";
-import { getChecks, periodFor } from "@/lib/db/repo";
+import { loadChecks } from "@/lib/scorecard/load";
+import { periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { NoData, noDataReason } from "@/components/ui/no-data";
 import { Loadable } from "@/components/ui/loadable";
@@ -18,8 +19,8 @@ async function Content() {
   const empty = noDataReason(ws);
   if (empty) return <NoData reason={empty} />;
   const period = periodFor(ws.today);
-  const checks = await getChecks(ws.db, period);
-  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Scorecards ads={ws.ads} benchmarks={ws.benchmarks} totals={Object.fromEntries(totalsByAd(ws.daily))} checks={checks} today={ws.today} gate={ws.gate} period={period} /></>;
+  const { human, assess } = await loadChecks(ws.db, ws.ads, period);
+  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Scorecards ads={ws.ads} benchmarks={ws.benchmarks} totals={Object.fromEntries(totalsByAd(ws.daily))} checks={human} assess={assess} today={ws.today} gate={ws.gate} period={period} /></>;
 }
 
 export default function ScorecardsPage() {

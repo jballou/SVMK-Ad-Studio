@@ -121,7 +121,10 @@ describe("checks", () => {
     const n = live().name;
     expect(await saveChecks(db, n, "2026-Q4", { campaignActive: true })).toBe(true);
     await saveChecks(db, n, "2026-Q4", { campaignActive: true, ctaMatch: true });
-    expect((await getChecks(db, "2026-Q4"))[n]).toEqual({ campaignActive: true, ctaMatch: true });
+    expect((await getChecks(db, "2026-Q4"))[n]).toMatchObject({ campaignActive: true, ctaMatch: true });
+    // Saving one criterion keeps the others.
+    await saveChecks(db, n, "2026-Q4", { ctaMatch: false });
+    expect((await getChecks(db, "2026-Q4"))[n]).toMatchObject({ campaignActive: true, ctaMatch: false });
     expect(await getChecks(db, "2026-Q3")).toEqual({});
     expect(await saveChecks(db, "nope_1x1", "2026-Q4", {})).toBe(false);
   });

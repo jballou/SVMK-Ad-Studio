@@ -1,4 +1,5 @@
 // Writes what the DAM sheet importer reads, and reads back the campaign calendar and landing pages.
+import { notDeleted } from "./live";
 import { and, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
@@ -96,7 +97,7 @@ export type CampaignPlanRow = typeof t.campaignPlans.$inferSelect;
 
 export const listLandingPages = (db: Db) => db.select().from(t.landingPages).orderBy(t.landingPages.url);
 export const listCampaignPlans = (db: Db) => db.select().from(t.campaignPlans).orderBy(t.campaignPlans.id);
-export const countAds = async (db: Db) => (await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(eq(t.ads.isSample, false)))[0].n;
+export const countAds = async (db: Db) => (await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(and(eq(t.ads.isSample, false), notDeleted)))[0].n;
 
 export interface Coverage { platform: string; planned: number; actual: number }
 
@@ -285,7 +286,7 @@ export async function detectFileTypes(db: Db, lookup: (ids: string[]) => Promise
 const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, seconds: sql<number | null>`nullif(${t.ads.tags}->>'seconds', '')::int`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, linked: sql<string | null>`${t.ads.tags}->>'damLinked'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
 
 async function loadForMatching(db: Db) {
-  return db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId)).where(eq(t.ads.isSample, false));
+  return db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId)).where(and(eq(t.ads.isSample, false), notDeleted));
 }
 type MatchRow = Awaited<ReturnType<typeof loadForMatching>>[number];
 
@@ -346,7 +347,7 @@ export async function searchDamAds(db: Db, q: string, limit = 20): Promise<DamCh
   const term = q.trim();
   if (term.length < 2) return [];
   const rows = await db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId))
-    .where(and(eq(t.ads.isSample, false), sql`${t.ads.tags}->>'source' = 'dam-sheet'`, like(t.ads.name, `%${term.replace(/[%_\\]/g, "\\$&")}%`))).orderBy(t.ads.name).limit(limit);
+    .where(and(eq(t.ads.isSample, false), notDeleted, sql`${t.ads.tags}->>'source' = 'dam-sheet'`, like(t.ads.name, `%${term.replace(/[%_\\]/g, "\\$&")}%`))).orderBy(t.ads.name).limit(limit);
   return rows.map((r) => choice(r));
 }
 

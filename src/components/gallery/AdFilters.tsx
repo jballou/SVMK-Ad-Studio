@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronsDown, ChevronsUp, Search, X } from "lucide-react";
 import { MEDIA, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { distinct, filterAds, sortAds } from "@/lib/ads/query";
 import { STATUSES, type AdRecord, type AdStatus, type SortKey } from "@/lib/ads/types";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
 
-export interface AdStat { impressions: number; ctr?: number; spend?: number; conversions?: number }
+export interface AdStat { impressions: number; ctr?: number; spend?: number; clicks?: number; conversions?: number }
 
 export const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] = [
   { value: "launched", label: "Newest launch" },
@@ -60,14 +60,20 @@ export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads:
   const { f, set, active, clear } = filters;
   const label = "block text-xs font-medium text-brand-neutral-650";
   const sel = `${selectCls} mt-2 block w-full`;
+  const [open, setOpen] = useState(true);
   const topics = useMemo(() => distinct(ads, (a) => (a.content ? [a.content.topic] : [])), [ads]);
   const types = useMemo(() => distinct(ads, (a) => (a.content?.type ? [a.content.type] : [])), [ads]);
   return (
     <div className="sticky top-0 z-30 flex flex-wrap items-start gap-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[calc(100%+32px)] before:bg-gradient-to-b before:from-paper before:from-[calc(100%-32px)] before:to-transparent">
       <div className="min-w-0 flex-1 basis-[32rem] space-y-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
         <label className="sr-only" htmlFor="ad-search">Search ads</label>
-        <span className="relative block"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept or keyword" className="h-12 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>
-        <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-4">
+        <div className="flex items-center gap-2">
+          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept or keyword" className="h-12 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ad-filter-grid" className="btn btn-md btn-secondary shrink-0">
+            {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : active ? "Filters on" : "Filters"}
+          </button>
+        </div>
+        <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} grid-cols-2 items-end gap-4 sm:grid-cols-4`}>
           <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
           {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={sel}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
           <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>

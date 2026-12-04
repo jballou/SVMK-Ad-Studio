@@ -17,25 +17,42 @@ import { fmtCompact, fmtDate, fmtLaunch, fmtMoney, fmtPct } from "@/lib/format";
 
 export type { AdStat };
 
-/** The numbers on a card, each with its own icon and a hover label. */
+/** Grid card numbers: spend, sizes and impressions in one line, then CTR and conversions as the two headline figures. */
 function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
-  const items = [
-    { Icon: Eye, label: "Impressions", value: stat ? fmtCompact(stat.impressions) : "—" },
-    { Icon: MousePointerClick, label: "Click-through rate (CTR)", value: fmtPct(stat?.ctr) },
+  const cpc = stat?.spend !== undefined && stat.clicks ? stat.spend / stat.clicks : undefined;
+  const cpa = stat?.spend !== undefined && stat.conversions ? stat.spend / stat.conversions : undefined;
+  const sizes = resizes + 1;
+  const line = [
     { Icon: Banknote, label: "Spend", value: stat?.spend === undefined ? "—" : fmtMoney(stat.spend) },
-    { Icon: Form, label: "Conversions (MQL)", value: stat?.conversions === undefined ? "—" : fmtCompact(stat.conversions) },
-    { Icon: ImageUpscale, label: resizes === 1 ? "1 other size of this ad" : `${resizes} other sizes of this ad`, value: String(resizes) },
+    { Icon: ImageUpscale, label: resizes === 1 ? "1 other size of this ad" : `${resizes} other sizes of this ad`, value: `${sizes} ${sizes === 1 ? "size" : "sizes"}` },
+    { Icon: Eye, label: "Impressions", value: stat ? `${fmtCompact(stat.impressions)} impr.` : "—" },
   ];
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-brand-neutral-750">
-      {items.map(({ Icon, label, value }) => (
-        <li key={label}><Tip label={label}><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 text-brand-neutral-650" /><span className="tabular-nums"><span className="sr-only">{label}: </span>{value}</span></span></Tip></li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-0 text-xs text-brand-neutral-750">
+        {line.map(({ Icon, label, value }) => (
+          <li key={label}><Tip label={label}><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 text-brand-neutral-650" /><span className="tabular-nums"><span className="sr-only">{label}: </span>{value}</span></span></Tip></li>
+        ))}
+      </ul>
+      <dl className="grid grid-cols-2 gap-4">
+        <div>
+          <dt className="flex items-center gap-2 text-xs uppercase text-brand-neutral-650"><MousePointerClick aria-hidden className="size-4" />CTR</dt>
+          <dd className="m-0 text-2xl font-semibold tabular-nums text-brand-neutral-900">{fmtPct(stat?.ctr)}</dd>
+          <dd className="m-0 text-xs text-brand-neutral-650">{cpc === undefined ? "No clicks yet" : `${fmtMoney(cpc, 2)} per click`}</dd>
+        </div>
+        <div>
+          <dt className="flex items-center gap-2 text-xs uppercase text-brand-neutral-650"><Form aria-hidden className="size-4" />Conversions</dt>
+          <dd className="m-0 text-2xl font-semibold tabular-nums text-brand-neutral-900">{stat?.conversions === undefined ? "—" : fmtCompact(stat.conversions)}</dd>
+          <dd className="m-0 text-xs text-brand-neutral-650">{cpa === undefined ? "No conversions yet" : `${fmtMoney(cpa)} each`}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 
 const PAGE = 48;
+/** `2026-08-14` as `Aug '26`. */
+const shortMonth = (iso: string) => `${fmtDate(iso, { month: "short" })} '${iso.slice(2, 4)}`;
 function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
   const tags = [...ad.tags.persona, ad.tags.funnel, ad.tags.offer, ...(ad.tags.geo ?? [])].filter(Boolean) as string[];
   return (
@@ -88,18 +105,21 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
       {shown.length === 0 && <EmptyState title="No ads match these filters" body="Try removing a filter or searching for a different concept." action={<Button variant="outline" onClick={clear}>Clear filters</Button>} />}
 
       {view === "grid" && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((ad) => (
             <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card()}`}>
-              <div className="relative flex h-56 items-center justify-center rounded-tight bg-brand-neutral-100 p-4">
+              <div className="relative flex h-56 items-center justify-center p-4">
                 <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={href(ad.name)} height={192} zoomable anchored /></div>
               </div>
               <div className="min-w-0 space-y-2">
-                <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2">
+                  <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
+                  <span className="inline-flex shrink-0 items-center gap-2 rounded-round bg-brand-neutral-100 px-4 py-0 text-xs font-semibold text-brand-neutral-750"><FormatIcon ad={ad} />{formatKind(ad)}</span>
+                </div>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ad.width}×{ad.height}</span></p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
-              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
             </li>
           ))}
         </ul>

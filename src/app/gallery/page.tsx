@@ -35,7 +35,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     return <><ViewTabs view="campaigns" /><CampaignGallery groups={groupByCampaign(index, ws.ads)} /></>;
   }
   const stats: Record<string, AdStat> = {};
-  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, conversions: t.conversions };
+  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
   return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery initial={ws.ads} stats={stats} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 

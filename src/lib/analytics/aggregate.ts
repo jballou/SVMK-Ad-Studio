@@ -9,6 +9,9 @@ export interface DailyPoint {
   impressions: number;
   clicks: number;
   conversions: number;
+  videoStarts?: number | null;
+  videoCompletions?: number | null;
+  extra?: Record<string, number> | null;
 }
 
 export const ZERO: Totals = { spend: 0, impressions: 0, clicks: 0, conversions: 0 };

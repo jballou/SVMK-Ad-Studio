@@ -114,6 +114,8 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
   const byName = new Map<string, DamAd>();
   const skipped: Skipped[] = [];
   for (const r of rows) {
+    // An ad deleted in Ad Studio is marked Deleted in the sheet, and stays out.
+    if (get(r, "Status").trim().toLowerCase() === "deleted") continue;
     const fileName = get(r, "File Name");
     const adNameCell = get(r, "Ad Name").replace(/\s+/g, "");
     // Nothing is skipped for a missing piece: the creative falls back to the ad name or file name.

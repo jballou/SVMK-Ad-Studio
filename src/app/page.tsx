@@ -14,7 +14,8 @@ import { derive } from "@/lib/metrics/csv";
 import { inRange, performanceIndex, rates, shiftDate, totalsByAd, weeklySeries } from "@/lib/analytics/aggregate";
 import { fatigueReport } from "@/lib/analytics/fatigue";
 import { scoreAll } from "@/lib/analytics/scorecards";
-import { getChecks, periodFor } from "@/lib/db/repo";
+import { periodFor } from "@/lib/db/repo";
+import { loadChecks } from "@/lib/scorecard/load";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { NoData, noDataReason } from "@/components/ui/no-data";
 import { fmtDate, fmtMoney, fmtPct } from "@/lib/format";
@@ -33,7 +34,7 @@ async function Content() {
   if (empty) return <><PageHeader title="Dashboard" /><NoData reason={empty} /></>;
   const { ads, daily, pointsByAd, benchmarks, today, asOf, adsByName } = ws;
   const totals = totalsByAd(daily);
-  const checks = await getChecks(ws.db, periodFor(today));
+  const { merged: checks } = await loadChecks(ws.db, ws.ads, periodFor(today));
   const cards = scoreAll(ads, totals, benchmarks, checks, today, ws.gate);
 
   const live = ads.filter((a) => a.status === "live");

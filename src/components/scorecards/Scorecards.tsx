@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
-import { saveManualChecks } from "@/app/actions";
+import { rateAdsAction, saveManualChecks } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { mergeChecks, type Assessments } from "@/lib/scorecard/infer";
+import { useCanEdit } from "@/components/auth/me";
 import { UploadPerformance } from "./UploadPerformance";
 import { AdThumb } from "@/components/ads/AdThumb";
 import { BandChip, PlatformBadge, StatusChip, UnscoredChip } from "@/components/ads/badges";
@@ -32,13 +35,21 @@ const markLabel = (v: boolean | null) => (v === null ? "not applicable" : v ? "m
 const PAGE = 12;
 const sel = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm";
 
+/** Where a manual criterion's answer came from, in a line under it. */
+function noteFor(human: boolean | undefined, auto?: Assessments[ManualCriterion]): string {
+  if (!auto) return "";
+  const by = auto.source === "ai" ? "AI" : "the DAM";
+  if (human !== undefined && human !== auto.value) return `Changed by a person. ${by === "AI" ? "The AI" : "The DAM"} said ${auto.value ? "yes" : "no"}: ${auto.reason}`;
+  return `${auto.source === "ai" ? "Rated by AI" : "From the DAM"}: ${auto.reason}`;
+}
+
 function Mark({ result }: { result: boolean | null }) {
   if (result === null) return <span aria-hidden>—</span>;
   const Icon = result ? CircleCheck : CircleX;
   return <Icon aria-hidden className={`size-4 shrink-0 ${result ? "text-brand-green-600" : "text-brand-red-500"}`} />;
 }
 
-export function Scorecards({ ads, benchmarks, totals, checks, today, gate, period }: { ads: AdRecord[]; benchmarks: Benchmark[]; totals: Record<string, Totals>; checks: Record<string, ManualChecks>; today: string; gate: LearningGate; period: string }) {
+export function Scorecards({ ads, benchmarks, totals, checks, assess, today, gate, period }: { ads: AdRecord[]; benchmarks: Benchmark[]; totals: Record<string, Totals>; checks: Record<string, ManualChecks>; assess: Record<string, Assessments>; today: string; gate: LearningGate; period: string }) {
   const [manual, setManual] = useState<Record<string, ManualChecks>>(checks);
   const [msg, setMsg] = useState("");
   const [platform, setPlatform] = useState("");
@@ -46,13 +57,18 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
   const [band, setBand] = useState("");
   const [sort, setSort] = useState("score-asc");
   const [limit, setLimit] = useState(PAGE);
+  const router = useRouter();
+  const canEdit = useCanEdit();
+  const [rating, setRating] = useState("");
+  const [tried, setTried] = useState<Set<string>>(new Set());
+  const effective = (name: string) => mergeChecks(manual[name] ?? {}, assess[name] ?? {});
 
   const toggle = async (name: string, k: ManualCriterion) => {
     const prev = manual[name] ?? {};
-    const next = { ...prev, [k]: !prev[k] };
+    const next = { ...prev, [k]: !effective(name)[k] };
     setManual((m) => ({ ...m, [name]: next }));
     try {
-      const res = await saveManualChecks({ name, checks: next });
+      const res = await saveManualChecks({ name, checks: { [k]: next[k] } });
       if (!res.ok) throw new Error("not found");
     } catch {
       setManual((m) => ({ ...m, [name]: prev }));
@@ -66,9 +82,9 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
     for (const a of launched) groups.set(`${a.platform}|${a.tags.funnel}`, [...(groups.get(`${a.platform}|${a.tags.funnel}`) ?? []), a]);
     return launched.map((ad) => {
       const peers = (groups.get(`${ad.platform}|${ad.tags.funnel}`) ?? []).filter((p) => p.id !== ad.id).map((p) => ({ ad: p, totals: totals[p.name] }));
-      return { ad, card: buildScorecard({ ad, totals: totals[ad.name], benchmarks, manual: manual[ad.name] ?? {}, peers, today, gate }) as Scorecard };
+      return { ad, card: buildScorecard({ ad, totals: totals[ad.name], benchmarks, manual: effective(ad.name), peers, today, gate }) as Scorecard };
     });
-  }, [ads, totals, manual, benchmarks, today, gate]);
+  }, [ads, totals, manual, assess, benchmarks, today, gate]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const inScope = cards.filter((c) => (!platform || c.ad.platform === platform) && (!status || c.ad.status === status));
   const counts = new Map<string, number>();
@@ -108,6 +124,29 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
         <UploadPerformance />
       </div>
       {msg && <p className="text-sm" role="status">{msg}</p>}
+      {canEdit && (() => {
+        const todo = inScope.filter((c) => !tried.has(c.ad.name) && assess[c.ad.name]?.landingPageClear === undefined && assess[c.ad.name]?.ctaMatch === undefined && assess[c.ad.name]?.icpMatch === undefined).map((c) => c.ad.name);
+        const run = async () => {
+          const queue = [...todo];
+          let done = 0, skipped = 0;
+          while (queue.length) {
+            const batch = queue.splice(0, 4);
+            setRating(`Rating ${done + skipped + 1}–${done + skipped + batch.length} of ${todo.length}…`);
+            const r = await rateAdsAction(batch).catch(() => ({ ok: false, rated: [] as string[], skipped: batch, error: "The AI didn't respond." }));
+            if (!r.ok) { setRating(r.error ?? "Couldn't rate."); setTried((t) => new Set([...t, ...batch])); router.refresh(); return; }
+            done += r.rated.length; skipped += r.skipped.length;
+            setTried((t) => new Set([...t, ...batch]));
+          }
+          setRating(`Rated ${done} ${done === 1 ? "ad" : "ads"}${skipped ? `; ${skipped} had no copy or landing page to go on` : ""}. Tick or untick any box to correct it.`);
+          router.refresh();
+        };
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+            <p className="text-sm text-brand-neutral-650" role="status">{rating || "Campaign comes from the DAM. The AI rates landing page, CTA and ICP from each ad's copy, landing page and targeting. Anything you tick or untick overrides it."}</p>
+            <Button variant="outline" onClick={run} disabled={!todo.length || (!!rating && rating.endsWith("…"))}>Rate {todo.length || ""} unrated with AI</Button>
+          </div>
+        );
+      })()}
 
       <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
         <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{platformKeys().map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}</select></label>
@@ -135,14 +174,18 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
             <ul className="space-y-0 text-sm">
               {CRITERIA.map((c) => {
                 const result = card.state === "scored" ? card.criteria[c.key] : null;
+                const note = c.manual ? noteFor(manual[ad.name]?.[c.key as ManualCriterion], assess[ad.name]?.[c.key as ManualCriterion]) : "";
                 return (
-                  <li key={c.key} className="flex items-center gap-2">
+                  <li key={c.key}>
+                    <div className="flex items-center gap-2">
                     {c.manual ? (
-                      <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={!!manual[ad.name]?.[c.key as ManualCriterion]} onChange={() => toggle(ad.name, c.key as ManualCriterion)} className="accent-brand-green-600" /><span>{c.label}</span></label>
+                      <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={!!effective(ad.name)[c.key as ManualCriterion]} onChange={() => toggle(ad.name, c.key as ManualCriterion)} className="accent-brand-green-600" /><span>{c.label}</span></label>
                     ) : <span className="flex-1 text-brand-neutral-800">{c.label}</span>}
                     {card.state === "scored" && (
                       <span className="flex w-20 items-center justify-end gap-2 text-xs tabular-nums text-brand-neutral-650"><Mark result={result} /><span className="sr-only">{markLabel(result)}</span>{result === null ? "" : `${result ? MAX_POINTS[c.key] : 0}/${MAX_POINTS[c.key]}`}</span>
                     )}
+                    </div>
+                    {note && <p className="ml-6 text-xs text-brand-neutral-650">{note}</p>}
                   </li>
                 );
               })}
