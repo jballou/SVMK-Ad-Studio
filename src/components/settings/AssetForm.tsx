@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, X } from "lucide-react";
+import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
 import { OPTIONS, adName, checkFields, checkFile, fileName, isCarousel, isVideo, type AssetFields, type AssetFile } from "@/lib/assets/naming";
@@ -38,6 +39,30 @@ function Select({ label, value, onChange, options }: { label: string; value: str
   );
 }
 
+const spin = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+
+/** Width and height as two number fields (number keypad on phones); the form keeps them as one "WxH" string, like the sheet. */
+function SizeFields({ size, onChange }: { size: string; onChange: (size: string) => void }) {
+  const wId = useId(), hId = useId();
+  const [w = "", h = ""] = size.toLowerCase().split("x");
+  const join = (nw: string, nh: string) => onChange(nw || nh ? `${nw}x${nh}` : "");
+  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 5);
+  return (
+    <fieldset className="space-y-2">
+      <legend className="block text-sm font-medium text-ink">Size<span className="ml-2 text-xs font-normal text-muted">Pixels</span></legend>
+      <div className="grid grid-cols-2 gap-4">
+        {([["W", "Width", wId, w, (v: string) => join(digits(v), h)], ["H", "Height", hId, h, (v: string) => join(w, digits(v))]] as const).map(([abbr, name, id, value, set]) => (
+          <label key={id} htmlFor={id} className="relative block">
+            <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-n-500">{abbr}</span>
+            <span className="sr-only">{name} in pixels</span>
+            <input id={id} type="number" inputMode="numeric" pattern="[0-9]*" min={1} step={1} value={value} onChange={(e) => set(e.target.value)} placeholder={abbr === "W" ? "1200" : "628"} className={`${control} pl-10 ${spin}`} />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /** Short lists read better as one row of choices than as a dropdown. */
 function Choice({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly string[] }) {
   return (
@@ -52,9 +77,9 @@ function Choice({ label, value, onChange, options }: { label: string; value: str
 }
 
 /** The Ad Repository tab as an intake form: answer top to bottom, add a row per file, and the file and ad names are built exactly as the sheet builds them. */
-export function AssetForm({ campaigns }: { campaigns: string[] }) {
+export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
   const router = useRouter();
-  const ids = { tag: useId(), name: useId(), campaign: useId(), list: useId() };
+  const ids = { tag: useId(), name: useId(), campaign: useId() };
   const [f, setF] = useState<AssetFields>(blank);
   const [files, setFiles] = useState<AssetFile[]>([emptyFile()]);
   const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[] }>({ working: false, errors: [] });
@@ -77,8 +102,7 @@ export function AssetForm({ campaigns }: { campaigns: string[] }) {
     <form onSubmit={submit} className="mx-auto max-w-2xl space-y-8">
       <Section title="Campaign">
         <Field label="Campaign" htmlFor={ids.campaign}>
-          <input id={ids.campaign} list={ids.list} value={f.campaign} onChange={(e) => set("campaign")(e.target.value)} placeholder="Pick an existing campaign or type a new one" className={control} />
-          <datalist id={ids.list}>{campaigns.map((c) => <option key={c} value={c} />)}</datalist>
+          <Combobox id={ids.campaign} value={f.campaign} onChange={set("campaign")} options={campaigns} placeholder="Search campaigns or type a new one" className={control} />
         </Field>
         <Choice label="Status" value={f.status} onChange={set("status")} options={OPTIONS.status} />
       </Section>
@@ -103,7 +127,7 @@ export function AssetForm({ campaigns }: { campaigns: string[] }) {
       </Section>
 
       <Section title="Files">
-        <p className="text-sm text-muted">One entry per size{carousel ? " and slide" : ""}. Sizes are in pixels, like 1200x628.</p>
+        <p className="text-sm text-muted">One entry per size{carousel ? " and slide" : ""}. Enter each size as width and height in pixels.</p>
         <div className="space-y-6">
           {files.map((file, i) => {
             const problems = ready ? checkFile(f, file).filter((p) => !(!file.size && p.startsWith("Size")) && !(!file.link && !file.size && p.startsWith("Add the Drive"))) : [];
@@ -113,7 +137,7 @@ export function AssetForm({ campaigns }: { campaigns: string[] }) {
                   {files.length > 1 && <button type="button" aria-label={`Remove file ${i + 1}`} onClick={() => setFiles((p) => p.filter((_, j) => j !== i))} className="btn btn-sm btn-ghost"><X aria-hidden /></button>}
                 </legend>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Size (pixels)"><input value={file.size} onChange={(e) => setFile(i, { size: e.target.value })} placeholder="1200x628" className={control} /></Field>
+                  <SizeFields size={file.size} onChange={(size) => setFile(i, { size })} />
                   {carousel && <Select label="Slide" value={file.slide ?? ""} onChange={(v) => setFile(i, { slide: v })} options={OPTIONS.slide} />}
                 </div>
                 <Field label="Drive link to the file"><input value={file.link} onChange={(e) => setFile(i, { link: e.target.value })} placeholder="https://drive.google.com/file/d/…" className={control} /></Field>

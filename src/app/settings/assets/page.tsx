@@ -3,13 +3,18 @@ import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { AssetForm } from "@/components/settings/AssetForm";
 import { loadWorkspace } from "@/lib/db/workspace";
+import { getDb } from "@/db";
+import { listCampaignOptions } from "@/lib/db/dam";
 
 export const metadata = { title: "Asset management · Ad Studio" };
 
 async function Content() {
   await connection();
   const ws = await loadWorkspace();
-  const campaigns = [...new Set(ws.ads.filter((a) => !a.isSample).map((a) => (a.campaign ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const known = await listCampaignOptions(ws.db ?? (await getDb()));
+  const seen = new Set(known.map((k) => k.value));
+  const extra = [...new Set(ws.ads.filter((a) => !a.isSample).map((a) => (a.campaign ?? "").trim()).filter((c) => c && !seen.has(c)))].map((value) => ({ value, tags: [] as string[] }));
+  const campaigns = [...known, ...extra].sort((a, b) => a.value.localeCompare(b.value));
   return (
     <Card title="New asset" description="The Ad Repository tab as a form. File and ad names are built exactly the way the sheet builds them, so nothing is typed twice.">
       <AssetForm campaigns={campaigns} />

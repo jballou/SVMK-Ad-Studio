@@ -366,6 +366,20 @@ export async function listCampaignNames(db: Db): Promise<string[]> {
   return rows.map((r) => r.campaign);
 }
 
+export interface CampaignOption { value: string; tags: string[] }
+
+/** Campaign Index names with their funnel stages and years, so a picker can offer them as filters. */
+export async function listCampaignOptions(db: Db): Promise<CampaignOption[]> {
+  const rows = await db.select({ campaign: t.campaignIndex.campaign, funnel: t.campaignIndex.funnel, year: t.campaignIndex.year }).from(t.campaignIndex).orderBy(t.campaignIndex.campaign);
+  const out = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const tags = out.get(r.campaign) ?? out.set(r.campaign, new Set()).get(r.campaign)!;
+    for (const f of (r.funnel ?? "").split(/[,/]/)) if (f.trim()) tags.add(f.trim() === f.trim().toLowerCase() ? f.trim().replace(/^./, (c) => c.toUpperCase()) : f.trim());
+    if (r.year?.trim()) tags.add(r.year.trim());
+  }
+  return [...out].map(([value, tags]) => ({ value, tags: [...tags] }));
+}
+
 /** Puts a report-created ad in one of the DAM's campaigns. Null on success, else what was wrong. */
 export async function setAdCampaign(db: Db, adName: string, campaign: string): Promise<string | null> {
   if (!(await listCampaignNames(db)).includes(campaign)) return "That campaign isn't in the DAM's Campaign Index.";
