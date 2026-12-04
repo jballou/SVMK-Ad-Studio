@@ -3,10 +3,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, X } from "lucide-react";
+import { DriveIcon } from "@/components/ads/DriveIcon";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { LaunchDatePicker } from "@/components/settings/LaunchDatePicker";
 import { createAssetsAction } from "@/app/actions";
-import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, fileName, hasLength, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
+import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, expandSlides, fileName, hasLength, slideCount, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
 const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand/30";
 const blank: AssetFields = { ssScs: "", icp: "", geo: "", platform: "", funnel: "", format: "", contentTag: "", creativeName: "", month: "", year: String(new Date().getFullYear()), campaign: "", status: "Live" };
@@ -16,10 +17,10 @@ const emptyFile = (): AssetFile => ({ size: "", link: "" });
 const row = "grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-4";
 const labelBox = "flex flex-col justify-center sm:min-h-10";
 
-function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor?: string }) {
+function Field({ label, hint, children, htmlFor, icon }: { label: string; hint?: string; children: ReactNode; htmlFor?: string; icon?: ReactNode }) {
   return (
     <div className={row}>
-      <label htmlFor={htmlFor} className={`${labelBox} text-sm font-medium text-ink`}>{label}{hint && <span className="text-xs font-normal text-muted">{hint}</span>}</label>
+      <label htmlFor={htmlFor} className={`${labelBox} text-sm font-medium text-ink`}><span className="flex items-center gap-2">{icon}{label}</span>{hint && <span className="text-xs font-normal text-muted">{hint}</span>}</label>
       <div className="min-w-0 space-y-2">{children}</div>
     </div>
   );
@@ -55,12 +56,12 @@ function SizeFields({ size, onChange }: { size: string; onChange: (size: string)
     <fieldset className={row}>
       <legend className="sr-only">Size in pixels</legend>
       <span aria-hidden className={`${labelBox} text-sm font-medium text-ink`}>Size<span className="text-xs font-normal text-muted">Pixels</span></span>
-      <div className="grid max-w-sm grid-cols-2 gap-4">
+      <div className="grid max-w-sm grid-cols-2 items-start gap-4">
         {([["W", "Width", wId, w, (v: string) => join(digits(v), h)], ["H", "Height", hId, h, (v: string) => join(w, digits(v))]] as const).map(([abbr, name, id, value, set]) => (
-          <label key={id} htmlFor={id} className="relative block">
-            <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-n-500">{abbr}</span>
+          <label key={id} htmlFor={id} className="relative flex h-10">
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-xs font-bold leading-none text-n-500">{abbr}</span>
             <span className="sr-only">{name} in pixels</span>
-            <input id={id} type="number" inputMode="numeric" pattern="[0-9]*" min={1} step={1} value={value} onChange={(e) => set(e.target.value)} placeholder={abbr === "W" ? "1200" : "628"} className={`${control} pl-10 ${spin}`} />
+            <input id={id} type="number" inputMode="numeric" pattern="[0-9]*" min={1} step={1} value={value} onChange={(e) => set(e.target.value)} placeholder={abbr === "W" ? "1200" : "628"} className={`${control} pl-8 ${spin}`} />
           </label>
         ))}
       </div>
@@ -120,7 +121,7 @@ function Choice({ label, value, onChange, options }: { label: string; value: str
 /** The Ad Repository tab as an intake form: answer top to bottom, add a row per file, and the file and ad names are built exactly as the sheet builds them. */
 export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
   const router = useRouter();
-  const ids = { tag: useId(), name: useId(), campaign: useId() };
+  const ids = { tag: useId(), name: useId(), campaign: useId(), slides: useId() };
   const [f, setF] = useState<AssetFields>(blank);
   const [files, setFiles] = useState<AssetFile[]>([emptyFile()]);
   const [state, setState] = useState<{ working: boolean; errors: string[]; done?: string[] }>({ working: false, errors: [] });
@@ -133,7 +134,7 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setState({ working: true, errors: [] });
-    const r = await createAssetsAction(f, files.map((x) => ({ ...x, slide: carousel ? x.slide : undefined })));
+    const r = await createAssetsAction(f, files.flatMap((x) => expandSlides(f, x)).map(({ slideLinks, ...x }) => { void slideLinks; return x; }));
     if (!r.ok) return setState({ working: false, errors: r.errors });
     setState({ working: false, errors: [], done: r.names });
     setFiles([emptyFile()]);
@@ -156,6 +157,11 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
         <SelectAdd label="Platform" value={f.platform} onChange={set("platform")} options={OPTIONS.platform.map((value) => ({ value, label: PLATFORM_LABELS[value] ?? value }))} />
         <Select label="Funnel stage" value={f.funnel} onChange={set("funnel")} options={OPTIONS.funnel} />
         <Select label="Format" value={kind} onChange={(k) => set("format")(joinFormat(k, length))} options={OPTIONS.format} />
+        {carousel && (
+          <Field label="Number of slides" hint="2 to 9" htmlFor={ids.slides}>
+            <input id={ids.slides} type="number" inputMode="numeric" pattern="[0-9]*" min={2} max={OPTIONS.slide.length} step={1} value={f.slides ?? ""} onChange={(e) => set("slides")(e.target.value.replace(/\D/g, "").slice(0, 1))} placeholder="5" className={`${control} max-w-40 ${spin}`} />
+          </Field>
+        )}
         {hasLength(kind) && <SelectAdd label="Length" value={length} onChange={(l) => set("format")(joinFormat(kind, l))} options={OPTIONS.length} emptyLabel="No length" clean={(v) => { const m = /^(\d{1,3})\s*s?$/i.exec(v); return m ? `${Number(m[1])}s` : null; }} />}
       </Section>
 
@@ -170,10 +176,11 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
       </Section>
 
       <Section title="Files">
-        <p className="text-sm text-muted">One entry per size{carousel ? " and slide" : ""}. Enter each size as width and height in pixels.</p>
+        <p className="text-sm text-muted">One entry per size{carousel ? ", with a Drive link for each slide" : ""}. Enter each size as width and height in pixels.</p>
         <div className="space-y-6">
           {files.map((file, i) => {
-            const problems = ready ? checkFile(f, file).filter((p) => !(!file.size && p.startsWith("Size")) && !(!file.link && !file.size && p.startsWith("Add the Drive"))) : [];
+            const slides = slideCount(f);
+            const problems = ready ? [...new Set(expandSlides(f, file).flatMap((x) => checkFile(f, x)))].filter((p) => !(!file.size && p.startsWith("Size")) && !(!file.link && !file.size && p.startsWith("Add the Drive"))) : [];
             return (
               <fieldset key={i} className="space-y-4 rounded-tight border border-line p-4">
                 <legend className="flex items-center gap-2 px-2 text-sm font-medium">File {i + 1}
@@ -181,17 +188,20 @@ export function AssetForm({ campaigns }: { campaigns: ComboOption[] }) {
                 </legend>
                 <div className="space-y-4">
                   <SizeFields size={file.size} onChange={(size) => setFile(i, { size })} />
-                  {carousel && <Select label="Slide" value={file.slide ?? ""} onChange={(v) => setFile(i, { slide: v })} options={OPTIONS.slide} />}
                 </div>
-                <Field label="Drive link to the file"><input value={file.link} onChange={(e) => setFile(i, { link: e.target.value })} placeholder="https://drive.google.com/file/d/…" className={control} /></Field>
-                {video && <Field label="Drive link to the captions (SRT)" hint="Optional"><input value={file.srtLink ?? ""} onChange={(e) => setFile(i, { srtLink: e.target.value })} className={control} /></Field>}
-                {ready && file.size && <p className="break-all text-xs text-muted">File name: <span className="text-ink">{fileName(f, file)}</span></p>}
+                {slides > 0 ? Array.from({ length: slides }, (_, k) => (
+                  <Field key={k} label={`Slide ${k + 1} Drive link`} icon={<DriveIcon className="size-4 shrink-0" />}>
+                    <input value={file.slideLinks?.[k] ?? ""} onChange={(e) => setFile(i, { slideLinks: Array.from({ length: slides }, (_, j) => (j === k ? e.target.value : file.slideLinks?.[j] ?? "")) })} placeholder="https://drive.google.com/file/d/…" className={control} />
+                  </Field>
+                )) : <Field label="Drive link to the file" icon={<DriveIcon className="size-4 shrink-0" />}><input value={file.link} onChange={(e) => setFile(i, { link: e.target.value })} placeholder="https://drive.google.com/file/d/…" className={control} /></Field>}
+                {video && <Field label="Drive link to the captions (SRT)" hint="Optional" icon={<DriveIcon className="size-4 shrink-0" />}><input value={file.srtLink ?? ""} onChange={(e) => setFile(i, { srtLink: e.target.value })} className={control} /></Field>}
+                {ready && file.size && <p className="break-all text-xs text-muted">File name: <span className="text-ink">{fileName(f, expandSlides(f, file)[0])}{slides > 1 && ` (and ${slides - 1} more, one per slide)`}</span></p>}
                 {problems.length > 0 && <p className="text-xs text-red-700">{problems.join(" ")}</p>}
               </fieldset>
             );
           })}
         </div>
-        <button type="button" onClick={() => setFiles((p) => [...p, { ...emptyFile(), slide: carousel ? OPTIONS.slide[Math.min(p.length, 8)] : undefined }])} className="btn btn-sm btn-ghost"><Plus aria-hidden /> Add another file</button>
+        <button type="button" onClick={() => setFiles((p) => [...p, emptyFile()])} className="btn btn-sm btn-ghost"><Plus aria-hidden /> Add another file</button>
       </Section>
 
       {state.errors.length > 0 && <ul role="alert" className="space-y-2 text-sm text-red-700">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}

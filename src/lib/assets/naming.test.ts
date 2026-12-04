@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adName, checkFields, checkFile, fileName, joinFormat, splitFormat, type AssetFields } from "./naming";
+import { adName, checkFields, checkFile, fileName, expandSlides, joinFormat, slideCount, splitFormat, type AssetFields } from "./naming";
 
 const f: AssetFields = { ssScs: "SS", icp: "Gen Biz", geo: "US", platform: "LI", funnel: "Interest", format: "Static", contentTag: "", creativeName: "IntuitiveMeetsPowerful", month: "11", year: "2024", campaign: "Gen Biz M/BOF Refresh", status: "Archived" };
 
@@ -35,5 +35,22 @@ describe("format and length", () => {
     expect(checkFields({ ...f, format: "Static" })).toEqual([]);
     expect(checkFields({ ...f, format: "15s Static" })).toEqual(["Only video and audio have a length."]);
     expect(checkFields({ ...f, format: "Nope" })).toEqual(["Format isn't one of the options."]);
+  });
+});
+
+describe("carousel slides", () => {
+  const c = { ...f, format: "Carousel", slides: "3" };
+  it("expands one size into one file per slide", () => {
+    expect(slideCount(c)).toBe(3);
+    const files = expandSlides(c, { size: "1200x1200", link: "", slideLinks: ["a", "b", "c"] });
+    expect(files.map((x) => [x.slide, x.link])).toEqual([["C1", "a"], ["C2", "b"], ["C3", "c"]]);
+    expect(fileName(c, files[1])).toContain("_C2_1200x1200");
+  });
+  it("needs 2 to 9 slides, and leaves other formats alone", () => {
+    expect(checkFields({ ...c, slides: "" })).toEqual(["Number of slides must be 2 to 9."]);
+    expect(checkFields({ ...c, slides: "10" })).toEqual(["Number of slides must be 2 to 9."]);
+    expect(checkFields(c)).toEqual([]);
+    const one = { size: "1200x628", link: "x" };
+    expect(expandSlides({ ...f, slides: "3" }, one)).toEqual([one]);
   });
 });

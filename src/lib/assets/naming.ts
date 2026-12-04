@@ -19,9 +19,12 @@ export const PLATFORM_LABELS: Record<string, string> = { LI: "LinkedIn", Meta: "
 
 export interface AssetFields {
   ssScs: string; icp: string; geo: string; platform: string; funnel: string; format: string;
-  contentTag: string; creativeName: string; month: string; year: string; /** Optional day of the month (DD) when the exact launch day is known. */ day?: string; campaign: string; status: string;
+  contentTag: string; creativeName: string; month: string; year: string; /** Optional day of the month (DD) when the exact launch day is known. */ day?: string; /** Carousel only: how many slides (2 to 9). */ slides?: string; campaign: string; status: string;
 }
-export interface AssetFile { size: string; slide?: string; link: string; srtLink?: string }
+export interface AssetFile { size: string; slide?: string; link: string; srtLink?: string; /** Carousel entries in the form hold one Drive link per slide; they are expanded into one file per slide before saving. */ slideLinks?: string[] }
+export const slideCount = (f: Pick<AssetFields, "format" | "slides">) => { const n = Number(f.slides); return isCarousel(f.format) && Number.isInteger(n) && n >= 2 && n <= OPTIONS.slide.length ? n : 0; };
+/** One file per slide for a carousel size; any other format passes through. */
+export const expandSlides = (f: Pick<AssetFields, "format" | "slides">, file: AssetFile): AssetFile[] => slideCount(f) ? Array.from({ length: slideCount(f) }, (_, k) => ({ size: file.size, slide: `C${k + 1}`, link: file.slideLinks?.[k] ?? "" })) : [file];
 
 /** Video and audio can carry a length ("15s Video"); the sheet's Format cell is length and kind together. */
 export const hasLength = (kind: string) => kind === "Video" || kind === "Audio";
@@ -60,6 +63,7 @@ export function checkFields(f: AssetFields): string[] {
   if (f.creativeName.trim() && !CREATIVE.test(f.creativeName.trim())) out.push("Creative name can only use letters and numbers, no spaces.");
   if (f.contentTag.trim() && !/^\d+$/.test(f.contentTag.trim())) out.push("Content tag is numbers only.");
   need("Campaign", f.campaign);
+  if (isCarousel(f.format) && !slideCount(f)) out.push(`Number of slides must be 2 to ${OPTIONS.slide.length}.`);
   return out;
 }
 
