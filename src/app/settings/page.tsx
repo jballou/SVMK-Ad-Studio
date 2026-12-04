@@ -70,7 +70,12 @@ async function Content() {
   const latestByPlatform = new Map<string, string>();
   for (const p of ws.daily) { const pl = platformOf.get(p.adName); if (pl && p.day > (latestByPlatform.get(pl) ?? "")) latestByPlatform.set(pl, p.day); }
   const platformFreshness = [...latestByPlatform].map(([platform, day]) => ({ platform, day, age: daysBetween(day, ws.today), uploaded: uploadedAt[platform] })).sort((a, b) => b.age - a.age);
-  const adsWithData = new Set(ws.daily.map((p) => p.adName)).size;
+  const named = new Set(ws.daily.map((p) => p.adName));
+  const adsWithData = ads.filter((a) => named.has(a.name)).length;
+  const coverage = new Map<string, { total: number; have: number }>();
+  for (const a of ads) { const c = coverage.get(a.platform) ?? coverage.set(a.platform, { total: 0, have: 0 }).get(a.platform)!; c.total += 1; if (named.has(a.name)) c.have += 1; }
+  const freshByPlatform = new Map(platformFreshness.map((f) => [f.platform, f] as const));
+  const coverageRows = [...coverage].map(([platform, c]) => ({ platform, ...c, fresh: freshByPlatform.get(platform) })).sort((a, b) => b.total - a.total);
   const connected = driveConfigured() || !!person;
 
   return (
@@ -83,18 +88,29 @@ async function Content() {
         ]}>
           <Coverage have={adsWithData} total={Math.max(ads.length, adsWithData)} />
         </Facts>
-        {platformFreshness.length > 0 && (
+        {coverageRows.length > 0 && (
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-ink">Data by platform</h3>
+            <p className="mt-0 text-xs text-muted">Which ads have performance data on each platform, and how fresh it is. A platform at 0 has had no upload yet.</p>
             <ul className="mt-2 divide-y divide-line text-sm">
-              {platformFreshness.map((f) => {
-                const level = freshness(f.age);
+              {coverageRows.map((r) => {
+                const f = r.fresh;
+                const level = f ? freshness(f.age) : null;
+                const pct = r.total ? Math.round((r.have / r.total) * 100) : 0;
+                const missing = r.total - r.have;
                 return (
-                  <li key={f.platform} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-                    <span className="w-40 font-medium text-ink">{platformLabel(f.platform)}</span>
-                    <span className="text-muted">Data through {fmtDate(f.day)}{f.uploaded ? ` · last upload ${fmtDate(f.uploaded)}` : ""}</span>
-                    <span className="ml-auto">
-                      {level === "fresh" ? <Chip variant="completed">{f.age === 0 ? "Today" : `${f.age}d old`}</Chip> : <Chip variant={level === "stale" ? "failed" : "pending"}>{f.age} days without new data</Chip>}
+                  <li key={r.platform} className="grid items-center gap-x-4 gap-y-2 py-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+                    <span className="font-medium text-ink">{platformLabel(r.platform)}</span>
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-0">
+                        <div role="img" aria-label={`${pct}% of ${platformLabel(r.platform)} ads have data`} className="h-2 w-32 shrink-0 overflow-hidden rounded-round bg-line"><div className="h-full rounded-round bg-brand" style={{ width: `${pct}%` }} /></div>
+                        <span className="tabular-nums text-ink">{fmtInt(r.have)} of {fmtInt(r.total)} ads · {pct}%</span>
+                        {missing > 0 && <Link href={`/gallery?platform=${encodeURIComponent(r.platform)}&data=none`} className="text-xs underline">See {fmtInt(missing)} without data</Link>}
+                      </div>
+                      <span className="block text-xs text-muted">{f ? `Data through ${fmtDate(f.day)}${f.uploaded ? ` · last upload ${fmtDate(f.uploaded)}` : ""}` : "No performance data uploaded yet"}</span>
+                    </div>
+                    <span className="sm:justify-self-end">
+                      {f && level ? (level === "fresh" ? <Chip variant="completed">{f.age === 0 ? "Today" : `${f.age}d old`}</Chip> : <Chip variant={level === "stale" ? "failed" : "pending"}>{f.age} days without new data</Chip>) : <Chip variant="pending" chevron={false}>No data</Chip>}
                     </span>
                   </li>
                 );

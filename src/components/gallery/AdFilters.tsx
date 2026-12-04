@@ -21,10 +21,10 @@ export const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] 
 
 export const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
 
-export interface AdFilterState { q: string; platform: string; media: string; status: string; persona: string; funnel: string; sort: string }
-const EMPTY: AdFilterState = { q: "", platform: "", media: "", status: "", persona: "", funnel: "", sort: "launched" };
+export interface AdFilterState { q: string; platform: string; media: string; status: string; persona: string; funnel: string; /** "with" or "none": ads that do / don't have any performance data. */ data: string; sort: string }
+const EMPTY: AdFilterState = { q: "", platform: "", media: "", status: "", persona: "", funnel: "", data: "", sort: "launched" };
 
-const FILTER_KEYS = ["q", "platform", "media", "status", "persona", "funnel", "sort"] as const;
+const FILTER_KEYS = ["q", "platform", "media", "status", "persona", "funnel", "data", "sort"] as const;
 /** The filters as a query string: only what differs from the defaults, plus any `extra` values (like the layout). */
 export function filtersQuery(f: AdFilterState, extra: Record<string, string> = {}): string {
   const p = new URLSearchParams();
@@ -43,12 +43,14 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
   }, [qs]);
   const set = (patch: Partial<AdFilterState>) => { setF((s) => ({ ...s, ...patch })); if (!("sort" in patch)) onChange?.(); };
   const shown = useMemo(() => {
-    const filtered = filterAds(f.media ? ads.filter((a) => mediaOf(a) === f.media) : ads, { q: f.q, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined });
+    const byMedia = f.media ? ads.filter((a) => mediaOf(a) === f.media) : ads;
+    const base = f.data === "with" ? byMedia.filter((a) => stats[a.name]) : f.data === "none" ? byMedia.filter((a) => !stats[a.name]) : byMedia;
+    const filtered = filterAds(base, { q: f.q, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined });
     if (f.sort === "ctr") return [...filtered].sort((a, b) => (stats[b.name]?.ctr ?? -1) - (stats[a.name]?.ctr ?? -1));
     if (f.sort === "impressions") return [...filtered].sort((a, b) => (stats[b.name]?.impressions ?? -1) - (stats[a.name]?.impressions ?? -1));
     return sortAds(filtered, f.sort as SortKey);
   }, [ads, f, stats]);
-  const active = !!(f.q || f.platform || f.media || f.status || f.persona || f.funnel);
+  const active = !!(f.q || f.platform || f.media || f.status || f.persona || f.funnel || f.data);
   const clear = () => { setF({ ...EMPTY, sort: f.sort }); onChange?.(); };
   return { f, set, shown, active, clear, qs };
 }
@@ -67,6 +69,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads:
       <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
       <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
       <label className={label}>Funnel<select value={f.funnel} onChange={(e) => set({ funnel: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
+      <label className={label}>Performance data<select value={f.data} onChange={(e) => set({ data: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></select></label>
       <label className={label}>Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value })} className={`${selectCls} mt-0 block`}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
       {active && <Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button>}
       {children}
