@@ -1,5 +1,6 @@
 import type { AdArtSpec, AdCopy } from "@/lib/ads/types";
 import type { Composition } from "@/lib/composition/types";
+import { Headphones } from "lucide-react";
 import { AdImage } from "./AdImage";
 import { CompositionArt } from "./CompositionArt";
 
@@ -9,8 +10,10 @@ const FALLBACK: AdArtSpec = { bg: "#EDEBE8", fg: "#2F2E2D", accent: "#686764", l
  * Generated stand-in for a Figma creative. Sizes everything from the container (cq units),
  * so it holds up from a 48px thumbnail to a full-size preview.
  */
-export function AdArt({ imageUrl, ...rest }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string }) {
-  const generated = <GeneratedArt {...rest} />;
+export function AdArt({ imageUrl, ...restIn }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string; /** An audio ad with no picture shows a headphones tile instead of generated art. */ audio?: boolean }) {
+  const { audio: _audio, ...rest } = restIn;
+  void _audio;
+  const generated = restIn.audio ? <AudioTile width={restIn.width} height={restIn.height} className={restIn.className} /> : <GeneratedArt {...rest} />;
   if (!imageUrl) return generated;
   return <AdImage src={imageUrl} width={rest.width} height={rest.height} label={rest.copy ? `Ad creative, ${rest.width} by ${rest.height}: ${rest.copy.headline}` : `Ad creative, ${rest.width} by ${rest.height}`} fallback={generated} className={rest.className} />;
 }
@@ -43,6 +46,15 @@ function GeneratedArt({ art = FALLBACK, copy, width, height, className = "", sho
         )}
       </div>
       <div aria-hidden className="absolute -right-[12cqmin] -bottom-[12cqmin] rounded-round" style={{ width: "42cqmin", height: "42cqmin", background: art.accent, opacity: 0.16 }} />
+    </div>
+  );
+}
+
+/** What an audio ad shows until it has a picture: a headphones icon on a green tile. */
+function AudioTile({ width, height, className = "" }: { width: number; height: number; className?: string }) {
+  return (
+    <div role="img" aria-label="Audio ad" className={`relative grid w-full place-items-center overflow-hidden rounded-loose bg-brand-green-200 text-brand-green-500 ${className}`} style={{ aspectRatio: `${width} / ${height}`, containerType: "size" }}>
+      <Headphones aria-hidden style={{ width: "40cqmin", height: "40cqmin" }} strokeWidth={1.5} />
     </div>
   );
 }

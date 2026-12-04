@@ -1,5 +1,6 @@
 import type { AdRecord } from "@/lib/ads/types";
 import { AdArt } from "./AdArt";
+import { formatKind } from "./badges";
 import { DisplayPage } from "@/components/mockups/DisplayPage";
 import { LinkedInFeed } from "@/components/mockups/LinkedInFeed";
 import { MetaPost } from "@/components/mockups/MetaPost";
@@ -8,10 +9,10 @@ import { YouTubeAd } from "@/components/mockups/YouTubeAd";
 import { NewsletterSlot } from "@/components/mockups/NewsletterSlot";
 
 /** The ad shown inside its platform UI. `placement` can override the ad's own (e.g. to preview a creative in Threads). */
-export function PlacementPreview({ ad, placement = ad.placement, showSafeZone = true }: { ad: Pick<AdRecord, "art" | "copy" | "width" | "height" | "placement" | "composition" | "imageUrl">; placement?: string; showSafeZone?: boolean }) {
+export function PlacementPreview({ ad, placement = ad.placement, showSafeZone = true }: { ad: Pick<AdRecord, "art" | "copy" | "width" | "height" | "placement" | "composition" | "imageUrl"> & Partial<Pick<AdRecord, "platform" | "adType">>; placement?: string; showSafeZone?: boolean }) {
   const { width, height } = ad;
   const copy = ad.copy;
-  const art = <AdArt art={ad.art} copy={copy} width={width} height={height} composition={ad.composition} placementKey={placement} imageUrl={ad.imageUrl} />;
+  const art = <AdArt art={ad.art} copy={copy} width={width} height={height} composition={ad.composition} placementKey={placement} imageUrl={ad.imageUrl} audio={formatKind({ platform: ad.platform ?? "", adType: ad.adType, placement: ad.placement }) === "Audio"} />;
   const intro = copy?.intro ?? "";
   const headline = copy?.platformHeadline ?? copy?.headline ?? "";
   const cta = copy?.cta;

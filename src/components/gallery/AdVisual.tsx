@@ -95,7 +95,7 @@ const arrow = "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-ce
  * An ad's creative, with what its type needs on top: a play button for video ads that have a file to play, and
  * previous / next arrows for carousels, which step through every slide. `href` makes the picture a link.
  */
-export function AdVisual({ ad, href, height, max, vh, zoomable = false }: { ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number; /** Or as large as fits in this share of the window height. */ vh?: number; /** Adds a zoom button that shows the ad large in a modal. */ zoomable?: boolean }) {
+export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored = false }: { /** Position the overlays (play, arrows, zoom) against the nearest positioned parent, such as the card's picture well, instead of the picture. */ anchored?: boolean; ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number; /** Or as large as fits in this share of the window height. */ vh?: number; /** Adds a zoom button that shows the ad large in a modal. */ zoomable?: boolean }) {
   const kind = formatKind(ad);
   const source = playSource(ad, kind);
   const list = kind === "Carousel" ? slideList(ad) : [];
@@ -114,12 +114,14 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false }: { ad: 
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [vh, count]);
-  const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} />;
+  const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} audio={kind === "Audio"} />;
   const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Carousel slide ${list[i].label}, ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
 
   return (
-    <div style={{ width }} className="group/visual relative overflow-hidden">
-      {href ? <Link href={href} aria-label={`Open ${ad.name}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">{art}</Link> : art}
+    <div className={anchored ? "group/visual contents" : "group/visual relative"} style={anchored ? undefined : { width }}>
+      <div style={anchored ? { width } : undefined} className="overflow-hidden">
+        {href ? <Link href={href} aria-label={`Open ${ad.name}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">{art}</Link> : art}
+      </div>
       {source?.kind === "audio" && <AudioPlayer src={source.embed} name={ad.name} />}
       {source && source.kind !== "audio" && (
         <button type="button" onClick={() => setPlaying(true)} aria-label={`Play ${ad.name}`} className="absolute left-1/2 top-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white shadow-lg transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">

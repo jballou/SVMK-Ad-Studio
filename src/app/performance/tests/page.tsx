@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Beaker } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
+import { formatKind } from "@/components/ads/badges";
 import { Chip } from "@/components/ui/chip";
 import { Card, EmptyState, Stat } from "@/components/ui/primitives";
 import { compareCtr } from "@/lib/analytics/ab";
@@ -19,7 +20,7 @@ function Side({ ad, ctr, impressions, win, label }: { ad: AdRecord; ctr: number;
   return (
     <Link href={`/gallery/${ad.name}`} className={`block rounded-tight border p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${win ? "border-brand-green-400 bg-brand-green-100/40" : "border-brand-neutral-200"}`}>
       <div className="flex items-start gap-4">
-        <span className="w-20 shrink-0 overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={false} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} /></span>
+        <span className="w-20 shrink-0 overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={false} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} audio={formatKind(ad) === "Audio"} /></span>
         <div className="min-w-0">
           <p className="text-xs font-semibold text-brand-neutral-650">Variant {label}{win && <span className="ml-2 text-brand-green-600">Winner</span>}</p>
           <p className="truncate text-sm font-medium" title={ad.name}>{ad.conceptKey}</p>
