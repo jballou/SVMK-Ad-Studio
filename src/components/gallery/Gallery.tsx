@@ -2,25 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, Search, X } from "lucide-react";
+import { Banknote, Download, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3 } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdVisual } from "@/components/gallery/AdVisual";
-import { FormatIcon, MEDIA, PlatformBadge, StatusChip, formatKind, mediaOf } from "@/components/ads/badges";
+import { FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
+import { AdFilterBar, useAdFilters, type AdStat } from "@/components/gallery/AdFilters";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
-import { distinct, filterAds, sortAds } from "@/lib/ads/query";
-import { STATUSES, type AdRecord, type AdStatus, type SortKey, type ViewMode } from "@/lib/ads/types";
-import { PLATFORM_LABEL } from "@/lib/ui/colors";
+import type { AdRecord, ViewMode } from "@/lib/ads/types";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 
-export interface AdStat {
-  impressions: number;
-  ctr?: number;
-  spend?: number;
-  conversions?: number;
-}
+export type { AdStat };
 
 /** The numbers on a card, each with its own icon and a hover label. */
 function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
@@ -41,17 +35,6 @@ function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
 }
 
 const PAGE = 48;
-const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] = [
-  { value: "launched", label: "Newest launch" },
-  { value: "ctr", label: "Highest CTR" },
-  { value: "impressions", label: "Most impressions" },
-  { value: "name", label: "Name" },
-  { value: "platform", label: "Platform" },
-  { value: "status", label: "Status" },
-];
-
-const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
-
 function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
   const tags = [...ad.tags.persona, ad.tags.funnel, ad.tags.offer, ...(ad.tags.geo ?? [])].filter(Boolean) as string[];
   return (
@@ -73,14 +56,9 @@ const card = (selected: boolean) => `rounded-loose border bg-white transition-co
 export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: { q?: string; status?: string; platform?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>("grid");
-  const [sort, setSort] = useState<string>("launched");
-  const [q, setQ] = useState(initialFilters.q ?? "");
-  const [platform, setPlatform] = useState(initialFilters.platform ?? "");
-  const [status, setStatusFilter] = useState(initialFilters.status ?? "");
-  const [media, setMedia] = useState("");
-  const [persona, setPersona] = useState("");
-  const [funnel, setFunnel] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const filters = useAdFilters(ads, stats, initialFilters, () => setLimit(PAGE));
+  const { shown, clear } = filters;
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const resizes = useMemo(() => {
@@ -89,15 +67,6 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
     return (a: AdRecord) => Math.max(0, (sizes.get(`${a.conceptKey}|${a.platform}`)?.size ?? 1) - 1);
   }, [ads]);
 
-  const shown = useMemo(() => {
-    const filtered = filterAds(media ? ads.filter((a) => mediaOf(a) === media) : ads, { q, platform: platform || undefined, status: (status || undefined) as AdStatus | undefined, persona: persona || undefined, funnel: funnel || undefined });
-    if (sort === "ctr") return [...filtered].sort((a, b) => (stats[b.name]?.ctr ?? -1) - (stats[a.name]?.ctr ?? -1));
-    if (sort === "impressions") return [...filtered].sort((a, b) => (stats[b.name]?.impressions ?? -1) - (stats[a.name]?.impressions ?? -1));
-    return sortAds(filtered, sort as SortKey);
-  }, [ads, q, platform, media, status, persona, funnel, sort, stats]);
-
-  const filtersActive = !!(q || platform || media || status || persona || funnel);
-  const clear = () => { setQ(""); setPlatform(""); setMedia(""); setStatusFilter(""); setPersona(""); setFunnel(""); setLimit(PAGE); };
   const visible = shown.slice(0, limit);
   const toggle = (name: string) => setPicked((s) => { const n = new Set(s); if (n.has(name)) n.delete(name); else n.add(name); return n; });
   const exportHref = `/export?ads=${encodeURIComponent([...picked].slice(0, 60).join(","))}`;
@@ -109,23 +78,13 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
-        <label className="text-xs font-medium text-brand-neutral-650">Search
-          <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Ad or concept" className={`${selectCls} w-48 pl-8`} /></span>
-        </label>
-        <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Media<select value={media} onChange={(e) => { setMedia(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Status<select value={status} onChange={(e) => { setStatusFilter(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Persona<select value={persona} onChange={(e) => { setPersona(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Funnel<select value={funnel} onChange={(e) => { setFunnel(e.target.value); setLimit(PAGE); }} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Sort<select value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectCls} mt-0 block`}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-        {filtersActive && <Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button>}
+      <AdFilterBar ads={ads} filters={filters}>
         <div suppressHydrationWarning className="seg seg-md ml-auto" role="group" aria-label="View">
           {([["grid", LayoutGrid, "Grid"], ["gallery", Rows3, "Gallery"], ["list", List, "List"]] as const).map(([v, Icon, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="seg-item"><Icon className="size-4" aria-hidden /> {label}</button>
           ))}
         </div>
-      </div>
+      </AdFilterBar>
 
       <div className="flex min-h-9 flex-wrap items-center gap-4">
         <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length} of {ads.length} ads</p>

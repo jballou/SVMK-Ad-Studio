@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Eye, File, Form, Images, Search, UserPlus } from "lucide-react";
+import { Eye, File, Form, Images, Search, UserPlus, X } from "lucide-react";
+import { Reload } from "@/components/gallery/FindPictures";
+import { selectCls } from "@/components/gallery/AdFilters";
 import { LpShot } from "@/components/landing/LpShot";
 import { EmptyState } from "@/components/ui/primitives";
 import type { SiteStats } from "@/lib/landing/dummy-stats";
@@ -11,26 +13,39 @@ import { fmtCompact, fmtMoney } from "@/lib/format";
 export interface LpCardData { key: string; url: string; title: string; host: string; ads: number; platforms: string[]; impressions: number; spend: number; conversions: number; site?: SiteStats }
 
 /** Landing pages as cards: a picture of the page, how many ads send people there, and what they delivered. */
+const SORTS = [["ads", "Most ads"], ["impressions", "Most impressions"], ["spend", "Most spend"], ["name", "Name"]] as const;
+
 export function LpGrid({ pages }: { pages: LpCardData[] }) {
   const [q, setQ] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("ads");
+  const platforms = useMemo(() => [...new Set(pages.flatMap((p) => p.platforms))].sort(), [pages]);
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return n ? pages.filter((p) => `${p.title} ${p.url} ${p.platforms.join(" ")}`.toLowerCase().includes(n)) : pages;
-  }, [pages, q]);
+    const list = pages.filter((p) => (!platform || p.platforms.includes(platform)) && (!n || `${p.title} ${p.url}`.toLowerCase().includes(n)));
+    const by = { ads: (a: LpCardData, b: LpCardData) => b.ads - a.ads, impressions: (a: LpCardData, b: LpCardData) => b.impressions - a.impressions, spend: (a: LpCardData, b: LpCardData) => b.spend - a.spend, name: (a: LpCardData, b: LpCardData) => a.title.localeCompare(b.title) }[sort];
+    return [...list].sort(by);
+  }, [pages, q, platform, sort]);
+  const active = !!(q || platform);
+  const label = "text-xs font-medium text-brand-neutral-650";
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <label className="relative block w-full max-w-sm">
-          <span className="sr-only">Search landing pages</span>
-          <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search page or platform" className="h-10 w-full rounded-tight border border-control bg-card pl-10 pr-4 text-sm text-ink" />
+      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+        <label className={label}>Search
+          <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Page or URL" className={`${selectCls} w-48 pl-8`} /></span>
         </label>
-        <p className="text-sm text-muted">{shown.length} of {pages.length} landing pages</p>
+        <label className={label}>Platform<select value={platform} onChange={(e) => setPlatform(e.target.value)} className={`${selectCls} mt-0 block`}><option value="">All</option>{platforms.map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className={label}>Sort<select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={`${selectCls} mt-0 block`}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        {active && <button type="button" className="btn btn-md btn-ghost" onClick={() => { setQ(""); setPlatform(""); }}><X aria-hidden /> Clear</button>}
       </div>
-      {shown.length === 0 ? <EmptyState title="No landing pages match" body="Try a different search." /> : (
+      <div className="flex min-h-9 flex-wrap items-center gap-4">
+        <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length} of {pages.length} landing pages</p>
+        <div className="ml-auto"><Reload /></div>
+      </div>
+      {shown.length === 0 ? <EmptyState title="No landing pages match" body="Try removing a filter or a different search." /> : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((p) => (
-            <li key={p.key} className="card overflow-hidden">
+            <li key={p.key} className="card overflow-hidden !rounded-tight">
               <Link href={`/landing-gallery/${p.key}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
                 <LpShot url={p.url} title={p.title} width={800} className="w-full border-b border-line" />
                 <div className="space-y-2 p-4">

@@ -13,7 +13,8 @@ import { RecentUploads } from "@/components/settings/RecentUploads";
 import { Reload } from "@/components/gallery/FindPictures";
 import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
-import { listCampaignIndex, listCampaignPlans, listLandingPages } from "@/lib/db/dam";
+import { listCampaignIndex, listCampaignPlans, listLandingPages, lpSiteCoverage } from "@/lib/db/dam";
+import { UploadAmplitude } from "@/components/landing/UploadAmplitude";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 import { driveConfigured } from "@/lib/import/drive";
@@ -59,7 +60,7 @@ async function Content() {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
-  const [index, plans, pages, video, person, imports, uploadedAt] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db)]);
+  const [index, plans, pages, siteCover, video, person, imports, uploadedAt] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), lpSiteCoverage(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db)]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
   const days = new Set(ws.daily.map((p) => p.day));
@@ -124,6 +125,15 @@ async function Content() {
           { label: "Calendar rows · landing pages", value: `${fmtInt(plans.length)} · ${fmtInt(pages.length)}` },
         ]} />
         <p className="mt-4 text-xs text-muted">Reload reads the sheet through Google, then looks in Drive for any ad still without a picture. Use the CSV import for the calendar and landing pages, or when Google isn&apos;t connected.</p>
+      </Card>
+
+      <Card title="Landing page analytics" description="Page views, form fills and sign-ups per landing page, from Amplitude chart exports." actions={<UploadAmplitude />}>
+        {siteCover.length > 0 ? (
+          <ul className="space-y-2 text-sm text-brand-neutral-750">
+            {siteCover.map((c) => <li key={c.metric}>{({ views: "Page views", forms: "Form fills", signups: "Sign-ups" } as Record<string, string>)[c.metric] ?? c.metric}: {fmtDate(String(c.from).slice(0, 10), { month: "short", day: "numeric", year: "numeric" })} to {fmtDate(String(c.to).slice(0, 10), { month: "short", day: "numeric", year: "numeric" })}</li>)}
+          </ul>
+        ) : <p className="text-sm text-muted">Nothing uploaded yet. Landing pages show sample numbers until you do.</p>}
+        <p className="mt-4 text-xs text-muted">In Amplitude, build an Event Segmentation chart for page viewed, sales lead submitted form or sign up, grouped by Page Path, daily, and download the CSV. Uploading again replaces the days the file covers.</p>
       </Card>
 
       <Card title="Video library" description="Videos that aren't ads (brand films, customer stories, social cuts) from a Drive folder. They show in the Video Gallery beside your video, CTV and streaming ads.">

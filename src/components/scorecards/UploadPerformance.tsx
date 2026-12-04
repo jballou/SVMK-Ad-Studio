@@ -130,7 +130,7 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
 
   return (
     <>
-      <button type="button" onClick={open} className={`btn btn-md ${variant === "primary" ? "btn-primary" : "btn-secondary"}`}><Upload aria-hidden /> {label}</button>
+      <button type="button" onClick={open} className={`btn btn-sm ${variant === "primary" ? "btn-primary" : "btn-secondary"}`}><Upload aria-hidden className="size-4" /> {label}</button>
       <dialog ref={dialog} aria-labelledby="upload-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
         <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
           <h2 id="upload-title" className="text-lg font-semibold">Upload performance</h2>

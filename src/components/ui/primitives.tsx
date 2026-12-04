@@ -5,6 +5,8 @@ import { PageTitle } from "./page-title";
 
 /** Like the Hub, the title is drawn in the top bar (PageTitle); the page body starts with the description and content. */
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  // With nothing beside the title, the header is only the title in the top bar and takes no room on the page.
+  if (!description && !actions) return <PageTitle>{title}</PageTitle>;
   return (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <PageTitle>{title}</PageTitle>

@@ -38,12 +38,12 @@ export function UploadAmplitude() {
   };
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-start gap-2">
       <input ref={input} type="file" accept=".csv" multiple hidden onChange={(e) => { void run([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <button type="button" className="btn btn-sm btn-secondary" disabled={state.busy} onClick={() => input.current?.click()}>
         {state.busy ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Upload aria-hidden className="size-4" />} Upload Amplitude export
       </button>
-      {state.lines.length > 0 && <ul role="status" className="max-w-sm text-right text-xs text-muted">{state.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+      {state.lines.length > 0 && <ul role="status" className="text-xs text-muted">{state.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
     </div>
   );
 }

@@ -1,0 +1,61 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import { Search, X } from "lucide-react";
+import { MEDIA, mediaOf } from "@/components/ads/badges";
+import { Button } from "@/components/ui/button-1";
+import { distinct, filterAds, sortAds } from "@/lib/ads/query";
+import { STATUSES, type AdRecord, type AdStatus, type SortKey } from "@/lib/ads/types";
+import { PLATFORM_LABEL } from "@/lib/ui/colors";
+
+export interface AdStat { impressions: number; ctr?: number; spend?: number; conversions?: number }
+
+export const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] = [
+  { value: "launched", label: "Newest launch" },
+  { value: "ctr", label: "Highest CTR" },
+  { value: "impressions", label: "Most impressions" },
+  { value: "name", label: "Name" },
+  { value: "platform", label: "Platform" },
+  { value: "status", label: "Status" },
+];
+
+export const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+
+export interface AdFilterState { q: string; platform: string; media: string; status: string; persona: string; funnel: string; sort: string }
+const EMPTY: AdFilterState = { q: "", platform: "", media: "", status: "", persona: "", funnel: "", sort: "launched" };
+
+/** The gallery's search, filters and sort, shared by the Ad gallery and the Video Gallery. `onChange` runs whenever a filter changes. */
+export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, initial: Partial<AdFilterState> = {}, onChange?: () => void) {
+  const [f, setF] = useState<AdFilterState>({ ...EMPTY, ...initial });
+  const set = (patch: Partial<AdFilterState>) => { setF((s) => ({ ...s, ...patch })); if (!("sort" in patch)) onChange?.(); };
+  const shown = useMemo(() => {
+    const filtered = filterAds(f.media ? ads.filter((a) => mediaOf(a) === f.media) : ads, { q: f.q, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined });
+    if (f.sort === "ctr") return [...filtered].sort((a, b) => (stats[b.name]?.ctr ?? -1) - (stats[a.name]?.ctr ?? -1));
+    if (f.sort === "impressions") return [...filtered].sort((a, b) => (stats[b.name]?.impressions ?? -1) - (stats[a.name]?.impressions ?? -1));
+    return sortAds(filtered, f.sort as SortKey);
+  }, [ads, f, stats]);
+  const active = !!(f.q || f.platform || f.media || f.status || f.persona || f.funnel);
+  const clear = () => { setF({ ...EMPTY, sort: f.sort }); onChange?.(); };
+  return { f, set, shown, active, clear };
+}
+
+/** The search and filter bar. `children` sit at the right end (the Ad gallery's Grid / Gallery / List switch). */
+export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; children?: ReactNode }) {
+  const { f, set, active, clear } = filters;
+  const label = "text-xs font-medium text-brand-neutral-650";
+  return (
+    <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+      <label className={label}>Search
+        <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Ad or concept" className={`${selectCls} w-48 pl-8`} /></span>
+      </label>
+      <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
+      {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
+      <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${selectCls} mt-0 block capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
+      <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
+      <label className={label}>Funnel<select value={f.funnel} onChange={(e) => set({ funnel: e.target.value })} className={`${selectCls} mt-0 block`}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
+      <label className={label}>Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value })} className={`${selectCls} mt-0 block`}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+      {active && <Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button>}
+      {children}
+    </div>
+  );
+}

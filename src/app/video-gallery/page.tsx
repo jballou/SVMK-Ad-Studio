@@ -3,8 +3,10 @@ import { connection } from "next/server";
 import { PlayCircle } from "lucide-react";
 import { PageHeader, EmptyState } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
-import { AdArt } from "@/components/ads/AdArt";
-import { FormatIcon, PlatformBadge, isVideoAd } from "@/components/ads/badges";
+import { isVideoAd } from "@/components/ads/badges";
+import { VideoAds } from "@/components/gallery/VideoAds";
+import { rates, totalsByAd } from "@/lib/analytics/aggregate";
+import type { AdStat } from "@/components/gallery/AdFilters";
 import { getDb } from "@/db";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getVideoLibrary } from "@/lib/db/videos";
@@ -49,33 +51,14 @@ async function Content() {
   const ws = await loadWorkspace();
   const lib = await getVideoLibrary(ws.db ?? (await getDb()));
   const ads = ws.ads.filter(isVideoAd);
+  const stats: Record<string, AdStat> = {};
+  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, conversions: t.conversions };
   if (!ads.length && !lib?.files.length) {
     return <EmptyState title="No video yet" body="Video, CTV and streaming ads appear here once they're in the Ad Repository. Add a Drive folder under Settings → Data management to include other video content." action={<Link href="/settings" className="btn btn-sm btn-secondary">Open Data management</Link>} />;
   }
   return (
     <div className="space-y-8">
-      <section aria-labelledby="video-ads">
-        <h2 id="video-ads" className="mb-4 text-sm font-medium">Video ads <span className="font-normal text-muted">· {ads.length}</span></h2>
-        {ads.length ? (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {ads.map((a) => (
-              <li key={a.id}>
-                <Link href={`/gallery/${encodeURIComponent(a.name)}`} className={`${tile} flex flex-col gap-4`}>
-                  <div className={well} style={{ height: WELL }}>
-                    <div style={{ width: `min(100%, ${Math.round(WELL * (a.width / a.height))}px)` }} className="overflow-hidden"><AdArt art={a.art} copy={a.copy} width={a.width} height={a.height} showCta composition={a.composition} placementKey={a.placement} imageUrl={a.imageUrl} /></div>
-                  </div>
-                  <div className="min-w-0 space-y-2">
-                    <p className="break-words text-sm font-medium">{a.campaign || a.conceptKey}</p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                      <FormatIcon ad={a} /><PlatformBadge platform={a.platform} /><span>{a.width}×{a.height}</span>
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-sm text-muted">No video, CTV or streaming ads yet.</p>}
-      </section>
+      <VideoAds ads={ads} stats={stats} />
       {lib && (
         <section aria-labelledby="video-other">
           <h2 id="video-other" className="mb-4 text-sm font-medium">Other video <span className="font-normal text-muted">· {lib.files.length} from {lib.folderName}</span></h2>
