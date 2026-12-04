@@ -20,9 +20,15 @@ export function videoSource(ad: Pick<AdRecord, "fileUrl" | "driveFileId">): Vide
 
 /** Picture URLs for a carousel's slides, in order. Empty when the ad isn't a carousel or has no slide files. */
 export function slideImages(ad: Pick<AdRecord, "slides">): string[] {
+  return slideList(ad).map((s) => s.src);
+}
+
+/** Slides in order with the label the DAM sheet gives them in its Slide # column ("C1"), or "#1" when it gave none. */
+export function slideList(ad: Pick<AdRecord, "slides">): { src: string; label: string }[] {
   return [...(ad.slides ?? [])]
     .sort((a, b) => a.n - b.n)
-    .map((s) => driveIdOf(s.fileId) ?? driveIdOf(s.url))
-    .filter((id): id is string => !!id)
-    .map((id) => `/api/drive/${id}`);
+    .flatMap((s) => {
+      const id = driveIdOf(s.fileId) ?? driveIdOf(s.url);
+      return id ? [{ src: `/api/drive/${id}`, label: s.label?.trim() || `#${s.n}` }] : [];
+    });
 }

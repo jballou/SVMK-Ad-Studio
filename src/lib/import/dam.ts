@@ -67,6 +67,7 @@ export function stageFor(funnel: string): string | undefined {
 }
 
 function adTypeFor(format: string): string {
+  if (/audio|podcast|radio/i.test(format)) return "Audio";
   if (/carousel/i.test(format)) return "Carousel";
   if (/video|motion|gif|animated/i.test(format)) return "Video";
   return "Static";
@@ -100,7 +101,7 @@ export interface DamAd {
   fileUrl?: string;
   srtUrl?: string;
   driveFileId?: string;
-  slides?: { n: number; fileId?: string; url?: string }[];
+  slides?: { n: number; fileId?: string; url?: string; label?: string }[];
   tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string };
 }
 
@@ -113,25 +114,37 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
   const byName = new Map<string, DamAd>();
   const skipped: Skipped[] = [];
   for (const r of rows) {
-    const creative = get(r, "CreativeName").replace(/\s+/g, "");
     const fileName = get(r, "File Name");
+    const adNameCell = get(r, "Ad Name").replace(/\s+/g, "");
+    // Nothing is skipped for a missing piece: the creative falls back to the ad name or file name.
+    const creative = get(r, "CreativeName").replace(/\s+/g, "") || adNameCell || fileName.replace(/\s+/g, "");
     const label = get(r, "Ad Name") || fileName || creative;
-    if (!creative) { if (label) skipped.push({ name: label, reason: "No creative name" }); continue; }
-    const size = /(\d{2,5})\s*x\s*(\d{2,5})/i.exec(get(r, "Size"));
-    if (!size) { skipped.push({ name: label, reason: `No usable size (“${get(r, "Size") || "blank"}”)` }); continue; }
-    const [w, h] = [Number(size[1]), Number(size[2])];
+    if (!creative) { if (label) skipped.push({ name: label, reason: "No creative name, ad name or file name" }); continue; }
+    const format = get(r, "Format");
+    const sizeCell = get(r, "Size");
+    const size = /(\d{2,5})\s*x\s*(\d{2,5})/i.exec(sizeCell);
+    const ratio = /^(\d{1,2})\s*:\s*(\d{1,2})$/.exec(sizeCell.trim());
+    // Without pixels the ad is named by what it has: length ("15s Audio" -> `ListenMatter092026_15s`, as the Trade Desk export names it),
+    // aspect ratio ("1:1" -> `_1-1`), or its format (Text), and gets a placeholder cover shaped like its ratio.
+    const len = /(\d{1,3})\s*s\b/i.exec(format)?.[1];
+    const [rw, rh] = ratio ? [Number(ratio[1]), Number(ratio[2])] : [1, 1];
+    const [w, h] = size ? [Number(size[1]), Number(size[2])] : rw >= rh ? [1080, Math.round((1080 * rh) / rw)] : [Math.round((1080 * rw) / rh), 1080];
     const month = get(r, "Month").padStart(2, "0");
     const year = get(r, "Year");
-    const base = get(r, "Ad Name").replace(/\s+/g, "") || (/^\d{2}$/.test(month) && /^\d{4}$/.test(year) ? `${creative}${month}${year}` : creative);
-    const name = `${base}_${w}x${h}`;
+    const base = adNameCell || (/^\d{2}$/.test(month) && /^\d{4}$/.test(year) ? `${creative}${month}${year}` : creative);
+    const noSize = [len ? `${len}s` : "", ratio ? `${ratio[1]}-${ratio[2]}` : ""].filter(Boolean).join("_") || format.replace(/[^A-Za-z0-9]+/g, "") || "NoSize";
+    const name = `${base}_${size ? `${w}x${h}` : noSize}`;
     // "101GoodCompany102026" -> concept "101GoodCompany" (the same key a LinkedIn export name yields).
     const conceptKey = /^.+\d{6}$/.test(base) ? base.slice(0, -6) : `${get(r, "Content Tag")}${creative}`;
     const id = files.get(fileName.toLowerCase());
-    const slideNo = Number(/\d+/.exec(get(r, "Slide # (Carousel Only)"))?.[0]) || undefined;
+    const slideRaw = get(r, "Slide # (Carousel Only)");
+    const slideNo = Number(/\d+/.exec(slideRaw)?.[0]) || undefined;
+    const platform = platformKeyFor(get(r, "Platform"));
 
     const existing = byName.get(name);
     if (existing) {
-      if (slideNo) (existing.slides ??= []).push({ n: slideNo, fileId: id });
+      // The same carousel can run on two platforms (same ad name and size); each slide counts once, from the first platform.
+      if (slideNo && existing.platform === platform) (existing.slides ??= []).push({ n: slideNo, fileId: id, label: slideRaw });
       continue;
     }
     const funnel = get(r, "Funnel");
@@ -140,12 +153,12 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     const launched = parseDate(get(r, "Date Launched")) ?? (/^\d{2}$/.test(month) && /^\d{4}$/.test(year) && status !== "draft" ? `${year}-${month}-01` : undefined);
     const srt = get(r, "Link to SRT");
     byName.set(name, {
-      name, conceptKey, platform: platformKeyFor(get(r, "Platform")), width: w, height: h,
+      name, conceptKey, platform, width: w, height: h,
       adType: adTypeFor(get(r, "Format")), stage: stageFor(funnel), geo: GEOS.has(geoRaw) ? geoRaw : undefined, status,
       launchedAt: launched, pausedAt: parseDate(get(r, "Date Paused")),
       campaign: get(r, "Campaign Name") || undefined, contentTag: get(r, "Content Tag") || undefined,
       fileUrl: id ? driveFile(id) : undefined, srtUrl: /^https?:/.test(srt) ? srt : undefined, driveFileId: id,
-      slides: slideNo ? [{ n: slideNo, fileId: id }] : undefined,
+      slides: slideNo ? [{ n: slideNo, fileId: id, label: slideRaw }] : undefined,
       tags: {
         persona: [], funnel: funnel || undefined, icp: get(r, "ICP") ? [get(r, "ICP")] : undefined,
         geo: geoRaw ? [geoRaw] : undefined, ssScs: get(r, "SS/SCS") || undefined, source: "dam-sheet",

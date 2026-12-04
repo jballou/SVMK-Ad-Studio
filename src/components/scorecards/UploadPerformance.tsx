@@ -3,9 +3,9 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileUp, Info, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
+import { Download, FileUp, Info, LoaderCircle, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { importPerformance } from "@/app/actions";
-import type { Conflict, ImportSummary2 } from "@/lib/db/performance-import";
+import type { Conflict, ImportDecisions, ImportSummary2 } from "@/lib/db/performance-import";
 import { readReportFile } from "@/lib/metrics/read-file";
 import type { Report } from "@/lib/metrics/readers";
 import { Tip } from "@/components/ui/tip";
@@ -20,17 +20,19 @@ type Stage =
   | { name: "idle" }
   | { name: "working"; text: string }
   | { name: "asking"; conflicts: Conflict[] }
-  | { name: "done"; summary: ImportSummary2; notes: string[]; asOf?: string }
+  | { name: "done"; items: DoneItem[] }
   | { name: "error"; text: string };
 
-interface Run { report: Report; batchId: string; fileName: string; at: number; total: ImportSummary2 | null }
+interface Run { report: Report; batchId: string; fileName: string; at: number; total: ImportSummary2 | null; /** Set when this run re-imports a finished file (adding its missing ads). */ replace?: number }
+interface DoneItem { fileName: string; report: Report; summary: ImportSummary2 }
 
 const add = (a: ImportSummary2 | null, b: ImportSummary2): ImportSummary2 =>
   !a ? b : {
     ...b,
     days: a.days + b.days, keptDays: a.keptDays + b.keptDays, updatedDays: a.updatedDays + b.updatedDays,
     matched: a.matched + b.matched, created: a.created + b.created, createdNames: [...a.createdNames, ...b.createdNames].slice(0, 5),
-    skipped: [...new Map([...a.skipped, ...b.skipped].map((k) => [k.name, k])).values()],
+    skipped: [...new Map([...a.skipped, ...b.skipped].map((k) => [k.name, k])).values()].sort((x, y) => (y.impressions ?? 0) - (x.impressions ?? 0)).slice(0, 1000),
+    skippedTotal: a.skippedTotal + b.skippedTotal,
     spend: a.spend + b.spend, impressions: a.impressions + b.impressions, conversions: a.conversions + b.conversions,
   };
 
@@ -45,11 +47,13 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
   const [run, setRun] = useState<Run | null>(null);
   const [pick, setPick] = useState<Record<string, string>>({});
   const [over, setOver] = useState(false);
+  const queue = useRef<File[]>([]);
+  const items = useRef<DoneItem[]>([]);
 
-  const open = () => { setStage({ name: "idle" }); setRun(null); dialog.current?.showModal(); };
+  const open = () => { setStage({ name: "idle" }); setRun(null); queue.current = []; items.current = []; dialog.current?.showModal(); };
   const close = () => dialog.current?.close();
 
-  const send = async (r: Run, decisions?: { pick?: Record<string, string> }) => {
+  const send = async (r: Run, decisions?: ImportDecisions) => {
     const { report } = r;
     // Ads together, so each part of a big file touches mostly its own ads.
     const rows = [...report.rows].sort((x, y) => (x.externalId ?? x.adName).localeCompare(y.externalId ?? y.adName));
@@ -73,28 +77,56 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
         }
         total = add(total, res.summary);
       }
-      setStage({ name: "done", summary: total!, notes: report.notes, asOf: report.asOf });
+      const item: DoneItem = { fileName: r.fileName, report, summary: total! };
+      if (r.replace !== undefined) items.current = items.current.map((x, i) => (i === r.replace ? item : x));
+      else items.current = [...items.current, item];
+      if (queue.current.length) return await next();
+      setStage({ name: "done", items: items.current });
       router.refresh();
     } catch {
       setStage({ name: "error", text: "The import failed on the server. Parts that were already saved are in the import log; upload the file again to finish (it is safe to repeat)." });
     }
   };
 
-  const onFile = async (file: File | undefined) => {
+  /** Reads and imports the next file in the queue; an ad that could be two different ones pauses it until answered. */
+  const next = async (): Promise<void> => {
+    const file = queue.current.shift();
     if (!file) return;
-    setStage({ name: "working", text: "Reading the file…" });
+    setStage({ name: "working", text: `Reading ${file.name}…` });
     try {
       const report = await readReportFile(file);
-      if (report.error) return setStage({ name: "error", text: report.error });
+      if (report.error) {
+        items.current = [...items.current];
+        queue.current = [];
+        return setStage({ name: "error", text: `${file.name}: ${report.error}` });
+      }
       const r: Run = { report, batchId: crypto.randomUUID(), fileName: file.name, at: 0, total: null };
       setRun(r);
       await send(r);
     } catch {
-      setStage({ name: "error", text: "That file couldn't be read." });
+      queue.current = [];
+      setStage({ name: "error", text: `${file.name} couldn't be read.` });
     }
   };
 
-  const answer = () => { if (run && stage.name === "asking") void send(run, { pick }); };
+  const onFiles = async (list: FileList | File[] | null | undefined) => {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
+    queue.current = files;
+    items.current = [];
+    await next();
+  };
+
+  /** Re-imports one file with its unplaced ads added from their names. Numbers already saved are kept as they are (newest report wins). */
+  const addMissing = (index: number) => {
+    const item = items.current[index];
+    if (!item) return;
+    const r: Run = { report: item.report, batchId: crypto.randomUUID(), fileName: item.fileName, at: 0, total: null, replace: index };
+    setRun(r);
+    void send(r, { addMissing: true });
+  };
+
+  const answer = () => { if (run && stage.name === "asking") void send(run, { pick, ...(run.replace !== undefined ? { addMissing: true } : {}) }); };
 
   return (
     <>
@@ -111,13 +143,13 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
               <label
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }}
                 onDragLeave={() => setOver(false)}
-                onDrop={(e) => { e.preventDefault(); setOver(false); void onFile(e.dataTransfer.files[0]); }}
+                onDrop={(e) => { e.preventDefault(); setOver(false); void onFiles(e.dataTransfer.files); }}
                 className={`flex cursor-pointer flex-col items-center gap-2 rounded-loose border-2 border-dashed p-8 text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-periwinkle-500 ${over ? "border-brand-green-600 bg-brand-neutral-100" : "border-brand-neutral-250"}`}
               >
                 <FileUp className="size-8 text-muted" aria-hidden />
-                <span className="text-sm font-medium">Drop your export here, or click to choose a file</span>
+                <span className="text-sm font-medium">Drop your exports here, or click to choose files</span>
                 <span className="text-xs text-muted">LinkedIn (ad performance or conversion report), YouTube/DV360 (metrics or conversions) and Trade Desk. CSV or xlsx, any breakdown (weekly, monthly and quarterly are kept apart from the daily numbers).</span>
-                <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" className="sr-only" aria-label="Choose a performance export" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
+                <input type="file" multiple accept=".csv,.tsv,.txt,.xlsx,text/csv" className="sr-only" aria-label="Choose performance exports" onChange={(e) => { void onFiles(e.target.files); e.target.value = ""; }} />
               </label>
               <p className="mt-4 text-xs text-muted">Ads in the file are matched to Ad Studio ads by their saved link, their name, or their concept, month and size. Ads Ad Studio doesn&apos;t have yet are added, with format, size, stage and geo read from their names. Where a day already has numbers, the report generated most recently wins, so an old export can&apos;t overwrite a newer one.</p>
             </>
@@ -153,17 +185,37 @@ export function UploadPerformance({ label = "Upload performance", variant = "sec
             </div>
           )}
 
-          {stage.name === "done" && <Done summary={stage.summary} notes={stage.notes} asOf={stage.asOf} onClose={close} />}
+          {stage.name === "done" && (
+            <div className="space-y-8">
+              {stage.items.map((it, i) => <Done key={`${it.fileName}-${i}`} item={it} many={stage.items.length > 1} onAdd={() => addMissing(i)} onClose={close} last={i === stage.items.length - 1} />)}
+            </div>
+          )}
         </div>
       </dialog>
     </>
   );
 }
 
-function Done({ summary: s, notes, asOf, onClose }: { summary: ImportSummary2; notes: string[]; asOf?: string; onClose: () => void }) {
+const csvCell = (v: string | number | boolean | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+function downloadGap(item: DoneItem) {
+  const lines = [["Ad name", "Impressions", "Can be added from its name", "Why it was left out"].map(csvCell).join(",")];
+  for (const k of item.summary.skipped) lines.push([k.name, k.impressions ?? "", k.addable ? "yes" : "no", k.reason].map(csvCell).join(","));
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${item.summary.platform}-ads-not-placed.csv` });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function Done({ item, many, last, onAdd, onClose }: { item: DoneItem; many: boolean; last: boolean; onAdd: () => void; onClose: () => void }) {
+  const { summary: s, report } = item;
+  const { notes, asOf } = { notes: report.notes, asOf: report.asOf };
   const plat = (PLATFORM_LABEL as Record<string, string>)[s.platform] ?? s.platform.toUpperCase();
+  const totalImpr = report.ads.reduce((a, x) => a + x.impressions, 0);
+  const lostImpr = s.skipped.reduce((a, k) => a + (k.impressions ?? 0), 0);
+  const addable = s.skipped.filter((k) => k.addable).length;
   return (
     <div className="space-y-4" role="status">
+      {many && <h3 className="truncate text-sm font-semibold" title={item.fileName}>{item.fileName}</h3>}
       <p className="text-sm font-medium">
         {s.kind === "conversions"
           ? `Imported ${s.conversions.toLocaleString("en-US")} ${plat} conversions across ${s.days.toLocaleString("en-US")} ad-${s.period === "daily" ? "days" : `${s.period} periods`}.`
@@ -174,7 +226,6 @@ function Done({ summary: s, notes, asOf, onClose }: { summary: ImportSummary2; n
         {s.created > 0 && <li>{s.created.toLocaleString("en-US")} new ads added{s.createdNames.length ? ` (e.g. ${s.createdNames[0]})` : ""}</li>}
         {s.updatedDays > 0 && <li>{s.updatedDays.toLocaleString("en-US")} days already had numbers and were updated{asOf ? ` from the report generated ${asOf}` : ""}</li>}
         {s.keptDays > 0 && <li>{s.keptDays.toLocaleString("en-US")} days kept as stored, because they came from a newer report</li>}
-        {s.skipped.length > 0 && <li>{s.skipped.length.toLocaleString("en-US")} skipped</li>}
         {s.period !== "daily" && (
           <li>
             <Tip label="Upload a daily report for best results"><span className="inline-flex items-center gap-2 font-medium text-ink"><Info className="size-4" aria-hidden /> {s.period[0].toUpperCase() + s.period.slice(1)} data detected</span></Tip>
@@ -183,18 +234,27 @@ function Done({ summary: s, notes, asOf, onClose }: { summary: ImportSummary2; n
         )}
         {notes.map((n) => <li key={n}>{n}</li>)}
       </ul>
-      {s.skipped.length > 0 && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer">Why were some skipped?</summary>
-          <ul className="mt-2 max-h-40 space-y-2 overflow-auto">
-            {s.skipped.slice(0, 50).map((k) => <li key={k.name}><span className="font-medium text-ink">{k.name}</span>: {k.reason}</li>)}
+      {s.skippedTotal > 0 && (
+        <div className="rounded-tight border border-warn-line bg-warn-bg p-4 text-sm text-warn-fg">
+          <p className="flex items-start gap-2 font-medium"><TriangleAlert className="mt-0 size-4 shrink-0" aria-hidden /> {s.skippedTotal.toLocaleString("en-US")} ads in this file weren&apos;t placed{totalImpr > 0 && s.kind === "performance" ? `, ${Math.round((lostImpr / totalImpr) * 100)}% of its impressions` : ""}.</p>
+          <p className="mt-2 text-xs">Their numbers were not imported. {addable > 0 ? `${addable.toLocaleString("en-US")} can be added to Ad Studio from their names.` : "Their names don't carry enough to add them automatically."}</p>
+          <ul className="mt-4 max-h-48 space-y-2 overflow-auto text-xs">
+            {s.skipped.slice(0, 100).map((k) => (
+              <li key={k.name}><span className="font-medium">{k.name}</span>{k.impressions ? ` · ${fmtCompact(k.impressions)} impressions` : ""}: {k.reason}</li>
+            ))}
           </ul>
-        </details>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {addable > 0 && <button type="button" onClick={onAdd} className="btn btn-sm btn-primary"><Plus aria-hidden /> Add {addable.toLocaleString("en-US")} ads and import their numbers</button>}
+            <button type="button" onClick={() => downloadGap(item)} className="btn btn-sm btn-secondary"><Download aria-hidden /> Download the full list</button>
+          </div>
+        </div>
       )}
-      <div className="flex gap-2">
-        <Link href="/gallery" className="btn btn-md btn-primary" onClick={onClose}>View ads</Link>
-        <button type="button" onClick={onClose} className="btn btn-md btn-secondary">Done</button>
-      </div>
+      {last && (
+        <div className="flex gap-2">
+          <Link href="/gallery" className="btn btn-md btn-primary" onClick={onClose}>View ads</Link>
+          <button type="button" onClick={onClose} className="btn btn-md btn-secondary">Done</button>
+        </div>
+      )}
     </div>
   );
 }

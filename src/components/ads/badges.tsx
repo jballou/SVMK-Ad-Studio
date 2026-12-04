@@ -3,7 +3,7 @@ import type { AdStatus } from "@/lib/ads/types";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import type { PlatformKey } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
-import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, FileImage, GalleryHorizontalEnd, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
+import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, FileImage, GalleryHorizontalEnd, Headphones, MonitorPlay, Tv, type LucideIcon } from "lucide-react";
 import type { AdRecord } from "@/lib/ads/types";
 import { Tip } from "@/components/ui/tip";
 
@@ -49,8 +49,8 @@ export function PlatformBadge({ platform }: { platform: PlatformKey }) {
   );
 }
 
-export type FormatKind = "Static" | "Carousel" | "Video" | "CTV" | "Streaming" | "OOH";
-const FORMAT_ICON: Record<FormatKind, LucideIcon> = { Static: FileImage, Carousel: GalleryHorizontalEnd, Video: Clapperboard, CTV: Tv, Streaming: MonitorPlay, OOH: Doghouse };
+export type FormatKind = "Static" | "Carousel" | "Video" | "CTV" | "Streaming" | "OOH" | "Audio";
+const FORMAT_ICON: Record<FormatKind, LucideIcon> = { Static: FileImage, Carousel: GalleryHorizontalEnd, Video: Clapperboard, CTV: Tv, Streaming: MonitorPlay, OOH: Doghouse, Audio: Headphones };
 
 /** What kind of creative an ad is, from its platform and format. Carousels are their own type; YouTube counts as video unless the ad is typed Static. */
 export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement">): FormatKind {
@@ -59,6 +59,7 @@ export function formatKind(ad: Pick<AdRecord, "platform" | "adType" | "placement
   if (/ctv/.test(p)) return "CTV";
   if (/stream/.test(p)) return "Streaming";
   const t = ad.adType ?? "";
+  if (/audio|podcast|radio/i.test(`${ad.platform} ${t}`)) return "Audio";
   if (/carousel/i.test(t)) return "Carousel";
   if (/video/i.test(t)) return "Video";
   // YouTube is mostly video, but it has static ads too: only an ad typed Static (or image) isn't video.

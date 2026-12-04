@@ -31,7 +31,7 @@ describe("DAM sheet parsing", () => {
     expect(detectSheet(["a", "b"])).toBeNull();
   });
 
-  it("builds ads with thumbnails from the file-ID tab, groups carousel slides and skips rows it can't use", () => {
+  it("builds ads with thumbnails from the file-ID tab, groups carousel slides and keeps rows with no usable size", () => {
     const thumbs = thumbIndex(toObjects([THUMB_HEAD, ["/x", "SS_A_1200x1200.PNG", "", "FILE1", "", "", "SS_A_1200x1200"], ["/x", "SS_C_s1.png", "", "S1", "", "", "SS_C_s1"], ["/x", "SS_C_s2.png", "", "S2", "", "", "SS_C_s2"]]).rows);
     const { rows } = toObjects([
       AD_HEAD,
@@ -41,8 +41,8 @@ describe("DAM sheet parsing", () => {
       adRow({ Platform: "LI", CreativeName: "Gamma", Size: "Various", Status: "Live" }),
     ]);
     const { ads, skipped } = parseAdRepository(rows, thumbs);
-    expect(skipped).toHaveLength(1);
-    expect(ads.map((a) => a.name)).toEqual(["Alpha112024_1200x1200", "Beta032025_1080x1080"]);
+    expect(skipped).toHaveLength(0);
+    expect(ads.map((a) => a.name)).toEqual(["Alpha112024_1200x1200", "Beta032025_1080x1080", "Gamma_NoSize"]);
     expect(ads[0]).toMatchObject({ platform: "linkedin", stage: "Interest", status: "retired", geo: "US", driveFileId: "FILE1", launchedAt: "2024-11-01" });
     expect(ads[1]).toMatchObject({ platform: "meta", adType: "Carousel", driveFileId: "S1", status: "live" });
     expect(ads[1].slides?.map((s) => s.n)).toEqual([1, 2]);
@@ -71,7 +71,10 @@ describe("DAM import", () => {
     const rows = [1, 2, 3].map((n) => adRow({ Platform: "LI", Format: "Carousel", CreativeName: "MoreSurveys", Month: "10", Year: "2026", Size: "1200x1200", "Slide # (Carousel Only)": `C${n}`, "File Name": `S${n}`, "Ad Name": "MoreSurveys102026", "Campaign Name": "Camp C" }));
     const parsed = parseAdRepository(toObjects([AD_HEAD, ...rows]).rows, new Map([["s1", "ID1"], ["s2", "ID2"], ["s3", "ID3"]]));
     expect(parsed.ads).toHaveLength(1);
-    expect(parsed.ads[0].slides).toEqual([{ n: 1, fileId: "ID1" }, { n: 2, fileId: "ID2" }, { n: 3, fileId: "ID3" }]);
+    expect(parsed.ads[0].slides).toEqual([{ n: 1, fileId: "ID1", label: "C1" }, { n: 2, fileId: "ID2", label: "C2" }, { n: 3, fileId: "ID3", label: "C3" }]);
+    // The same carousel listed again for another platform doesn't double its slides.
+    const both = parseAdRepository(toObjects([AD_HEAD, ...rows, ...[1, 2, 3].map((n) => adRow({ Platform: "Meta", Format: "Carousel", CreativeName: "MoreSurveys", Month: "10", Year: "2026", Size: "1200x1200", "Slide # (Carousel Only)": `C${n}`, "File Name": `M${n}`, "Ad Name": "MoreSurveys102026" }))]).rows, new Map());
+    expect(both.ads[0].slides).toHaveLength(3);
     const twin = "LI_Carousel_MoreSurveys102026_Design_Static_1200x1200_Oct_";
     await importDamAds(db, parsed.ads);
     const base = (await db.select().from(schema.ads).where(eq(schema.ads.name, "MoreSurveys102026_1200x1200")))[0];
@@ -81,6 +84,20 @@ describe("DAM import", () => {
     expect(got.slides).toHaveLength(3);
     expect(got.adType).toBe("Carousel");
     expect(got.campaign).toBe("Camp C");
+  });
+
+  it("reads audio rows that have no pixel size, named by length", () => {
+    const row = (format: string) => adRow({ Platform: "TTD", Format: format, CreativeName: "ListenMatter", Month: "09", Year: "2026", "Ad Name": "ListenMatter092026", "File Name": "L", "Campaign Name": "Camp" });
+    const { ads, skipped } = parseAdRepository(toObjects([AD_HEAD, row("15s Audio "), row("30s Audio")]).rows, new Map());
+    expect(skipped).toEqual([]);
+    expect(ads.map((a) => [a.name, a.adType, a.platform])).toEqual([["ListenMatter092026_15s", "Audio", "ttd"], ["ListenMatter092026_30s", "Audio", "ttd"]]);
+  });
+
+  it("never skips a row for lacking pixel size: ratio, length or format name it instead", () => {
+    const row = (o: Record<string, string>) => adRow({ Platform: "LI", CreativeName: "Trends", Month: "01", Year: "2026", "Ad Name": "Trends012026", "File Name": "T", ...o });
+    const { ads, skipped } = parseAdRepository(toObjects([AD_HEAD, row({ Format: "30s Video", Size: "9:16" }), row({ Format: "30s Video", Size: "1:1" }), row({ Format: "Text" }), row({ Format: "Static", Size: "1080x1350" })]).rows, new Map());
+    expect(skipped).toEqual([]);
+    expect(ads.map((a) => [a.name, a.width, a.height])).toEqual([["Trends012026_30s_9-16", 608, 1080], ["Trends012026_30s_1-1", 1080, 1080], ["Trends012026_Text", 1080, 1080], ["Trends012026_1080x1350", 1080, 1350]]);
   });
 
   it("saves landing pages and replaces a year of calendar rows", async () => {

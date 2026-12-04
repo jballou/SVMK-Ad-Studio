@@ -384,7 +384,7 @@ const sourceAdInput = z.array(z.object({
   firstDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), lastDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   impressions: z.number().min(0),
 })).max(5000);
-const decisionsInput = z.object({ pick: z.record(z.string(), z.string().max(300)).optional() }).optional();
+const decisionsInput = z.object({ pick: z.record(z.string(), z.string().max(300)).optional(), addMissing: z.boolean().optional() }).optional();
 const importMeta = z.object({
   kind: z.enum(["performance", "conversions"]).default("performance"),
   period: z.enum(["daily", "weekly", "monthly", "quarterly"]).optional(),
@@ -411,7 +411,7 @@ export async function setDummyData(on: boolean): Promise<void> {
 }
 
 // ---- DAM sheet import ----
-const slide = z.object({ n: z.number(), fileId: z.string().optional(), url: z.string().optional() });
+const slide = z.object({ n: z.number(), fileId: z.string().optional(), url: z.string().optional(), label: z.string().max(40).optional() });
 const damAdInput = z.array(z.object({
   name: z.string().min(1), conceptKey: z.string().min(1), platform: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
   adType: z.string(), stage: z.string().optional(), geo: z.string().optional(), status: z.enum(["draft", "live", "paused", "retired"]),

@@ -29,7 +29,7 @@ export interface AdRecord {
   driveFileId?: string;
   srtUrl?: string;
   contentTag?: string;
-  slides?: { n: number; fileId?: string; url?: string }[];
+  slides?: { n: number; fileId?: string; url?: string; label?: string }[];
   copy?: AdCopy;
   art?: AdArtSpec;
   composition?: Composition;

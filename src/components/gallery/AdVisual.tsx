@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Play, X, ZoomIn } from "lucide
 import { AdArt } from "@/components/ads/AdArt";
 import { AdImage } from "@/components/ads/AdImage";
 import { formatKind } from "@/components/ads/badges";
-import { slideImages, videoSource } from "@/lib/ads/media";
+import { slideList, videoSource } from "@/lib/ads/media";
 import type { AdRecord } from "@/lib/ads/types";
 
 type Ad = Pick<AdRecord, "name" | "platform" | "adType" | "placement" | "width" | "height" | "art" | "copy" | "composition" | "imageUrl" | "fileUrl" | "driveFileId" | "slides">;
@@ -53,15 +53,24 @@ const arrow = "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-ce
 export function AdVisual({ ad, href, height, max, vh, zoomable = false }: { ad: Ad; href?: string; /** Fit the well: as wide as it, unless taller than `height`. */ height?: number; /** Or a fixed maximum width. */ max?: number; /** Or as large as fits in this share of the window height. */ vh?: number; /** Adds a zoom button that shows the ad large in a modal. */ zoomable?: boolean }) {
   const kind = formatKind(ad);
   const source = ["Video", "CTV", "Streaming"].includes(kind) ? videoSource(ad) : null;
-  const slides = kind === "Carousel" ? slideImages(ad) : [];
+  const list = kind === "Carousel" ? slideList(ad) : [];
+  const slides = list.map((s) => s.src);
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const r = ad.width / ad.height;
   const width = vh ? `min(100%, calc(${vh}vh * ${r}))` : height ? `min(100%, ${Math.round(height * r)}px)` : max ? `${r >= 1 ? max : Math.round(max * r)}px` : "100%";
   const step = (d: number) => setI((n) => (n + d + slides.length) % slides.length);
+  // Arrow keys step through the slides in the enlarged view.
+  const count = slides.length;
+  useEffect(() => {
+    if (!vh || count < 2) return;
+    const on = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") setI((n) => (n - 1 + count) % count); if (e.key === "ArrowRight") setI((n) => (n + 1) % count); };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [vh, count]);
   const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} />;
-  const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Slide ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
+  const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Carousel slide ${list[i].label}, ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
 
   return (
     <div style={{ width }} className="group/visual relative overflow-hidden">
@@ -75,7 +84,7 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false }: { ad: 
         <>
           <button type="button" onClick={() => step(-1)} aria-label="Previous slide" className={`${arrow} left-2`}><ChevronLeft aria-hidden className="size-5" /></button>
           <button type="button" onClick={() => step(1)} aria-label="Next slide" className={`${arrow} right-2`}><ChevronRight aria-hidden className="size-5" /></button>
-          <span aria-live="polite" className="pointer-events-none absolute bottom-2 right-2 rounded-tight bg-black/60 px-2 py-0 text-xs tabular-nums text-white">{i + 1} / {slides.length}</span>
+          <span aria-live="polite" className="pointer-events-none absolute bottom-2 right-2 rounded-tight bg-black/60 px-2 py-0 text-xs tabular-nums text-white">{vh ? `Slide ${list[i].label} · ` : ""}{i + 1} / {slides.length}</span>
         </>
       )}
       {zoomable && (

@@ -13,6 +13,8 @@ import { placementsFor, type PlatformKey } from "@/lib/specs/platforms";
 export interface ImportDecisions {
   /** For an ad that could be either of several Ad Studio ads: the ad's name, or "__new__" to add it as a new ad. */
   pick?: Record<string, string>;
+  /** Add ads that Ad Studio doesn't have yet (named like `{Concept}{MMYYYY}_{size or length}`) instead of skipping them. */
+  addMissing?: boolean;
 }
 
 export interface ImportInput {
@@ -33,6 +35,8 @@ export interface ImportInput {
   fileName?: string;
 }
 
+export interface SkippedAd { name: string; reason: string; impressions?: number; addable?: boolean }
+
 export type Conflict = { kind: "ambiguous"; key: string; name: string; options: string[] };
 
 export interface ImportSummary2 {
@@ -50,7 +54,9 @@ export interface ImportSummary2 {
   created: number;
   /** Ad Studio ad names for what was created (first few). */
   createdNames: string[];
-  skipped: { name: string; reason: string }[];
+  /** Ads left out, heaviest first (capped at 1,000; `skippedTotal` is the true count). `addable` ones can be added with decisions.addMissing. */
+  skipped: SkippedAd[];
+  skippedTotal: number;
   spend: number;
   impressions: number;
 }
@@ -64,6 +70,16 @@ const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
 interface Target { adId: number; name: string }
 interface ToCreate { name: string; parsed: ParsedAdName; src: SourceAd; keys: string[]; live: boolean; lastDay?: string }
+
+/** `{Concept}{MMYYYY}_{WxH or 15s}` from a YouTube/Trade Desk export, read the same way Ad Studio names are. */
+function parseOtherName(name: string): ParsedAdName | null {
+  const m = /^(.+?)(\d{6})_(\d{2,5}x\d{2,5}|\d{1,3}s)$/i.exec(name.trim());
+  if (!m) return null;
+  const [, conceptKey, month, suffix] = m;
+  const size = /^(\d+)x(\d+)$/i.exec(suffix);
+  const video = !size;
+  return { format: video ? "Video" : "Static", adType: video ? "Video" : "Static", conceptKey, month, width: size ? Number(size[1]) : 1920, height: size ? Number(size[2]) : 1080 };
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -89,11 +105,20 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     if (p) studio.set(norm(p.conceptKey, p.month, p.width, p.height), [...(studio.get(norm(p.conceptKey, p.month, p.width, p.height)) ?? []), a.name]);
   }
 
-  const skipped: ImportSummary2["skipped"] = [];
+  const skipped: SkippedAd[] = [];
   const conflicts: Conflict[] = [];
   const resolved = new Map<string, Target>(); // source key -> existing ad
   const creates = new Map<string, ToCreate>(); // new ad name -> details
   const approximated = new Set<string>(); // source keys attributed to a concept's main ad because its exact size isn't in Ad Studio
+
+  const addOne = (src: SourceAd, parsed: ParsedAdName) => {
+    // Names are unique across platforms; a YouTube and a Trade Desk ad can share one.
+    const name = byName.get(src.name) && byName.get(src.name)!.platform !== platform ? `${src.name}_${platform}` : src.name;
+    const live = /^active$/i.test(src.status ?? "") || (!src.status && !!src.lastDay && dayDiff(src.lastDay, asOf) <= 7);
+    const cur = creates.get(name);
+    if (cur) { cur.keys.push(src.key); cur.live ||= live; if (src.lastDay && (!cur.lastDay || src.lastDay > cur.lastDay)) cur.lastDay = src.lastDay; }
+    else creates.set(name, { name, parsed, src, keys: [src.key], live, lastDay: src.lastDay });
+  };
 
   for (const src of sources) {
     if (src.kind && /messaging/i.test(src.kind)) { skipped.push({ name: src.name, reason: "Message ad (no image size)" }); continue; }
@@ -109,10 +134,19 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
       const family = existing.filter((a) => a.platform === platform && (a.name === base || a.name.startsWith(`${base}_`))).sort((a, b) => a.name.localeCompare(b.name));
       const pick = byName.get(`${base}_${src.name.slice(cut + 1)}`) ?? family[0];
       if (pick && pick.platform === platform) { resolved.set(src.key, { adId: pick.id, name: pick.name }); if (!byName.has(`${base}_${src.name.slice(cut + 1)}`)) approximated.add(src.key); continue; }
-      skipped.push({ name: src.name, reason: `"${base}" isn't an ${platform} ad in Ad Studio yet. Add it in Asset management or sync the sheet, then upload again.` });
+      const made = parseOtherName(src.name);
+      if (made && decisions.addMissing) {
+        addOne(src, made);
+        continue;
+      }
+      skipped.push({ name: src.name, reason: `"${base}" isn't a ${platform} ad in Ad Studio yet.${made ? " It can be added from its name." : " Its name isn't `{Concept}{MMYYYY}_{size or length}`, so add it in Asset management."}`, impressions: src.impressions, addable: !!made });
       continue;
     }
-    if (kind === "conversions") { skipped.push({ name: src.name, reason: "Not in Ad Studio yet. Upload the performance report for these dates first." }); continue; }
+    if (kind === "conversions" && !decisions.addMissing) {
+      const p = parseLinkedInAdName(src.name);
+      skipped.push({ name: src.name, reason: "Not in Ad Studio yet. Upload the performance report for these dates first, or add it from its name.", impressions: src.impressions, addable: !!(p?.width && p.height) });
+      continue;
+    }
 
     const parsed = parseLinkedInAdName(src.name);
     const candidates = parsed ? studio.get(norm(parsed.conceptKey, parsed.month, parsed.width, parsed.height)) ?? [] : [];
@@ -123,11 +157,11 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
 
     if (!parsed) {
       const unnamed = src.name === src.externalId;
-      skipped.push({ name: src.name, reason: unnamed ? "No name in the platform, so its format and size can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape" });
+      skipped.push({ name: src.name, reason: unnamed ? "No name in the platform, so its format and size can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape", impressions: src.impressions });
       continue;
     }
-    if (!parsed.width || !parsed.height) { skipped.push({ name: src.name, reason: "No size in the name" }); continue; }
-    if (exact) { skipped.push({ name: src.name, reason: `Name is already used by a ${exact.platform} ad` }); continue; }
+    if (!parsed.width || !parsed.height) { skipped.push({ name: src.name, reason: "No size in the name", impressions: src.impressions }); continue; }
+    if (exact) { skipped.push({ name: src.name, reason: `Name is already used by a ${exact.platform} ad`, impressions: src.impressions }); continue; }
     const cur = creates.get(src.name);
     const live = /^active$/i.test(src.status ?? "");
     if (cur) {
@@ -268,7 +302,8 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     const matchedIds = new Set([...resolved.values()].map((r) => r.adId));
     summary = {
       platform, kind, period, days: out.length, keptDays: kept, updatedDays: updated, matched: matchedIds.size, created: created.length, createdNames: created.slice(0, 5).map((c) => c.name),
-      skipped: [...skipped, ...(approximated.size ? [{ name: `${approximated.size} ${platform} creatives`, reason: "Their exact size isn't in Ad Studio, so their numbers were added to the concept's main ad." }] : [])].slice(0, 300),
+      skipped: [...skipped, ...(approximated.size ? [{ name: `${approximated.size} ${platform} creatives`, reason: "Their exact size isn't in Ad Studio, so their numbers were added to the concept's main ad." }] : [])].sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0)).slice(0, 1000),
+      skippedTotal: skipped.length,
       spend: kind === "performance" ? out.reduce((a, o) => a + (o.spend ?? 0), 0) : 0,
       impressions: kind === "performance" ? out.reduce((a, o) => a + (o.impressions ?? 0), 0) : 0,
       conversions: out.reduce((a, o) => a + (o.conversions ?? 0), 0),

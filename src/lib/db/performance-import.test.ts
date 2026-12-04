@@ -108,6 +108,23 @@ describe("runPerformanceImport", () => {
     expect(await stored("Floating032025_1920x1080", "2026-03-01")).toMatchObject({ impressions: 100, videoCompletions: 40, source: "youtube" });
   });
 
+  it("reports ads it can't place with their weight, and adds them from their names when asked (a name taken by another platform gets a suffix)", async () => {
+    const yt = (name: string, impressions: number) => ({ key: name, name, impressions });
+    const ads = [yt("Gap032025_15s", 900), yt("Gap032025_30s", 100), yt("NoShape", 5)];
+    const rows = ads.map((a) => ({ adName: a.name, day: "2026-03-02", spend: 2, impressions: a.impressions, clicks: 1, conversions: 0 }));
+    const first = await runPerformanceImport(db, { platform: "youtube", asOf: iso(0), ads, rows });
+    if (first.status !== "done") throw new Error("expected done");
+    expect(first.summary.skippedTotal).toBe(3);
+    expect(first.summary.skipped.map((k) => [k.name, k.addable])).toEqual([["Gap032025_15s", true], ["Gap032025_30s", true], ["NoShape", false]]);
+    const second = await runPerformanceImport(db, { platform: "youtube", asOf: iso(0), ads, rows, decisions: { addMissing: true } });
+    expect(second).toMatchObject({ status: "done", summary: { created: 2, days: 2, skippedTotal: 1 } });
+    expect(await stored("Gap032025_15s", "2026-03-02")).toMatchObject({ impressions: 900 });
+    // The same creative on Trade Desk: the name is taken, so it is added with the platform on the end.
+    const ttd = await runPerformanceImport(db, { platform: "ttd", asOf: iso(0), ads: [yt("Gap032025_15s", 50)], rows: [{ adName: "Gap032025_15s", day: "2026-03-02", spend: 1, impressions: 50, clicks: 0, conversions: 0 }], decisions: { addMissing: true } });
+    expect(ttd).toMatchObject({ status: "done", summary: { created: 1 } });
+    expect(await stored("Gap032025_15s_ttd", "2026-03-02")).toMatchObject({ impressions: 50 });
+  });
+
   it("asks which ad when two Ad Studio ads fit one LinkedIn ad", async () => {
     await createBatch(db, {
       name: "dupes", createdBy: "t", placements: ["linkedin-single-image"],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatKind, isVideoAd, mediaOf } from "@/components/ads/badges";
-import { driveIdOf, slideImages, videoSource } from "./media";
+import { driveIdOf, slideImages, slideList, videoSource } from "./media";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 describe("media helpers", () => {
@@ -29,5 +29,21 @@ describe("ad type", () => {
     expect(formatKind(ad("linkedin", "Carousel"))).toBe("Carousel");
     expect(mediaOf(ad("linkedin", "Carousel"))).toBe("Carousel");
     expect(formatKind(ad("ctv", "Video"))).toBe("CTV");
+  });
+});
+
+describe("slideList", () => {
+  it("orders slides and labels them from the sheet's Slide # (or #n)", () => {
+    const [A, B, C] = ["A", "B", "C"].map((c) => ID.replace(/^./, c));
+    expect(slideList({ slides: [{ n: 2, fileId: B, label: "C2" }, { n: 1, fileId: A, label: "C1" }, { n: 3, fileId: C }, { n: 4 }] })).toEqual([
+      { src: `/api/drive/${A}`, label: "C1" }, { src: `/api/drive/${B}`, label: "C2" }, { src: `/api/drive/${C}`, label: "#3" },
+    ]);
+  });
+});
+
+describe("audio ads", () => {
+  it("are their own kind, filed under the Audio media filter", () => {
+    expect(formatKind({ platform: "ttd", adType: "Audio", placement: "ttd-default" })).toBe("Audio");
+    expect(mediaOf({ platform: "ttd", adType: "Audio", placement: "ttd-default" })).toBe("Audio");
   });
 });

@@ -13,7 +13,7 @@ import { Card, Stat } from "@/components/ui/primitives";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { AdVisual } from "@/components/gallery/AdVisual";
 import { formatKind } from "@/components/ads/badges";
-import { slideImages, videoSource } from "@/lib/ads/media";
+import { slideList, videoSource } from "@/lib/ads/media";
 import { PeriodTable } from "@/components/analytics/PeriodTable";
 import { getPeriodMetrics, PERIODS } from "@/lib/db/periods";
 import { dailySeries, rates, sumPoints, totalsByAd } from "@/lib/analytics/aggregate";
@@ -23,7 +23,7 @@ import { getChecks, periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
 import { MAX_POINTS, type Criterion } from "@/lib/scorecard/score";
-import { allPlacements, customPlatforms } from "@/lib/specs/platforms";
+import { allPlacements, customPlatforms, platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Loadable } from "@/components/ui/loadable";
 import { getDb } from "@/db";
@@ -89,7 +89,8 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
 
   const kind = formatKind(ad);
   const playable = (["Video", "CTV", "Streaming"].includes(kind) && videoSource(ad)) || null;
-  const slideCount = kind === "Carousel" ? slideImages(ad).length : 0;
+  const slideLabels = kind === "Carousel" ? slideList(ad).map((s) => s.label) : [];
+  const slideCount = slideLabels.length;
   const ctr = dailySeries(points, (x) => rates(x).ctr);
   const impressions = dailySeries(points, (x) => x.impressions);
   const rolling = fatigue?.series ?? [];
@@ -103,7 +104,7 @@ async function Content({ params }: { params: Promise<{ name: string }> }) {
           <h1 className="break-all text-2xl font-semibold tracking-tight">{ad.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-4">
             <StatusChip status={ad.status} /><PlatformBadge platform={ad.platform} />
-            <span className="text-sm text-brand-neutral-650">{placement?.label ?? ad.placement} · {ad.width}×{ad.height}</span>
+            <span className="text-sm text-brand-neutral-650">{kind === "Carousel" ? `${platformLabel(ad.platform)} carousel${slideLabels.length > 1 ? ` · ${slideLabels.length} slides (${slideLabels[0]}–${slideLabels[slideLabels.length - 1]})` : ""}` : placement?.label ?? ad.placement} · {ad.width}×{ad.height}</span>
             <span className="text-sm text-brand-neutral-650">{ad.campaign}</span>
             {ad.fileUrl && <a href={ad.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm underline">{/drive\.google\.com/.test(ad.fileUrl) && <DriveIcon className="size-3.5" />}Open file</a>}
             {ad.srtUrl && <a href={ad.srtUrl} target="_blank" rel="noreferrer" className="text-sm underline">Captions (SRT)</a>}

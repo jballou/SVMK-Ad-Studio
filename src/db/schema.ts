@@ -108,7 +108,7 @@ export const ads = pgTable("ads", {
   campaign: text("campaign"),
   contentTag: text("content_tag"),
   /** Carousel slides: [{n, fileId}] in order. */
-  slides: jsonb("slides").$type<{ n: number; fileId?: string; url?: string }[]>(),
+  slides: jsonb("slides").$type<{ n: number; fileId?: string; url?: string; label?: string }[]>(),
 });
 
 export const metricsDaily = pgTable(
