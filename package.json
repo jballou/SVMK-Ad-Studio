@@ -19,9 +19,11 @@
     "figma:extract": "tsx scripts/figma-extract.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.132",
     "@ark-ui/react": "^5.40.0",
     "@electric-sql/pglite": "^0.5.15",
     "@vercel/blob": "^2.8.2",
+    "ai": "^7.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",

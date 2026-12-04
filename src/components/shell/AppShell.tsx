@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { LogOut, PanelLeft, Search } from "lucide-react";
 import { initials } from "@/lib/auth/session";
+import { tint } from "./PresenceBubbles";
 import { PresenceBubbles } from "./PresenceBubbles";
 import { resetMe, useMe } from "@/components/auth/me";
 import { signOut } from "@/app/login/actions";
@@ -97,7 +98,7 @@ function Sidebar() {
         <NavLink item={SETTINGS_ITEM} pathname={pathname} collapsed={collapsed} />
       </div>
       <div className={`mt-2 flex gap-2 border-t border-line pt-2 ${collapsed ? "flex-col items-center" : "items-center"}`}>
-        <span title={user?.name} aria-label={user ? `Signed in as ${user.name}` : undefined} className="grid size-8 shrink-0 place-items-center rounded-round bg-brand-periwinkle-200 text-xs font-bold text-brand-periwinkle-800">{user ? initials(user.name) : ""}</span>
+        <span title={user?.name} aria-label={user ? `Signed in as ${user.name}` : undefined} className={`grid size-8 shrink-0 place-items-center rounded-round text-xs font-semibold text-white ${user ? tint(user.email) : "bg-brand-neutral-150"}`}>{user ? initials(user.name) : ""}</span>
         {!collapsed && <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{user?.name}</span>}
         {!collapsed && user && <form action={signOut} onSubmit={resetMe}><button type="submit" aria-label="Sign out" title="Sign out" className="btn btn-ghost btn-icon shrink-0 text-n-800"><LogOut className="size-4" aria-hidden /></button></form>}
       </div>

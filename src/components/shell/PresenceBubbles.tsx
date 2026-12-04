@@ -6,7 +6,7 @@ import { useMe } from "@/components/auth/me";
 
 interface Person { email: string; name: string }
 const TINTS = ["bg-brand-red-500", "bg-brand-periwinkle-500", "bg-brand-green-600", "bg-brand-orange-600", "bg-brand-yellow-500", "bg-brand-neutral-750"];
-const tint = (email: string) => TINTS[[...email].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
+export const tint = (email: string) => TINTS[[...email].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 const SHOWN = 5;
 const BEAT_MS = 30_000;
 
