@@ -1,0 +1,54 @@
+// Matches an ad created from an uploaded performance report back to the DAM sheet's ad, using the naming convention
+// `{Concept}{MMYYYY}_{W}x{H}` or `{Concept}{MMYYYY}_{N}s[_{ratio}]` that both sides follow (LinkedIn adds its own LI_ prefix and suffixes).
+import { parseLinkedInAdName } from "./linkedin";
+
+export interface NameKey { concept: string; month: string; width?: number; height?: number; seconds?: number }
+
+const PLATFORM_SUFFIX = /_(youtube|ttd|linkedin|meta|reddit|ctv|native|pmax)$/i;
+
+/** Concept, month and size or length from an ad name in either platform's or the DAM's shape. Null when it doesn't follow the convention. */
+export function nameKey(raw: string): NameKey | null {
+  const name = raw.replace(/%20|\s+/g, "").replace(PLATFORM_SUFFIX, "");
+  const li = parseLinkedInAdName(name);
+  if (li?.month) return { concept: li.conceptKey.toLowerCase(), month: li.month, width: li.width, height: li.height };
+  const m = /^(.+?)(\d{6})_(?:(\d{2,5})x(\d{2,5})|(\d{1,3})s)(?:_\d+-\d+)?$/i.exec(name);
+  if (!m) return null;
+  return { concept: m[1].toLowerCase(), month: m[2], width: m[3] ? Number(m[3]) : undefined, height: m[4] ? Number(m[4]) : undefined, seconds: m[5] ? Number(m[5]) : undefined };
+}
+
+const sameShape = (a: NameKey, b: NameKey) =>
+  a.concept === b.concept && a.month === b.month &&
+  (a.seconds !== undefined ? a.seconds === b.seconds : a.width !== undefined && a.width === b.width && a.height === b.height);
+
+/** The DAM ads (same platform) that are this ad: same concept and month, and the same size or length. */
+export function damMatches<T extends { name: string; platform: string }>(imported: { name: string; platform: string }, dam: T[]): T[] {
+  const key = nameKey(imported.name);
+  if (!key) return [];
+  return dam.filter((d) => d.platform === imported.platform && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export interface Suggestion<T> { ad: T; reason: string }
+
+const shape = (k: NameKey) => (k.seconds !== undefined ? `${k.seconds}s` : `${k.width}x${k.height}`);
+
+/**
+ * DAM ads that look like this ad without being a clean match: the same concept and month but another size or length, an
+ * exact shape that several DAM ads share, or the same concept in another month. Best first.
+ */
+export function closeMatches<T extends { name: string; platform: string }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
+  const key = nameKey(imported.name);
+  if (!key) return [];
+  const out: (Suggestion<T> & { score: number })[] = [];
+  for (const d of dam) {
+    const k = nameKey(d.name);
+    if (!k || k.concept !== key.concept) continue;
+    const samePlatform = d.platform === imported.platform;
+    if (k.month === key.month) {
+      const exact = sameShape(key, k);
+      out.push({ ad: d, score: (samePlatform ? 20 : 10) + (exact ? 5 : 0), reason: `${samePlatform ? "Same platform" : `On ${d.platform}`}, same concept and month${exact ? ", same size or length" : `, ${shape(k)} instead of ${shape(key)}`}` });
+    } else if (samePlatform) {
+      out.push({ ad: d, score: 1, reason: `Same concept on this platform, but ${k.month.slice(0, 2)}/${k.month.slice(2)} instead of ${key.month.slice(0, 2)}/${key.month.slice(2)}` });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score || a.ad.name.localeCompare(b.ad.name)).slice(0, limit).map(({ ad, reason }) => ({ ad, reason }));
+}

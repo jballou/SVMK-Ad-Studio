@@ -9,3 +9,8 @@ export function fmtDate(iso: string | undefined, opts: Intl.DateTimeFormatOption
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-US", { ...opts, timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }
+
+/** A launch date. `monthOnly` (see AdRecord.launchMonthOnly) shows just month and year, since the day isn't known. */
+export function fmtLaunch(iso: string | undefined, monthOnly = false): string {
+  return monthOnly ? fmtDate(iso, { month: "short", year: "numeric" }) : fmtDate(iso);
+}

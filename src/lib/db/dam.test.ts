@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
-import { attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
+import { damSuggestions, mapAdToDam, searchDamAds, linkImportedAds, attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
 import { listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -159,5 +159,59 @@ describe("concept key from the Ad Name", () => {
     expect(ads[0].conceptKey).toBe("101GoodCompany");
     expect(ads[0].name).toBe("101GoodCompany102026_1200x1200");
     expect(ads[0].driveFileId).toBe("ID12345678901");
+  });
+});
+
+describe("linkImportedAds", () => {
+  it("matches report-created ads to their DAM ad by name and flags the rest", async () => {
+    const { rows } = toObjects([
+      AD_HEAD,
+      adRow({ Platform: "YouTube", Funnel: "Awareness", Format: "Video", CreativeName: "LinkTest", Month: "8", Year: "2026", Size: "1920x1080", "File Name": "LT_1920x1080", "Ad Name": "LinkTest082026", "Link to File": "https://drive.google.com/file/d/LINKFILE12345678/view", Status: "Live" }),
+    ]);
+    const parsed = parseAdRepository(rows, new Map([["lt_1920x1080", "LINKFILE12345678"]]));
+    await importDamAds(db, parsed.ads);
+    const [dam] = await db.select().from(schema.ads).where(eq(schema.ads.name, parsed.ads[0].name));
+    const mk = (name: string) => db.insert(schema.ads).values({ creativeId: dam.creativeId, name, platform: "youtube", placement: "youtube-video", adType: "Video", status: "live", tags: { persona: [], source: "youtube-import" } });
+    await mk("LinkTest082026_1920x1080_youtube");
+    await mk("Orphan012026_15s");
+    const r = await linkImportedAds(db);
+    expect(r).toEqual({ matched: 1, missing: 1, review: 0 });
+    const [hit] = await db.select().from(schema.ads).where(eq(schema.ads.name, "LinkTest082026_1920x1080_youtube"));
+    expect(hit.driveFileId).toBe("LINKFILE12345678");
+    expect(hit.tags).toMatchObject({ damMatch: parsed.ads[0].name });
+    const [miss] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Orphan012026_15s"));
+    expect(miss.tags).toMatchObject({ damMissing: true });
+  });
+});
+
+describe("choosing a DAM ad by hand", () => {
+  it("flags close matches for review, suggests them, and maps the chosen one", async () => {
+    const { rows } = toObjects([
+      AD_HEAD,
+      adRow({ Platform: "YouTube", Funnel: "Awareness", Format: "Video", CreativeName: "Pick", Month: "9", Year: "2026", Size: "1280x720", "File Name": "PK_1280x720", "Ad Name": "Pick092026", "Link to File": "https://drive.google.com/file/d/PICKFILE123456789/view", Status: "Live", "Campaign Name": "Pick Camp" }),
+    ]);
+    const parsed = parseAdRepository(rows, new Map([["pk_1280x720", "PICKFILE123456789"]]));
+    await importDamAds(db, parsed.ads);
+    const [dam] = await db.select().from(schema.ads).where(eq(schema.ads.name, parsed.ads[0].name));
+    await db.insert(schema.ads).values({ creativeId: dam.creativeId, name: "Pick092026_15s", platform: "youtube", placement: "youtube-video", adType: "Video", status: "live", tags: { persona: [], source: "youtube-import" } });
+    const r = await linkImportedAds(db);
+    expect(r.review).toBeGreaterThanOrEqual(1);
+    const [flagged] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pick092026_15s"));
+    expect(flagged.tags).toMatchObject({ damMissing: true, damReview: true });
+
+    const options = await damSuggestions(db, "Pick092026_15s");
+    expect(options.map((o) => o.name)).toContain(parsed.ads[0].name);
+    expect((await searchDamAds(db, "Pick09")).map((o) => o.name)).toContain(parsed.ads[0].name);
+
+    expect(await mapAdToDam(db, "Pick092026_15s", parsed.ads[0].name)).toBe(true);
+    const [mapped] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pick092026_15s"));
+    expect(mapped).toMatchObject({ driveFileId: "PICKFILE123456789", campaign: "Pick Camp" });
+    expect(mapped.tags).toMatchObject({ damMatch: parsed.ads[0].name });
+    expect(mapped.tags).not.toHaveProperty("damMissing");
+    // A hand-made match survives the next automatic pass.
+    await linkImportedAds(db);
+    const [again] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pick092026_15s"));
+    expect(again.tags).toMatchObject({ damMatch: parsed.ads[0].name });
+    expect(await mapAdToDam(db, "nope", parsed.ads[0].name)).toBe(false);
   });
 });

@@ -19,14 +19,18 @@ export interface AdRecord {
   stage?: string;
   geo?: string;
   launchedAt?: string; // ISO date
+  /** Set when the launch date is on the 1st and nothing shows it is a real day (no daily data starting then), so only the month is known. */
+  launchMonthOnly?: boolean;
   pausedAt?: string;
   imageUrl?: string;
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string; ssScs?: string };
+  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; offer?: string; ssScs?: string; /** Name of the DAM ad a report-created ad was matched to. */ damMatch?: string; /** Set on a report-created ad that no DAM ad matches by name. */ damMissing?: boolean; /** With damMissing: DAM ads look close, so the user is asked to pick one. */ damReview?: boolean };
   campaign?: string;
   /** Finished file (Drive) and captions, with carousel slides in order. */
   fileUrl?: string;
   /** The Drive file the DAM sheet matched to this ad (its video or picture). */
   driveFileId?: string;
+  /** The linked file's real MIME type from Drive (video/mp4, image/png, ...), when known. */
+  fileMime?: string;
   srtUrl?: string;
   contentTag?: string;
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];

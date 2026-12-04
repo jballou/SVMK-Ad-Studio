@@ -59,6 +59,8 @@ export interface ScorecardInput {
 
 export type Scorecard =
   | { state: "too-early"; daysLive: number; impressions: number; gate: LearningGate }
+  /** Past the learning period (or never launched) with no performance numbers at all: nothing to score. */
+  | { state: "no-data" }
   | { state: "scored"; score: Score; criteria: Record<Criterion, CriterionResult> };
 
 function primaryStrength(ad: AdRecord, t: Totals | undefined, benchmarks: Benchmark[]): number | undefined {
@@ -73,6 +75,8 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
   const gate = input.gate ?? DEFAULT_GATE;
   const days = daysLive(ad, today);
   const impressions = totals?.impressions ?? 0;
+  // No numbers at all is "no data", unless the ad is young enough that none are expected yet.
+  if (impressions === 0 && days >= gate.minDays) return { state: "no-data" };
   if (isTooEarly(days, impressions, gate)) return { state: "too-early", daysLive: days, impressions, gate };
 
   const t = totals ?? { spend: 0, impressions: 0, clicks: 0, conversions: 0 };

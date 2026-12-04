@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AdVisual } from "@/components/gallery/AdVisual";
-import { FormatIcon, PlatformBadge } from "@/components/ads/badges";
+import { DamMissing, FormatIcon, PlatformBadge } from "@/components/ads/badges";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
 import { EmptyState } from "@/components/ui/primitives";
@@ -37,6 +37,7 @@ export function VideoAds({ ads, stats, initial }: { ads: AdRecord[]; stats: Reco
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <FormatIcon ad={a} /><PlatformBadge platform={a.platform} /><span>{a.width}×{a.height}</span>
                   </div>
+                  <DamMissing ad={a} />
                 </Link>
               </div>
             </li>

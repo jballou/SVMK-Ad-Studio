@@ -42,6 +42,7 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     campaign: ad.campaign ?? concept.campaign ?? undefined,
     fileUrl: ad.fileUrl ?? undefined,
     driveFileId: ad.driveFileId ?? undefined,
+    fileMime: ad.fileMime || undefined,
     srtUrl: ad.srtUrl ?? undefined,
     contentTag: ad.contentTag ?? undefined,
     slides: ad.slides ?? undefined,

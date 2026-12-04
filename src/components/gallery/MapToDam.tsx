@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { LoaderCircle, X } from "lucide-react";
+import { damSuggestionsAction, mapAdToDamAction, searchDamAdsAction } from "@/app/actions";
+import type { DamChoice } from "@/lib/db/dam";
+
+/**
+ * "DAM entry missing" with a way out: lists the DAM ads that look like this one (other size, several candidates, another
+ * month) plus a name search, and maps the ad to the one the user picks. Opens by itself once when there are close candidates.
+ */
+export function MapToDam({ adName, review }: { adName: string; review: boolean }) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [choices, setChoices] = useState<DamChoice[] | null>(null);
+  const [found, setFound] = useState<DamChoice[] | null>(null);
+  const [picked, setPicked] = useState("");
+  const [q, setQ] = useState("");
+  const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const seen = `dam-review:${adName}`;
+
+  const load = () => { void damSuggestionsAction(adName).then(setChoices); };
+  const open = () => {
+    dialog.current?.showModal();
+    if (!choices) load();
+  };
+  // A close match is worth asking about once; after that the warning stays and this button is there when wanted.
+  useEffect(() => {
+    if (!review || window.localStorage.getItem(seen)) return;
+    dialog.current?.showModal();
+    void damSuggestionsAction(adName).then(setChoices);
+  }, [review, seen, adName]);
+  const close = () => { window.localStorage.setItem(seen, "1"); dialog.current?.close(); };
+  const search = async (e: React.FormEvent) => { e.preventDefault(); setFound(await searchDamAdsAction(q)); };
+  const save = async () => {
+    setState("saving");
+    const r = await mapAdToDamAction(adName, picked).catch(() => ({ ok: false }));
+    if (!r.ok) return setState("error");
+    dialog.current?.close();
+    router.refresh();
+  };
+
+  const list = (items: DamChoice[]) => (
+    <ul className="divide-y divide-brand-neutral-200 rounded-tight border border-brand-neutral-200">
+      {items.map((c) => (
+        <li key={`${c.platform}:${c.name}`}>
+          <label className="flex cursor-pointer items-start gap-4 p-4 hover:bg-brand-neutral-100">
+            <input type="radio" name="dam-pick" value={c.name} checked={picked === c.name} onChange={() => setPicked(c.name)} className="mt-0 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block break-all text-sm font-medium">{c.name}</span>
+              <span className="block text-xs text-brand-neutral-650">{c.platform} · {c.size}{c.campaign ? ` · ${c.campaign}` : ""}{c.hasFile ? "" : " · no file linked"}</span>
+              {c.reason && <span className="block text-xs text-brand-neutral-650">{c.reason}</span>}
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <>
+      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0">Choose DAM ad</button>
+      <dialog ref={dialog} onClose={() => window.localStorage.setItem(seen, "1")} aria-labelledby="map-dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
+        <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+          <h2 id="map-dam-title" className="text-base font-semibold">Which DAM ad is this?</h2>
+          <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden className="size-4" /></button>
+        </div>
+        <div className="space-y-4 p-4">
+          <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report. These DAM ads look close. Pick the one it is and its file, campaign and tag will carry across.</p>
+          {choices === null ? <p className="flex items-center gap-2 text-sm text-brand-neutral-650"><LoaderCircle aria-hidden className="size-4 animate-spin" /> Looking…</p> : choices.length ? list(choices) : <p className="text-sm text-brand-neutral-650">No DAM ad has a similar name. Search for it below, or add it to the Ad Repository and click Reload.</p>}
+          <form onSubmit={search} className="flex items-end gap-2">
+            <label className="min-w-0 flex-1 text-xs font-medium text-brand-neutral-650">Search the DAM by name<input value={q} onChange={(e) => setQ(e.target.value)} className="mt-0 block h-8 w-full rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm text-ink" placeholder="e.g. 117TheAnthem" /></label>
+            <button type="submit" className="btn btn-sm btn-secondary">Search</button>
+          </form>
+          {found && (found.length ? list(found) : <p className="text-sm text-brand-neutral-650">Nothing in the DAM matches “{q}”.</p>)}
+          {state === "error" && <p role="alert" className="text-sm text-brand-red-500">Couldn&apos;t save that. Try again.</p>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-brand-neutral-200 p-4">
+          <button type="button" onClick={close} className="btn btn-sm btn-ghost">Not now</button>
+          <button type="button" onClick={save} disabled={!picked || state === "saving"} className="btn btn-sm btn-primary">{state === "saving" ? "Saving…" : "Use this DAM ad"}</button>
+        </div>
+      </dialog>
+    </>
+  );
+}

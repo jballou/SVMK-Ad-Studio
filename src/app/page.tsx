@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { AlertTriangle, Trophy } from "lucide-react";
 import { AdThumb } from "@/components/ads/AdThumb";
-import { BandChip, PlatformBadge, TooEarlyChip } from "@/components/ads/badges";
+import { BandChip, PlatformBadge, UnscoredChip } from "@/components/ads/badges";
 import { HBar } from "@/components/charts/HBar";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
@@ -50,11 +50,12 @@ async function Content() {
   const bottom = ranked.filter((r) => r.ad.status === "live").slice(-3).reverse();
 
   const bands = new Map<Band, number>();
-  let early = 0;
+  let early = 0, noData = 0;
   for (const a of live) {
     const c = cards.get(a.name);
     if (!c) continue;
     if (c.state === "too-early") early++;
+    else if (c.state === "no-data") noData++;
     else bands.set(c.score.band, (bands.get(c.score.band) ?? 0) + 1);
   }
   const attention = [...fatigue.filter((f) => f.level === "fatigued").map((f) => f.ad.name), ...live.filter((a) => cards.get(a.name)?.state === "scored" && (cards.get(a.name) as { score: { band: Band } }).score.band === "refresh-pause").map((a) => a.name)];
@@ -92,6 +93,7 @@ async function Content() {
             items={[
               ...(["keep-scale", "monitor-optimize", "optimize-test", "refresh-pause"] as Band[]).map((b) => ({ label: BAND_LABEL[b], value: bands.get(b) ?? 0, color: { "keep-scale": "#08794A", "monitor-optimize": "#7068EB", "optimize-test": "#D07A2F", "refresh-pause": "#AE453F" }[b] })),
               { label: "Too early", value: early, color: "#AFABA1" },
+              { label: "No data", value: noData, color: "#D5D2CB" },
             ]}
           />
         </Card>
@@ -145,7 +147,7 @@ async function Content() {
                   <Link href={`/gallery/${ad.name}`} className="flex items-center gap-4 px-4 py-4 hover:bg-brand-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-periwinkle-500">
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{ad.name}</span><PlatformBadge platform={ad.platform} /></span>
                     <span className="text-sm tabular-nums text-brand-red-500">{idx.toFixed(2)}×</span>
-                    {c.state === "scored" ? <BandChip band={c.score.band} percent={c.score.percent} /> : <TooEarlyChip />}
+                    {c.state === "scored" ? <BandChip band={c.score.band} percent={c.score.percent} /> : <UnscoredChip state={c.state} />}
                   </Link>
                 </li>
               );

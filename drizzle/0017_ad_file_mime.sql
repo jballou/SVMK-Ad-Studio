@@ -1,0 +1,1 @@
+ALTER TABLE "ads" ADD COLUMN "file_mime" text;

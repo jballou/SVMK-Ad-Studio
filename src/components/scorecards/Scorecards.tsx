@@ -6,7 +6,7 @@ import { CircleCheck, CircleX } from "lucide-react";
 import { saveManualChecks } from "@/app/actions";
 import { UploadPerformance } from "./UploadPerformance";
 import { AdThumb } from "@/components/ads/AdThumb";
-import { BandChip, PlatformBadge, StatusChip, TooEarlyChip } from "@/components/ads/badges";
+import { BandChip, PlatformBadge, StatusChip, UnscoredChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState, Stat } from "@/components/ui/primitives";
 import type { AdRecord } from "@/lib/ads/types";
@@ -73,11 +73,11 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
   const inScope = cards.filter((c) => (!platform || c.ad.platform === platform) && (!status || c.ad.status === status));
   const counts = new Map<string, number>();
   for (const c of inScope) {
-    const k = c.card.state === "scored" ? c.card.score.band : "too-early";
+    const k = c.card.state === "scored" ? c.card.score.band : c.card.state;
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   const shown = inScope
-    .filter((c) => !band || (band === "too-early" ? c.card.state === "too-early" : c.card.state === "scored" && c.card.score.band === band))
+    .filter((c) => !band || (band === "too-early" || band === "no-data" ? c.card.state === band : c.card.state === "scored" && c.card.score.band === band))
     .sort((a, b) => {
       const sa = a.card.state === "scored" ? a.card.score.percent : 101;
       const sb = b.card.state === "scored" ? b.card.score.percent : 101;
@@ -89,7 +89,7 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         {BANDS.map((b) => (
           <button key={b} type="button" onClick={() => { setBand(band === b ? "" : b); reset(); }} aria-pressed={band === b} className={`rounded-tight text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${band === b ? "ring-2 ring-brand-green-600" : ""}`}>
             <Stat label={BAND_LABEL[b]} value={String(counts.get(b) ?? 0)} sub={{ "keep-scale": "90–100%", "monitor-optimize": "70–89%", "optimize-test": "50–69%", "refresh-pause": "below 50%" }[b]} />
@@ -97,6 +97,9 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
         ))}
         <button type="button" onClick={() => { setBand(band === "too-early" ? "" : "too-early"); reset(); }} aria-pressed={band === "too-early"} className={`rounded-tight text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${band === "too-early" ? "ring-2 ring-brand-green-600" : ""}`}>
           <Stat label="Too early" value={String(counts.get("too-early") ?? 0)} sub={`under ${gate.minDays} days or ${gate.minImpressions.toLocaleString("en-US")} impr.`} />
+        </button>
+        <button type="button" onClick={() => { setBand(band === "no-data" ? "" : "no-data"); reset(); }} aria-pressed={band === "no-data"} className={`rounded-tight text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${band === "no-data" ? "ring-2 ring-brand-green-600" : ""}`}>
+          <Stat label="No data" value={String(counts.get("no-data") ?? 0)} sub="no performance uploaded" />
         </button>
       </div>
 
@@ -109,7 +112,7 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
       <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
         <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{platformKeys().map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Status<select value={status} onChange={(e) => { setStatus(e.target.value); reset(); }} className={`${sel} mt-0 block capitalize`}><option value="">All</option>{["live", "paused", "retired"].map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="text-xs font-medium text-brand-neutral-650">Band<select value={band} onChange={(e) => { setBand(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{BANDS.map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}<option value="too-early">Too early</option></select></label>
+        <label className="text-xs font-medium text-brand-neutral-650">Band<select value={band} onChange={(e) => { setBand(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{BANDS.map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}<option value="too-early">Too early</option><option value="no-data">No data available</option></select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Sort<select value={sort} onChange={(e) => setSort(e.target.value)} className={`${sel} mt-0 block`}><option value="score-asc">Lowest score first</option><option value="score-desc">Highest score first</option><option value="name">Name</option></select></label>
         <p className="ml-auto text-sm text-brand-neutral-650" aria-live="polite">{shown.length} scorecards · {period}</p>
       </div>
@@ -125,8 +128,9 @@ export function Scorecards({ ads, benchmarks, totals, checks, today, gate, perio
                 <h3 className="truncate text-sm font-semibold"><Link href={`/gallery/${ad.name}`} className="hover:underline">{ad.name}</Link></h3>
                 <p className="mt-0 flex flex-wrap items-center gap-x-4 gap-y-0"><PlatformBadge platform={ad.platform} /><StatusChip status={ad.status} /><span className="text-xs text-brand-neutral-650">{ad.tags.funnel} · {daysLive(ad, today)} days live</span></p>
               </div>
-              {card.state === "scored" ? <BandChip band={card.score.band} percent={card.score.percent} /> : <TooEarlyChip />}
+              {card.state === "scored" ? <BandChip band={card.score.band} percent={card.score.percent} /> : <UnscoredChip state={card.state} />}
             </header>
+            {card.state === "no-data" && <p className="text-xs text-brand-neutral-650">No data available. No performance has been uploaded for this ad.</p>}
             {card.state === "too-early" && <p className="text-xs text-brand-neutral-650">Still in the learning phase ({card.daysLive}/{card.gate.minDays} days, {card.impressions.toLocaleString("en-US")}/{card.gate.minImpressions.toLocaleString("en-US")} impressions). The score is withheld until both are met.</p>}
             <ul className="space-y-0 text-sm">
               {CRITERIA.map((c) => {

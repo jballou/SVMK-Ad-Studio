@@ -13,7 +13,7 @@ import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
 import { parseCampaignIndex } from "@/lib/import/dam";
-import { importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
+import { damSuggestions, detectFileTypes, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -401,7 +401,7 @@ const importMeta = z.object({
 export async function importPerformance(input: { platform: string; rows: unknown; ads: unknown; decisions?: unknown; meta?: unknown }): Promise<ImportResult> {
   const platform = linkPlatformInput.parse(input.platform);
   const res = await runPerformanceImport(await getDb(), { platform, rows: rowsInput.parse(input.rows), ads: sourceAdInput.parse(input.ads), decisions: decisionsInput.parse(input.decisions), ...importMeta.parse(input.meta) });
-  if (res.status === "done") { revalidatePath("/", "layout"); }
+  if (res.status === "done") { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
   return res;
 }
 
@@ -426,7 +426,9 @@ const damPlanInput = z.array(z.object({
 })).max(5000);
 
 export async function importDamAdsAction(ads: unknown) {
-  const res = await importDamAds(await getDb(), damAdInput.parse(ads));
+  const db = await getDb();
+  const res = await importDamAds(db, damAdInput.parse(ads));
+  await linkImportedAds(db);
   revalidatePath("/", "layout");
   return res;
 }
@@ -463,6 +465,32 @@ export async function importCampaignIndexAction(rows: unknown) {
   return { ...res, adsMissing: res.adsMissing.slice(0, 20) };
 }
 
+/** DAM ads a report-created ad could be, closest first. */
+export async function damSuggestionsAction(adName: unknown) {
+  return damSuggestions(await getDb(), z.string().min(1).max(300).parse(adName));
+}
+export async function searchDamAdsAction(q: unknown) {
+  return searchDamAds(await getDb(), z.string().max(100).parse(q));
+}
+/** Maps a report-created ad to the DAM ad the user chose; its file and campaign come across. */
+export async function mapAdToDamAction(adName: unknown, damName: unknown) {
+  const ok = await mapAdToDam(await getDb(), z.string().min(1).max(300).parse(adName), z.string().min(1).max(300).parse(damName));
+  if (ok) revalidatePath("/", "layout");
+  return { ok };
+}
+
+/** One slice of "read each linked file's real type from Drive"; the page calls it again until `remaining` is 0. */
+export async function detectFileTypesAction() {
+  try {
+    const { fileMimeTypes } = await import("@/lib/import/drive");
+    const res = await detectFileTypes(await getDb(), fileMimeTypes);
+    if (res.checked) revalidatePath("/", "layout");
+    return { ok: true as const, ...res };
+  } catch {
+    return { ok: false as const, checked: 0, remaining: 0 };
+  }
+}
+
 /** One slice of "find the pictures in Drive"; the page calls it again with `nextAfter` until `done`. */
 export async function findDrivePicturesAction(afterId: number) {
   const { findCreativeFiles } = await import("@/lib/import/drive");
@@ -486,6 +514,7 @@ export async function syncDamSheetAction() {
       const r = await importDamAds(db, sheet.ads.slice(i, i + 700));
       created += r.created; updated += r.updated; pictures += r.withThumbnail;
     }
+    await linkImportedAds(db);
     const idx = await importCampaignIndex(db, parseCampaignIndex(sheet.index).rows);
     const copyRows = sheet.copy.length ? await replaceAdCopy(db, sheet.copy) : 0;
     revalidatePath("/", "layout");

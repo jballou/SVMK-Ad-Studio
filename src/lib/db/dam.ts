@@ -3,6 +3,8 @@ import { and, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { baseAdName, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
+import { driveIdOf } from "@/lib/ads/media";
+import { closeMatches, damMatches } from "@/lib/import/dam-match";
 import { parseLinkedInAdName, parseStudioName } from "@/lib/import/linkedin";
 import { placementsFor } from "@/lib/specs/platforms";
 
@@ -51,6 +53,8 @@ export async function importDamAds(db: Db, ads: DamAd[]): Promise<DamAdSummary> 
           fileUrl: sql`coalesce(excluded.file_url, ${t.ads.fileUrl})`,
           srtUrl: sql`coalesce(excluded.srt_url, ${t.ads.srtUrl})`,
           driveFileId: sql`coalesce(excluded.drive_file_id, ${t.ads.driveFileId})`,
+          // A different file means the stored type is stale; it is read again on the next check.
+          fileMime: sql`case when excluded.drive_file_id is not null and excluded.drive_file_id is distinct from ${t.ads.driveFileId} then null else ${t.ads.fileMime} end`,
           campaign: sql`coalesce(excluded.campaign, ${t.ads.campaign})`,
           contentTag: sql`coalesce(excluded.content_tag, ${t.ads.contentTag})`,
           slides: sql`coalesce(excluded.slides, ${t.ads.slides})`,
@@ -247,4 +251,99 @@ export async function lpSiteTotals(db: Db): Promise<Map<string, { views: number;
 /** Which metrics are stored and for which days, to show what's loaded. */
 export async function lpSiteCoverage(db: Db) {
   return db.select({ metric: t.lpSiteDaily.metric, from: sql<string>`min(${t.lpSiteDaily.day})`, to: sql<string>`max(${t.lpSiteDaily.day})` }).from(t.lpSiteDaily).groupBy(t.lpSiteDaily.metric);
+}
+
+/** Reads the real file type from Drive for ads whose linked file hasn't been checked yet, a slice at a time. `lookup` gives each Drive file's MIME type (injectable for tests). */
+export async function detectFileTypes(db: Db, lookup: (ids: string[]) => Promise<Map<string, string>>, limit = 60): Promise<{ checked: number; remaining: number }> {
+  const todo = and(sql`${t.ads.fileMime} is null`, sql`(${t.ads.driveFileId} is not null or ${t.ads.fileUrl} is not null)`, eq(t.ads.isSample, false));
+  const rows = await db.select({ id: t.ads.id, drive: t.ads.driveFileId, url: t.ads.fileUrl }).from(t.ads).where(todo).orderBy(t.ads.id).limit(limit);
+  const fileOf = (r: { drive: string | null; url: string | null }) => driveIdOf(r.drive ?? undefined) ?? driveIdOf(r.url ?? undefined);
+  const mimes = await lookup([...new Set(rows.map(fileOf).filter((x): x is string => !!x))]);
+  let checked = 0;
+  for (const r of rows) {
+    const id = fileOf(r);
+    // A link that isn't a Drive file (a YouTube URL) has no Drive type; mark it so it isn't asked again.
+    const mime = id ? mimes.get(id) : "";
+    if (mime === undefined) continue;
+    await db.update(t.ads).set({ fileMime: mime }).where(eq(t.ads.id, r.id));
+    checked += 1;
+  }
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(todo);
+  return { checked, remaining: checked ? n : 0 };
+}
+
+const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
+
+async function loadForMatching(db: Db) {
+  return db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId)).where(eq(t.ads.isSample, false));
+}
+type MatchRow = Awaited<ReturnType<typeof loadForMatching>>[number];
+
+/** Copies a DAM ad's file, campaign, tag and slides onto a report-created ad (gaps only) and records which DAM ad it is. */
+async function applyDamMatch(db: Db, adId: number, dam: MatchRow) {
+  await db.update(t.ads).set({
+    fileUrl: sql`coalesce(${t.ads.fileUrl}, ${dam.fileUrl})`,
+    driveFileId: sql`coalesce(${t.ads.driveFileId}, ${dam.driveFileId})`,
+    campaign: sql`coalesce(${t.ads.campaign}, ${dam.campaign})`,
+    contentTag: sql`coalesce(${t.ads.contentTag}, ${dam.contentTag})`,
+    slides: dam.slides?.length ? sql`coalesce(${t.ads.slides}, ${JSON.stringify(dam.slides)}::jsonb)` : t.ads.slides,
+    adType: dam.slides && dam.slides.length > 1 ? "Carousel" : t.ads.adType,
+    fileMime: sql`case when ${t.ads.driveFileId} is null then null else ${t.ads.fileMime} end`,
+    tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview') || ${JSON.stringify({ damMatch: dam.name })}::jsonb`,
+  }).where(eq(t.ads.id, adId));
+}
+
+/**
+ * Ads that came from an uploaded performance report (`{platform}-import`) have no DAM entry unless one is found by name.
+ * Each is matched to the one DAM ad of the same platform with the same concept, month and size or length: its file, campaign
+ * and tag are copied over (gaps only) and the match is remembered. No match flags `damMissing`; when DAM ads look close
+ * (another size, several candidates, another month) it also flags `damReview` so the user can choose one. Ads already matched
+ * (automatically or by hand) are left alone. Safe to repeat: new DAM rows resolve earlier misses.
+ */
+export async function linkImportedAds(db: Db): Promise<{ matched: number; missing: number; review: number }> {
+  const rows = await loadForMatching(db);
+  const dam = rows.filter((r) => r.source === "dam-sheet");
+  let matched = 0, missing = 0, review = 0;
+  for (const ad of rows.filter((r) => r.source?.endsWith("-import") && !r.match)) {
+    const found = damMatches(ad, dam);
+    if (found.length === 1) { await applyDamMatch(db, ad.id, found[0]); matched += 1; continue; }
+    const close = found.length > 1 ? found : closeMatches(ad, dam).map((s) => s.ad);
+    await db.update(t.ads).set({ tags: sql`(${t.ads.tags} - 'damReview') || ${JSON.stringify(close.length ? { damMissing: true, damReview: true } : { damMissing: true })}::jsonb` }).where(eq(t.ads.id, ad.id));
+    missing += 1;
+    if (close.length) review += 1;
+  }
+  return { matched, missing, review };
+}
+
+export interface DamChoice { name: string; platform: string; size: string; campaign: string | null; hasFile: boolean; reason?: string }
+const choice = (r: MatchRow, reason?: string): DamChoice => ({ name: r.name, platform: r.platform, size: `${r.w}×${r.h}`, campaign: r.campaign, hasFile: !!(r.fileUrl || r.slides?.length), reason });
+
+/** The DAM ads a report-created ad could be, best first, for the "choose its DAM ad" dialog. */
+export async function damSuggestions(db: Db, adName: string): Promise<DamChoice[]> {
+  const rows = await loadForMatching(db);
+  const ad = rows.find((r) => r.name === adName);
+  if (!ad) return [];
+  const dam = rows.filter((r) => r.source === "dam-sheet");
+  const exact = damMatches(ad, dam).map((d) => choice(d, "Same size or length"));
+  const seen = new Set(exact.map((e) => e.name));
+  return [...exact, ...closeMatches(ad, dam, 12).filter((s) => !seen.has(s.ad.name)).map((s) => choice(s.ad, s.reason))];
+}
+
+/** Searches DAM ads by name, for when the right one isn't among the suggestions. */
+export async function searchDamAds(db: Db, q: string, limit = 20): Promise<DamChoice[]> {
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const rows = await db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId))
+    .where(and(eq(t.ads.isSample, false), sql`${t.ads.tags}->>'source' = 'dam-sheet'`, like(t.ads.name, `%${term.replace(/[%_\\]/g, "\\$&")}%`))).orderBy(t.ads.name).limit(limit);
+  return rows.map((r) => choice(r));
+}
+
+/** Maps a report-created ad to the DAM ad the user picked. Returns false when either ad isn't found. */
+export async function mapAdToDam(db: Db, adName: string, damName: string): Promise<boolean> {
+  const rows = await loadForMatching(db);
+  const ad = rows.find((r) => r.name === adName && r.source?.endsWith("-import"));
+  const dam = rows.find((r) => r.name === damName && r.source === "dam-sheet");
+  if (!ad || !dam) return false;
+  await applyDamMatch(db, ad.id, dam);
+  return true;
 }

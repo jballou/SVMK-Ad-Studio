@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { closeMatches, damMatches, nameKey } from "./dam-match";
+
+describe("nameKey", () => {
+  it("reads DAM, platform and LinkedIn names the same way", () => {
+    expect(nameKey("117TheAnthem082026_15s")).toMatchObject({ concept: "117theanthem", month: "082026", seconds: 15 });
+    expect(nameKey("DogWalk042025_6s_16-9")).toMatchObject({ concept: "dogwalk", month: "042025", seconds: 6 });
+    expect(nameKey("HornblowerCustomerStory052025_1200x1200_youtube")).toMatchObject({ month: "052025", width: 1200, height: 1200 });
+    expect(nameKey("LI_Video_111112GuessRoom032026_Design_Video_1080x1350_Mar_V1")).toMatchObject({ concept: "111112guessroom", month: "032026", width: 1080, height: 1350 });
+    expect(nameKey("Something without the convention")).toBeNull();
+  });
+});
+
+describe("damMatches", () => {
+  const dam = [
+    { name: "DogWalk042025_6s_16-9", platform: "youtube" },
+    { name: "DogWalk042025_6s_9-16", platform: "youtube" },
+    { name: "DogWalk042025_1280x720", platform: "youtube" },
+    { name: "DogWalk042025_6s_16-9", platform: "ctv" },
+  ];
+  it("matches on concept, month and length or size, within the platform", () => {
+    expect(damMatches({ name: "DogWalk042025_6s", platform: "youtube" }, dam).map((d) => d.name)).toEqual(["DogWalk042025_6s_16-9", "DogWalk042025_6s_9-16"]);
+    expect(damMatches({ name: "DogWalk042025_1280x720_youtube", platform: "youtube" }, dam)).toHaveLength(1);
+  });
+  it("finds nothing for a different month, length or platform", () => {
+    expect(damMatches({ name: "DogWalk052025_6s", platform: "youtube" }, dam)).toEqual([]);
+    expect(damMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam)).toEqual([]);
+    expect(damMatches({ name: "DogWalk042025_6s", platform: "ttd" }, dam)).toEqual([]);
+  });
+});
+
+describe("closeMatches", () => {
+  const dam = [
+    { name: "DogWalk042025_6s_16-9", platform: "youtube" },
+    { name: "DogWalk042025_1280x720", platform: "youtube" },
+    { name: "DogWalk052025_6s_16-9", platform: "youtube" },
+    { name: "DogWalk042025_1920x1080", platform: "linkedin" },
+    { name: "Other042025_6s_16-9", platform: "youtube" },
+  ];
+  it("offers same-concept ads, closest first, and never another concept", () => {
+    const r = closeMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam);
+    expect(r.map((s) => s.ad.name)).toEqual(["DogWalk042025_1280x720", "DogWalk042025_6s_16-9", "DogWalk042025_1920x1080", "DogWalk052025_6s_16-9"]);
+    expect(r[0].reason).toMatch(/same concept and month/);
+  });
+  it("returns nothing for a name outside the convention", () => {
+    expect(closeMatches({ name: "no convention", platform: "youtube" }, dam)).toEqual([]);
+  });
+});

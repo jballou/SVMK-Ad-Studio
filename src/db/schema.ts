@@ -105,6 +105,8 @@ export const ads = pgTable("ads", {
   srtUrl: text("srt_url"),
   /** Google Drive file ID, used to show a thumbnail. */
   driveFileId: text("drive_file_id"),
+  /** The linked Drive file's real type (e.g. video/mp4), read from Drive; "" when Drive wouldn't say. Null until checked. */
+  fileMime: text("file_mime"),
   campaign: text("campaign"),
   contentTag: text("content_tag"),
   /** Carousel slides: [{n, fileId}] in order. */

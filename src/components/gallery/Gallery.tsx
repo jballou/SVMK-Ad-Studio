@@ -7,13 +7,13 @@ import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdVisual } from "@/components/gallery/AdVisual";
-import { FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
+import { DamMissing, FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
 import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
 import { adPath } from "@/lib/ads/origin";
 import type { AdRecord, ViewMode } from "@/lib/ads/types";
-import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
+import { fmtCompact, fmtDate, fmtLaunch, fmtMoney, fmtPct } from "@/lib/format";
 
 export type { AdStat };
 
@@ -113,6 +113,7 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
               <div className="min-w-0 space-y-2">
                 <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><FormatIcon ad={ad} /><span className="tabular-nums">{ad.width}×{ad.height}</span><span aria-hidden>·</span><PlatformBadge platform={ad.platform} /></p>
+                <DamMissing ad={ad} />
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
               <div className="mt-auto"><StatusChip status={ad.status} /></div>
@@ -129,7 +130,8 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
-                  <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtDate(ad.launchedAt)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
+                  <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
+                  <DamMissing ad={ad} />
                 </div>
                 {pick(ad)}
               </div>
@@ -153,9 +155,9 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
                 <tr key={ad.id} className="hover:bg-brand-neutral-50">
                   <td className="px-4 py-2">{pick(ad)}</td>
                   <td className="px-2 py-2"><Link href={href(ad.name)} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={56} /></Link></td>
-                  <td className="px-2"><Link href={href(ad.name)} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span></td>
+                  <td className="px-2"><Link href={href(ad.name)} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span><DamMissing ad={ad} /></td>
                   <td className="px-2"><PlatformBadge platform={ad.platform} /><span className="block text-xs text-brand-neutral-650">{ad.width}×{ad.height}</span></td>
-                  <td className="px-2 text-brand-neutral-750">{fmtDate(ad.launchedAt)}{ad.pausedAt && <span className="block text-xs text-brand-orange-600">paused {fmtDate(ad.pausedAt)}</span>}</td>
+                  <td className="px-2 text-brand-neutral-750">{fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}{ad.pausedAt && <span className="block text-xs text-brand-orange-600">paused {fmtDate(ad.pausedAt)}</span>}</td>
                   <td className="px-2 text-right tabular-nums">{fmtCompact(stats[ad.name]?.impressions ?? 0)}</td>
                   <td className="px-2 text-right tabular-nums">{fmtPct(stats[ad.name]?.ctr)}</td>
                   <td className="px-2"><Tags ad={ad} max={3} /></td>

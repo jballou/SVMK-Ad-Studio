@@ -48,6 +48,17 @@ describe("audio ads", () => {
   });
 });
 
+describe("file type decides the media", () => {
+  const ad = { platform: "linkedin", adType: "Single Image", placement: "LinkedIn single image" };
+  it("uses the Drive file's real type over the sheet's", () => {
+    expect(formatKind(ad)).toBe("Static");
+    expect(formatKind({ ...ad, fileMime: "video/mp4" })).toBe("Video");
+    expect(formatKind({ ...ad, fileMime: "audio/mpeg" })).toBe("Audio");
+    expect(formatKind({ ...ad, adType: "Video", fileMime: "image/png" })).toBe("Static");
+    expect(formatKind({ ...ad, adType: "Video" })).toBe("Video");
+  });
+});
+
 describe("playSource", () => {
   it("plays audio ads from Drive, any ad linked to an audio file, and not plain statics", () => {
     const drive = { fileUrl: `https://drive.google.com/file/d/${ID}/view`, driveFileId: ID };

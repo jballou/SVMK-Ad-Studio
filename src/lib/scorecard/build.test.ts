@@ -35,6 +35,11 @@ describe("buildScorecard", () => {
     const r = buildScorecard({ ...base, ad: ad({ launchedAt: "2026-10-30" }), totals: good });
     expect(r).toMatchObject({ state: "too-early", daysLive: 5 });
   });
+  it("says no data for a mature ad with no numbers, and keeps too early for a new one", () => {
+    expect(buildScorecard({ ...base, ad: ad(), totals: undefined })).toEqual({ state: "no-data" });
+    expect(buildScorecard({ ...base, ad: ad({ launchedAt: "2026-10-30" }), totals: undefined }).state).toBe("too-early");
+    expect(buildScorecard({ ...base, ad: ad(), totals: { spend: 1, impressions: 500, clicks: 1, conversions: 0 } }).state).toBe("too-early");
+  });
   it("scores a mature ad; top performer is null with no peers", () => {
     const r = buildScorecard({ ...base, ad: ad(), totals: good });
     expect(r.state).toBe("scored");

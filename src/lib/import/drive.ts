@@ -100,6 +100,25 @@ export async function driveThumbnail(id: string, size = 640): Promise<{ bytes: U
   }
 }
 
+/** Each Drive file's real MIME type. "" for a file Drive says is missing or private (so it isn't asked again); files that fail for other reasons are left out. */
+export async function fileMimeTypes(ids: string[]): Promise<Map<string, string>> {
+  const c = await client();
+  const out = new Map<string, string>();
+  const queue = [...new Set(ids)];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let id = queue.pop(); id; id = queue.pop()) {
+      try {
+        const r = await c.request<{ mimeType?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=mimeType&${COMMON}` });
+        out.set(id, r.data.mimeType ?? "");
+      } catch (e) {
+        const status = (e as { response?: { status?: number } })?.response?.status;
+        if (status === 404 || status === 403) out.set(id, "");
+      }
+    }
+  }));
+  return out;
+}
+
 export interface FoundFile { id: string; name: string; mimeType: string; modifiedTime?: string }
 
 /** Image and video files whose name contains the concept (every size and month), across the drives the connected account can see. */
