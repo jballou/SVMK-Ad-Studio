@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { PageTitle } from "./page-title";
 
 /** Like the Hub, the title is drawn in the top bar (PageTitle); the page body starts with the description and content. */
@@ -32,11 +32,11 @@ export function Card({ title, description, actions, children, className = "", pa
 }
 
 /** KPI tile. `delta` is a percent change; `goodWhen` says which direction is an improvement. */
-export function Stat({ label, value, sub, delta, goodWhen = "up", href }: { label: string; value: string; sub?: string; delta?: number; goodWhen?: "up" | "down"; href?: string }) {
+export function Stat({ label, value, sub, delta, goodWhen = "up", href, icon: Icon }: { icon?: LucideIcon; label: string; value: string; sub?: string; delta?: number; goodWhen?: "up" | "down"; href?: string }) {
   const good = delta === undefined ? undefined : goodWhen === "up" ? delta >= 0 : delta <= 0;
   const body = (
     <div className="card p-6">
-      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="flex items-center gap-2 text-xs font-medium text-muted">{Icon && <Icon aria-hidden className="size-4" />}{label}</p>
       <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{value}</p>
       <div className="mt-2 flex items-center gap-2 text-xs">
         {delta !== undefined && Number.isFinite(delta) && (

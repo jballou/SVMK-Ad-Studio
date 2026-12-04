@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ChevronLeft, ExternalLink } from "lucide-react";
+import { ChevronLeft, CircleBounce, ExternalLink, File, Form, Road, UserPlus } from "lucide-react";
 import { getDb } from "@/db";
 import { AdThumb } from "@/components/ads/AdThumb";
 import { PlatformBadge, StatusChip } from "@/components/ads/badges";
@@ -12,6 +12,7 @@ import { totalsByAd } from "@/lib/analytics/aggregate";
 import { listLandingLinks } from "@/lib/db/dam";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtMoney } from "@/lib/format";
+import { dummySiteStats } from "@/lib/landing/dummy-stats";
 import { groupLandingPages, normalizeLpUrl } from "@/lib/landing/links";
 
 export const metadata = { title: "Landing Page · Ad Studio" };
@@ -25,6 +26,7 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
   const page = groupLandingPages(links, ws.ads, totals).find((p) => p.key === key);
   if (!page) notFound();
   const ads = [...page.ads].sort((a, b) => (totals.get(b.name)?.spend ?? 0) - (totals.get(a.name)?.spend ?? 0) || a.name.localeCompare(b.name));
+  const site = ws.dummy ? dummySiteStats(page.key, ads.length, page.totals.clicks) : null;
   return (
     <>
       <Link href="/landing-gallery" className="mb-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" /> Landing Pages</Link>
@@ -41,6 +43,18 @@ async function Content({ params }: { params: Promise<{ key: string }> }) {
             <Stat label="Spend" value={fmtMoney(page.totals.spend)} />
             <Stat label="Conversions" value={page.totals.conversions.toLocaleString("en-US")} />
           </div>
+          {site && (
+            <section aria-labelledby="site-stats" className="space-y-2">
+              <h2 id="site-stats" className="text-sm font-semibold">On the page <span className="ml-2 font-normal text-muted">Sample data until Amplitude is connected</span></h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+                <Stat icon={Road} label="Traffic" value={fmtCompact(site.traffic)} />
+                <Stat icon={File} label="Page views" value={fmtCompact(site.pageViews)} />
+                <Stat icon={CircleBounce} label="Bounce rate" value={`${site.bounceRate}%`} />
+                <Stat icon={UserPlus} label="Account sign-ups" value={site.signups.toLocaleString("en-US")} />
+                <Stat icon={Form} label="Lead / form fills" value={site.formFills.toLocaleString("en-US")} />
+              </div>
+            </section>
+          )}
           {page.geos.length > 0 && <p className="text-sm text-muted">Markets: {page.geos.join(", ")}</p>}
           <Card className="p-0">
             <h2 className="border-b border-line px-4 py-4 text-sm font-semibold">Ads linking here</h2>

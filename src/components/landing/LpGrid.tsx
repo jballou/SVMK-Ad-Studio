@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Eye, Images, Search } from "lucide-react";
+import { CircleBounce, Eye, Images, Road, Search, UserPlus } from "lucide-react";
 import { LpShot } from "@/components/landing/LpShot";
 import { EmptyState } from "@/components/ui/primitives";
+import type { LpSiteStats } from "@/lib/landing/dummy-stats";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 
-export interface LpCardData { key: string; url: string; title: string; host: string; ads: number; platforms: string[]; impressions: number; spend: number; conversions: number }
+export interface LpCardData { key: string; url: string; title: string; host: string; ads: number; platforms: string[]; impressions: number; spend: number; conversions: number; site?: LpSiteStats }
 
 /** Landing pages as cards: a picture of the page, how many ads send people there, and what they delivered. */
 export function LpGrid({ pages }: { pages: LpCardData[] }) {
@@ -37,6 +38,7 @@ export function LpGrid({ pages }: { pages: LpCardData[] }) {
                   <p className="truncate text-xs text-muted" title={p.url}>{p.host}</p>
                   <p className="flex items-center gap-2 text-xs text-muted"><Images aria-hidden className="size-3.5" /> {p.ads.toLocaleString("en-US")} ads · {p.platforms.length} platform{p.platforms.length === 1 ? "" : "s"}</p>
                   {p.impressions > 0 && <p className="flex items-center gap-2 text-xs text-muted"><Eye aria-hidden className="size-3.5" /> {fmtCompact(p.impressions)} · {fmtMoney(p.spend)} · {p.conversions.toLocaleString("en-US")} conv.</p>}
+                  {p.site && <p className="flex items-center gap-4 text-xs text-muted"><span className="flex items-center gap-2" title="Traffic"><Road aria-hidden className="size-3.5" />{fmtCompact(p.site.traffic)}</span><span className="flex items-center gap-2" title="Bounce rate"><CircleBounce aria-hidden className="size-3.5" />{p.site.bounceRate}%</span><span className="flex items-center gap-2" title="Account sign-ups"><UserPlus aria-hidden className="size-3.5" />{p.site.signups.toLocaleString("en-US")}</span></p>}
                 </div>
               </Link>
             </li>
