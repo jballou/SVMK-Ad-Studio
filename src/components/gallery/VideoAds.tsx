@@ -27,17 +27,20 @@ export function VideoAds({ ads, stats, initial }: { ads: AdRecord[]; stats: Reco
       {shown.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((a) => (
-            <li key={a.id}>
-              <div className={`${tile} flex flex-col gap-4`}>
+            <li key={a.id} className="flex">
+              <div className={`${tile} flex w-full flex-col gap-4`}>
                 <div className={`${well} relative`} style={{ height: WELL }}>
                   <AdVisual ad={a} href={adPath({ kind: "video" }, a.name, filters.qs)} height={WELL} anchored />
                 </div>
                 <Link href={adPath({ kind: "video" }, a.name, filters.qs)} className="block min-w-0 space-y-2">
                   <p className="break-words text-sm font-medium hover:underline">{a.campaign || a.conceptKey}</p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <FormatIcon ad={a} /><PlatformBadge platform={a.platform} /><span>{a.width}×{a.height}</span>
+                  {/* The warning sits at the right of this row; if the details run into it, they fade out instead of wrapping. */}
+                  <div className="flex items-center gap-2 text-xs text-muted">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap [-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
+                      <FormatIcon ad={a} /><PlatformBadge platform={a.platform} /><span>{a.width}×{a.height}</span>
+                    </div>
+                    <span className="shrink-0"><DamMissing ad={a} /></span>
                   </div>
-                  <DamMissing ad={a} />
                 </Link>
               </div>
             </li>

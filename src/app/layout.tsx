@@ -4,7 +4,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Ad Studio",
-  description: "Remix, preview, track and score paid ads from Figma templates and a copy deck.",
+  description: "Every SurveyMonkey paid ad in one place: preview it in each placement, track its performance, and see which concepts are winning.",
+  openGraph: { title: "Ad Studio", siteName: "Ad Studio", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

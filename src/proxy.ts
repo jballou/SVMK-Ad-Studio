@@ -10,4 +10,4 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ["/((?!login|api/auth/|_next/|brand/|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)"] };
+export const config = { matcher: ["/((?!login|api/auth/|_next/|brand/|favicon\\.ico|icon|apple-icon|opengraph-image|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)"] };
