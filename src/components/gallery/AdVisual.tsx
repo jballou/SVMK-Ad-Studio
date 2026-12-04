@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Pause, Play, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, X, ZoomIn } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdImage } from "@/components/ads/AdImage";
 import { formatKind } from "@/components/ads/badges";
 import { playSource, slideList } from "@/lib/ads/media";
 import { claimPlayback } from "@/lib/ads/playback";
+import { AudioPlayer } from "./AudioPlayer";
 import type { AdRecord } from "@/lib/ads/types";
 
 type Ad = Pick<AdRecord, "name" | "platform" | "adType" | "placement" | "width" | "height" | "art" | "copy" | "composition" | "imageUrl" | "fileUrl" | "driveFileId" | "slides">;
@@ -42,60 +43,6 @@ function ZoomDialog({ ad, onClose }: { ad: Ad; onClose: () => void }) {
       </div>
       <div className="flex justify-center bg-brand-neutral-100 p-6"><AdVisual ad={ad} vh={70} /></div>
     </dialog>
-  );
-}
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-
-/** Plays an ad's audio right on its picture: the play button turns into a bar with pause, a scrubber and the time. */
-function AudioPlayer({ src, name }: { src: string; name: string }) {
-  const el = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [now, setNow] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [failed, setFailed] = useState(false);
-  // Only one thing plays at a time, and it stops when this page is left (the page can stay mounted but hidden).
-  useEffect(() => {
-    const a = el.current;
-    if (!a) return;
-    let release = () => {};
-    const onPlay = () => { release(); release = claimPlayback(() => a.pause()); };
-    a.addEventListener("play", onPlay);
-    return () => { a.removeEventListener("play", onPlay); a.pause(); release(); };
-  }, []);
-  const toggle = () => {
-    const a = el.current;
-    if (!a) return;
-    if (a.paused) { setStarted(true); setFailed(false); a.play().catch(() => setFailed(true)); } else a.pause();
-  };
-  return (
-    <>
-      <audio
-        ref={el} src={src} preload="none"
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setNow(0); }}
-        onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setTotal(e.currentTarget.duration)}
-        onError={() => { setFailed(true); setPlaying(false); }}
-      />
-      {!started && (
-        <button type="button" onClick={toggle} aria-label={`Play ${name}`} className="absolute left-1/2 top-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white shadow-lg transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-          <Play aria-hidden className="size-6 translate-x-0.5 fill-current" />
-        </button>
-      )}
-      {started && (
-        <div className="absolute inset-x-2 bottom-2 z-10 flex items-center gap-2 rounded-tight bg-black/70 px-2 py-2 text-xs tabular-nums text-white">
-          <button type="button" onClick={toggle} aria-label={playing ? `Pause ${name}` : `Play ${name}`} className="grid size-8 shrink-0 place-items-center rounded-round hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white">
-            {playing ? <Pause aria-hidden className="size-4 fill-current" /> : <Play aria-hidden className="size-4 translate-x-0.5 fill-current" />}
-          </button>
-          {failed ? <span role="alert">Couldn&apos;t load this audio.</span> : (
-            <>
-              <input type="range" min={0} max={total || 0} step={0.1} value={Math.min(now, total || 0)} onChange={(e) => { if (el.current) el.current.currentTime = Number(e.target.value); }} aria-label="Seek" className="h-4 min-w-0 flex-1 accent-white" />
-              <span>{clock(now)} / {total ? clock(total) : "-:--"}</span>
-            </>
-          )}
-        </div>
-      )}
-    </>
   );
 }
 
@@ -156,7 +103,7 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
       <div style={anchored ? { width } : undefined} className="overflow-hidden">
         {href ? <Link href={href} aria-label={`Open ${ad.name}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">{art}</Link> : art}
       </div>
-      {source?.kind === "audio" && <AudioPlayer src={source.embed} name={ad.name} />}
+      {source?.kind === "audio" && <AudioPlayer src={source.embed} name={ad.name} transcript={/^\/api\/drive\/[\w-]+\/audio$/.test(source.embed) ? source.embed.replace(/audio$/, "transcript") : undefined} />}
       {source?.kind === "video" && playing && <InlineVideo src={source.embed} name={ad.name} open={source.open} onClose={() => setPlaying(false)} />}
       {source && source.kind !== "audio" && !(source.kind === "video" && playing) && (
         <button type="button" onClick={() => setPlaying(true)} aria-label={`Play ${ad.name}`} className="absolute left-1/2 top-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white shadow-lg transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">

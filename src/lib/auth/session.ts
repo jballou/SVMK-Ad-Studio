@@ -1,5 +1,6 @@
-// Placeholder sign-in: a name and a surveymonkey.com email kept in a cookie. Not security; real sign-in (Slack) replaces it.
-export const SESSION_COOKIE = "adstudio_user";
+// The readable "who is this" hint the browser uses to show a name. Never trusted by the server: the signed session
+// cookie (token.ts) is what proves who someone is.
+export const USER_COOKIE = "adstudio_user";
 export const ALLOWED_DOMAIN = "surveymonkey.com";
 
 export interface SessionUser { name: string; email: string; /** A display hint only. Permissions always come from the database. */ role?: string }
@@ -30,3 +31,6 @@ export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
+
+/** Only ever send people back to a page of this app after sign-in. */
+export const safeNext = (n: string | null | undefined) => (n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/login") && !n.startsWith("/api/") ? n : "/");

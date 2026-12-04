@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activityLog, users } from "@/db/schema";
-import { SESSION_COOKIE, decodeSession } from "./session";
+import { SESSION_COOKIE, verifySession } from "./token";
 import { SEED_ADMINS, atLeast, type Role } from "./roles";
 
 export interface Me { email: string; name: string; role: Role }
@@ -14,7 +14,7 @@ export class Forbidden extends Error {
 
 /** The signed-in person with their role from the database (the cookie only says who they claim to be). */
 export async function currentUser(): Promise<Me | null> {
-  const s = decodeSession((await cookies()).get(SESSION_COOKIE)?.value);
+  const s = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!s) return null;
   const db = await getDb();
   let [row] = await db.select().from(users).where(eq(users.email, s.email));

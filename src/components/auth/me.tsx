@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { SESSION_COOKIE, decodeSession } from "@/lib/auth/session";
+import { USER_COOKIE, decodeSession } from "@/lib/auth/session";
 import { atLeast, isRole, type Role } from "@/lib/auth/roles";
 
 export interface ClientMe { name: string; email: string; role: Role }
@@ -13,7 +13,7 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 function fromCookie(): ClientMe | null {
-  const raw = document.cookie.split("; ").find((c) => c.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  const raw = document.cookie.split("; ").find((c) => c.startsWith(`${USER_COOKIE}=`))?.slice(USER_COOKIE.length + 1);
   const s = decodeSession(raw);
   return s ? { name: s.name, email: s.email, role: isRole(s.role) ? s.role : "viewer" } : null;
 }
