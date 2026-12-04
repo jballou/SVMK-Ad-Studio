@@ -1,5 +1,5 @@
 // Writes what the DAM sheet importer reads, and reads back the campaign calendar and landing pages.
-import { eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { baseAdName, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
@@ -223,4 +223,28 @@ async function mirrorToLinkedInTwins(db: Db, ads: DamAd[]) {
 export async function listLandingLinks(db: Db): Promise<{ adName: string; platform: string; url: string; geo: string | null }[]> {
   const rows = await db.selectDistinct({ adName: t.adCopy.adName, platform: t.adCopy.platform, url: t.adCopy.url, geo: t.adCopy.geo }).from(t.adCopy).where(sql`${t.adCopy.url} is not null and ${t.adCopy.url} <> ''`);
   return rows.map((r) => ({ ...r, url: r.url! }));
+}
+
+/** Replaces the stored days of one metric with those in the file (a newer export of the same days wins). */
+export async function saveLpSite(db: Db, metric: string, from: string, to: string, rows: { path: string; day: string; value: number }[], first: boolean) {
+  if (first) await db.delete(t.lpSiteDaily).where(and(eq(t.lpSiteDaily.metric, metric), gte(t.lpSiteDaily.day, from), lte(t.lpSiteDaily.day, to)));
+  for (let i = 0; i < rows.length; i += 2000) await db.insert(t.lpSiteDaily).values(rows.slice(i, i + 2000).map((r) => ({ ...r, metric }))).onConflictDoUpdate({ target: [t.lpSiteDaily.path, t.lpSiteDaily.day, t.lpSiteDaily.metric], set: { value: sql`excluded.value` } });
+  return { saved: rows.length };
+}
+
+/** On-page totals per path, over every stored day. */
+export async function lpSiteTotals(db: Db): Promise<Map<string, { views: number; forms: number; signups: number; has: Record<string, boolean> }>> {
+  const rows = await db.select({ path: t.lpSiteDaily.path, metric: t.lpSiteDaily.metric, total: sql<number>`sum(${t.lpSiteDaily.value})::int` }).from(t.lpSiteDaily).groupBy(t.lpSiteDaily.path, t.lpSiteDaily.metric);
+  const out = new Map<string, { views: number; forms: number; signups: number; has: Record<string, boolean> }>();
+  for (const r of rows) {
+    const o = out.get(r.path) ?? { views: 0, forms: 0, signups: 0, has: {} };
+    o[r.metric as "views" | "forms" | "signups"] = r.total; o.has[r.metric] = true;
+    out.set(r.path, o);
+  }
+  return out;
+}
+
+/** Which metrics are stored and for which days, to show what's loaded. */
+export async function lpSiteCoverage(db: Db) {
+  return db.select({ metric: t.lpSiteDaily.metric, from: sql<string>`min(${t.lpSiteDaily.day})`, to: sql<string>`max(${t.lpSiteDaily.day})` }).from(t.lpSiteDaily).groupBy(t.lpSiteDaily.metric);
 }

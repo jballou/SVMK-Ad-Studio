@@ -2,12 +2,17 @@
 
 import { useState } from "react";
 import { Globe } from "lucide-react";
-import { lpScreenshot } from "@/lib/landing/preview";
+import { LP_CROP, LP_NAV, LP_VIEW, lpScreenshot } from "@/lib/landing/preview";
 
-/** A landing page's screenshot, cropped from the top; a globe tile when the service can't produce one. */
-export function LpShot({ url, title, width = 800, crop = 1000, className = "" }: { url: string; title: string; width?: number; crop?: number; className?: string }) {
+/** A landing page's screenshot at full width: the nav bar is cut off the top and the bottom is cropped at a fixed height, never the sides. */
+export function LpShot({ url, title, width = 800, className = "" }: { url: string; title: string; width?: number; className?: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <div role="img" aria-label={`${title}, no preview available`} className={`grid place-items-center bg-brand-green-200 text-brand-green-500 ${className}`}><Globe aria-hidden className="size-8" /></div>;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={lpScreenshot(url, width, crop)} alt={`Preview of ${title}`} loading="lazy" onError={() => setFailed(true)} className={`object-cover object-top ${className}`} />;
+  const shown = { aspectRatio: `${LP_VIEW} / ${LP_CROP - LP_NAV}` };
+  if (failed) return <div role="img" aria-label={`${title}, no preview available`} style={shown} className={`grid place-items-center bg-brand-green-200 text-brand-green-500 ${className}`}><Globe aria-hidden className="size-8" /></div>;
+  return (
+    <div style={shown} className={`overflow-hidden ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={lpScreenshot(url, width)} alt={`Preview of ${title}`} loading="lazy" onError={() => setFailed(true)} style={{ marginTop: `-${(LP_NAV / LP_VIEW) * 100}%` }} className="block w-full" />
+    </div>
+  );
 }

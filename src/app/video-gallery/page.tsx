@@ -89,7 +89,7 @@ async function Content() {
 export default function VideoGalleryPage() {
   return (
     <>
-      <PageHeader title="Video Gallery" description="Video, CTV, streaming and YouTube ads, plus other video content from the Drive folder set in Settings." />
+      <PageHeader title="Video Gallery" />
       <Loadable><Content /></Loadable>
     </>
   );

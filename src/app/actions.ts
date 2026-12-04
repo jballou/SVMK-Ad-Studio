@@ -13,7 +13,7 @@ import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
 import { parseCampaignIndex } from "@/lib/import/dam";
-import { importCalendar, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
+import { importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -432,6 +432,17 @@ export async function importDamAdsAction(ads: unknown) {
 }
 export async function importLandingPagesAction(pages: unknown) {
   const res = await importLandingPages(await getDb(), damLandingInput.parse(pages));
+  revalidatePath("/", "layout");
+  return res;
+}
+const lpSiteInput = z.object({
+  metric: z.enum(["views", "forms", "signups"]), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), first: z.boolean(),
+  rows: z.array(z.object({ path: z.string().min(1).max(500), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), value: z.number().int().min(0) })).max(12000),
+});
+/** One batch of an Amplitude export's rows; the first batch clears the days the file covers. */
+export async function importLpSiteAction(input: unknown) {
+  const i = lpSiteInput.parse(input);
+  const res = await saveLpSite(await getDb(), i.metric, i.from, i.to, i.rows, i.first);
   revalidatePath("/", "layout");
   return res;
 }

@@ -13,14 +13,14 @@ const PREF_KEY = "sidebar-pref-v1";
 
 /** Same row look as Brand Creative Hub: white pill on the active page, a soft wash on hover. */
 const row = (active: boolean, collapsed: boolean) =>
-  `relative flex items-center gap-2 rounded-tight py-2 text-sm font-medium ${collapsed ? "justify-center px-2" : "px-4"} ${active ? "bg-white text-ink shadow-sm" : "text-n-800 hover:bg-white/60"}`;
+  `relative flex h-8 items-center gap-2 rounded-tight text-sm font-medium ${collapsed ? "justify-center px-2" : "px-4"} ${active ? "bg-white text-ink shadow-sm" : "text-n-800 hover:bg-white/60"}`;
 
 function NavLink({ item, pathname, collapsed }: { item: NavItem; pathname: string; collapsed: boolean }) {
   const active = isActive(pathname, item);
   const Icon = item.icon;
   return (
     <Link href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={row(active, collapsed)}>
-      <Icon className="size-[18px] shrink-0" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
       {!collapsed && <span className="flex-1">{item.label}</span>}
     </Link>
   );
@@ -28,13 +28,13 @@ function NavLink({ item, pathname, collapsed }: { item: NavItem; pathname: strin
 
 function SidebarSearch({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
-    return <Link href="/gallery" aria-label="Search ads" title="Search ads" className="btn btn-md btn-secondary mb-4 w-full !px-0"><Search className="size-4" aria-hidden /></Link>;
+    return <Link href="/gallery" aria-label="Search ads" title="Search ads" className="btn btn-sm btn-secondary mb-2 w-full !px-0"><Search className="size-4" aria-hidden /></Link>;
   }
   return (
-    <form action="/gallery" role="search" className="relative mb-4">
+    <form action="/gallery" role="search" className="relative mb-2">
       <label htmlFor="global-search" className="sr-only">Search ads and concepts</label>
       <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-n-700" />
-      <input id="global-search" name="q" type="search" placeholder="Search" className="h-10 w-full rounded-tight border border-control bg-card pl-10 pr-4 text-sm text-ink placeholder:text-n-700" />
+      <input id="global-search" name="q" type="search" placeholder="Search" className="h-8 w-full rounded-tight border border-control bg-card pl-10 pr-4 text-sm font-normal text-ink placeholder:text-n-700" />
     </form>
   );
 }
@@ -66,8 +66,8 @@ function Sidebar() {
   };
 
   return (
-    <nav aria-label="Main" className={`sticky top-0 z-40 flex h-screen shrink-0 flex-col p-4 motion-safe:transition-[width] ${collapsed ? "w-16" : "w-64"}`}>
-      <div className={`mb-4 flex ${collapsed ? "flex-col items-center gap-2" : "items-center gap-2"}`}>
+    <nav aria-label="Main" className={`sticky top-0 z-40 flex h-screen shrink-0 flex-col px-4 py-2 motion-safe:transition-[width] ${collapsed ? "w-16" : "w-64"}`}>
+      <div className={`mb-2 flex ${collapsed ? "flex-col items-center gap-2" : "items-center gap-2"}`}>
         <Link href="/" title="Ad Studio" className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-ink ${collapsed ? "justify-center" : ""}`}>
           <Logo size={32} />
           {!collapsed && <span className="truncate">Ad Studio</span>}
@@ -79,10 +79,10 @@ function Sidebar() {
 
       <SidebarSearch collapsed={collapsed} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mt-0 min-h-0 flex-1 overflow-y-auto">
         {NAV.map((group, i) => (
-          <div key={group.heading} className={i === 0 ? "" : "mt-4"}>
-            {!collapsed && <p className="mb-2 px-4 text-muted eyebrow">{group.heading}</p>}
+          <div key={group.heading} className={i === 0 ? "" : "mt-2"}>
+            {!collapsed && <p className="flex h-8 items-center px-4 text-xs font-medium text-muted">{group.heading}</p>}
             <div className="flex flex-col">{group.items.map((item) => <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />)}</div>
           </div>
         ))}

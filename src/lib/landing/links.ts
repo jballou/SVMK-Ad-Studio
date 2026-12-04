@@ -15,6 +15,12 @@ export function normalizeLpUrl(url: string): string {
   }
 }
 
+/** The path Amplitude reports for a surveymonkey.com page; null for pages on other hosts. */
+export function lpSitePath(url: string): string | null {
+  const n = normalizeLpUrl(url);
+  return n.startsWith("surveymonkey.com/") ? n.slice("surveymonkey.com".length).toLowerCase() : null;
+}
+
 export const lpKey = (url: string) => Buffer.from(normalizeLpUrl(url)).toString("base64url");
 
 /** "…/welcome/get-real-results/" -> "Get real results". */

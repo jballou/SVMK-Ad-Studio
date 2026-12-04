@@ -14,7 +14,7 @@ import { scoreAll } from "@/lib/analytics/scorecards";
 import { getChecks, periodFor } from "@/lib/db/repo";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { NoData, noDataReason } from "@/components/ui/no-data";
-import { fmtCompact, fmtDate, fmtMoney, fmtPct } from "@/lib/format";
+import { fmtCompact, fmtMoney, fmtPct } from "@/lib/format";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import { platformKeys } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
@@ -26,7 +26,7 @@ async function Content() {
   await connection();
   const ws = await loadWorkspace();
   const empty = noDataReason(ws);
-  if (empty) return <><PageHeader title="Dashboard" description="Performance across your live ads." /><NoData reason={empty} /></>;
+  if (empty) return <><PageHeader title="Dashboard" /><NoData reason={empty} /></>;
   const { ads, daily, pointsByAd, benchmarks, today, asOf, adsByName } = ws;
   const from30 = shiftDate(asOf, -29);
   const prevFrom = shiftDate(asOf, -59);
@@ -70,7 +70,6 @@ async function Content() {
     <>
       <PageHeader
         title="Dashboard"
-        description={`Performance across ${live.length} live ads. Data as of ${fmtDate(asOf)}; changes compare the last 30 days with the 30 before.`}
         actions={<UploadPerformance />}
       />
 

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CircleBounce, Eye, Images, Road, Search, UserPlus } from "lucide-react";
+import { Eye, File, Form, Images, Search, UserPlus } from "lucide-react";
 import { LpShot } from "@/components/landing/LpShot";
 import { EmptyState } from "@/components/ui/primitives";
-import type { LpSiteStats } from "@/lib/landing/dummy-stats";
+import type { SiteStats } from "@/lib/landing/dummy-stats";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 
-export interface LpCardData { key: string; url: string; title: string; host: string; ads: number; platforms: string[]; impressions: number; spend: number; conversions: number; site?: LpSiteStats }
+export interface LpCardData { key: string; url: string; title: string; host: string; ads: number; platforms: string[]; impressions: number; spend: number; conversions: number; site?: SiteStats }
 
 /** Landing pages as cards: a picture of the page, how many ads send people there, and what they delivered. */
 export function LpGrid({ pages }: { pages: LpCardData[] }) {
@@ -32,13 +32,13 @@ export function LpGrid({ pages }: { pages: LpCardData[] }) {
           {shown.map((p) => (
             <li key={p.key} className="card overflow-hidden">
               <Link href={`/landing-gallery/${p.key}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
-                <LpShot url={p.url} title={p.title} width={600} crop={750} className="aspect-[4/5] w-full border-b border-line" />
+                <LpShot url={p.url} title={p.title} width={800} className="w-full border-b border-line" />
                 <div className="space-y-2 p-4">
                   <p className="truncate text-sm font-semibold text-ink" title={p.title}>{p.title}</p>
                   <p className="truncate text-xs text-muted" title={p.url}>{p.host}</p>
                   <p className="flex items-center gap-2 text-xs text-muted"><Images aria-hidden className="size-3.5" /> {p.ads.toLocaleString("en-US")} ads · {p.platforms.length} platform{p.platforms.length === 1 ? "" : "s"}</p>
                   {p.impressions > 0 && <p className="flex items-center gap-2 text-xs text-muted"><Eye aria-hidden className="size-3.5" /> {fmtCompact(p.impressions)} · {fmtMoney(p.spend)} · {p.conversions.toLocaleString("en-US")} conv.</p>}
-                  {p.site && <p className="flex items-center gap-4 text-xs text-muted"><span className="flex items-center gap-2" title="Traffic"><Road aria-hidden className="size-3.5" />{fmtCompact(p.site.traffic)}</span><span className="flex items-center gap-2" title="Bounce rate"><CircleBounce aria-hidden className="size-3.5" />{p.site.bounceRate}%</span><span className="flex items-center gap-2" title="Account sign-ups"><UserPlus aria-hidden className="size-3.5" />{p.site.signups.toLocaleString("en-US")}</span></p>}
+                  {p.site && <p className="flex items-center gap-4 text-xs text-muted">{([["Page views", File, p.site.pageViews], ["Account sign-ups", UserPlus, p.site.signups], ["Lead / form fills", Form, p.site.formFills]] as const).map(([label, Icon, v]) => v && <span key={label} className="flex items-center gap-2" title={`${label}${v.sample ? " (sample)" : ""}`}><Icon aria-hidden className="size-3.5" />{fmtCompact(v.value)}{v.sample ? "*" : ""}</span>)}</p>}
                 </div>
               </Link>
             </li>

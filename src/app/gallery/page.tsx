@@ -42,7 +42,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ q?: string; s
 export default function GalleryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; platform?: string; view?: string }> }) {
   return (
     <>
-      <PageHeader title="Ad gallery" description="Every ad across platforms. Browse as thumbnails, a gallery or a list; change status, filter by tags, and select ads to export." />
+      <PageHeader title="Ad gallery" />
       <Loadable>
         <Content searchParams={searchParams} />
       </Loadable>

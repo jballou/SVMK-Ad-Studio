@@ -346,3 +346,15 @@ export const adCopy = pgTable("ad_copy", {
   url: text("url"),
   campaign: text("campaign"),
 });
+
+// Daily on-page numbers per landing page path, from Amplitude chart exports (page views, form fills, sign-ups).
+export const lpSiteDaily = pgTable(
+  "lp_site_daily",
+  {
+    path: text("path").notNull(),
+    day: date("day").notNull(),
+    metric: text("metric").notNull(), // views | forms | signups
+    value: integer("value").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.path, t.day, t.metric] })],
+);
