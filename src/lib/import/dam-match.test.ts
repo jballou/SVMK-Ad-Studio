@@ -22,10 +22,11 @@ describe("damMatches", () => {
     expect(damMatches({ name: "DogWalk042025_6s", platform: "youtube" }, dam).map((d) => d.name)).toEqual(["DogWalk042025_6s_16-9", "DogWalk042025_6s_9-16"]);
     expect(damMatches({ name: "DogWalk042025_1280x720_youtube", platform: "youtube" }, dam)).toHaveLength(1);
   });
-  it("finds nothing for a different month, length or platform", () => {
+  it("finds nothing for a different month, length, or (for a size) platform", () => {
     expect(damMatches({ name: "DogWalk052025_6s", platform: "youtube" }, dam)).toEqual([]);
     expect(damMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam)).toEqual([]);
-    expect(damMatches({ name: "DogWalk042025_6s", platform: "ttd" }, dam)).toEqual([]);
+    // A size-named ad still needs the same platform.
+    expect(damMatches({ name: "DogWalk042025_1280x720", platform: "ttd" }, dam)).toEqual([]);
   });
 });
 
@@ -44,5 +45,21 @@ describe("closeMatches", () => {
   });
   it("returns nothing for a name outside the convention", () => {
     expect(closeMatches({ name: "no convention", platform: "youtube" }, dam)).toEqual([]);
+  });
+});
+
+describe("length-named video ads", () => {
+  const dam = [
+    { name: "117TheAnthem082026_1920x1080", platform: "linkedin", seconds: 15 },
+    { name: "117TheAnthem082026_1080x1920", platform: "linkedin", seconds: 15 },
+    { name: "117TheAnthem082026_1440x1440", platform: "meta", seconds: undefined },
+  ];
+  it("finds the DAM ads of that length from their Format, on another platform when needed", () => {
+    expect(damMatches({ name: "117TheAnthem082026_15s", platform: "youtube" }, dam).map((d) => d.name)).toEqual(["117TheAnthem082026_1080x1920", "117TheAnthem082026_1920x1080"]);
+    expect(damMatches({ name: "117TheAnthem082026_30s", platform: "youtube" }, dam)).toEqual([]);
+  });
+  it("prefers the same platform", () => {
+    const withYt = [...dam, { name: "117TheAnthem082026_15s_16-9", platform: "youtube", seconds: 15 }];
+    expect(damMatches({ name: "117TheAnthem082026_15s", platform: "youtube" }, withYt).map((d) => d.name)).toEqual(["117TheAnthem082026_15s_16-9"]);
   });
 });

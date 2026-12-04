@@ -2,7 +2,7 @@
 import { and, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
-import { baseAdName, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
+import { baseAdName, driveFile, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
 import { driveIdOf } from "@/lib/ads/media";
 import { closeMatches, damMatches } from "@/lib/import/dam-match";
 import { parseLinkedInAdName, parseStudioName } from "@/lib/import/linkedin";
@@ -272,7 +272,7 @@ export async function detectFileTypes(db: Db, lookup: (ids: string[]) => Promise
   return { checked, remaining: checked ? n : 0 };
 }
 
-const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
+const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, seconds: sql<number | null>`nullif(${t.ads.tags}->>'seconds', '')::int`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, linked: sql<string | null>`${t.ads.tags}->>'damLinked'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
 
 async function loadForMatching(db: Db) {
   return db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId)).where(eq(t.ads.isSample, false));
@@ -304,8 +304,10 @@ export async function linkImportedAds(db: Db): Promise<{ matched: number; missin
   const rows = await loadForMatching(db);
   const dam = rows.filter((r) => r.source === "dam-sheet");
   let matched = 0, missing = 0, review = 0;
-  for (const ad of rows.filter((r) => r.source?.endsWith("-import") && !r.match)) {
-    const found = damMatches(ad, dam);
+  for (const ad of rows.filter((r) => r.source?.endsWith("-import") && !r.match && !r.linked)) {
+    let found = damMatches(ad, dam);
+    // A video named by length on YouTube or Trade Desk is the landscape cut when the DAM has several.
+    if (found.length > 1 && ["youtube", "ttd", "ctv"].includes(ad.platform)) { const wide = found.filter((d) => d.w > d.h); if (wide.length === 1) found = wide; }
     if (found.length === 1) { await applyDamMatch(db, ad.id, found[0]); matched += 1; continue; }
     const close = found.length > 1 ? found : closeMatches(ad, dam).map((s) => s.ad);
     await db.update(t.ads).set({ tags: sql`(${t.ads.tags} - 'damReview') || ${JSON.stringify(close.length ? { damMissing: true, damReview: true } : { damMissing: true })}::jsonb` }).where(eq(t.ads.id, ad.id));
@@ -346,4 +348,17 @@ export async function mapAdToDam(db: Db, adName: string, damName: string): Promi
   if (!ad || !dam) return false;
   await applyDamMatch(db, ad.id, dam);
   return true;
+}
+
+/** Links a report-created ad straight to a Google Drive file the user pasted, with no DAM ad involved. Null on success, else what was wrong. */
+export async function linkAdToDriveFile(db: Db, adName: string, link: string): Promise<string | null> {
+  const id = driveIdOf(link.trim());
+  if (!id) return "That doesn't look like a Google Drive file link.";
+  const [ad] = await db.select({ id: t.ads.id, source: sql<string | null>`${t.ads.tags}->>'source'` }).from(t.ads).where(eq(t.ads.name, adName)).limit(1);
+  if (!ad?.source?.endsWith("-import")) return "That ad isn't one created from a report.";
+  await db.update(t.ads).set({
+    fileUrl: driveFile(id), driveFileId: id, fileMime: null,
+    tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview' - 'damMatch') || '{"damLinked": true}'::jsonb`,
+  }).where(eq(t.ads.id, ad.id));
+  return null;
 }

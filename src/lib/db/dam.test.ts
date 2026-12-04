@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db";
 import { detectSheet, parseAdRepository, parseCalendar, parseCampaignIndex, parseLandingPages, thumbIndex, toObjects } from "@/lib/import/dam";
-import { damSuggestions, mapAdToDam, searchDamAds, linkImportedAds, attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
+import { linkAdToDriveFile, damSuggestions, mapAdToDam, searchDamAds, linkImportedAds, attachDrivePictures, coverage, groupByCampaign, pickFile, importCalendar, importDamAds, importLandingPages, listCampaignPlans, listLandingPages } from "./dam";
 import { listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -213,5 +213,20 @@ describe("choosing a DAM ad by hand", () => {
     const [again] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pick092026_15s"));
     expect(again.tags).toMatchObject({ damMatch: parsed.ads[0].name });
     expect(await mapAdToDam(db, "nope", parsed.ads[0].name)).toBe(false);
+  });
+});
+
+describe("linking a report ad to a pasted Drive link", () => {
+  it("sets the file, clears the warning and survives the next automatic pass", async () => {
+    const [any] = await db.select().from(schema.ads).limit(1);
+    await db.insert(schema.ads).values({ creativeId: any.creativeId, name: "Pasted092026_15s", platform: "youtube", placement: "youtube-video", adType: "Video", status: "live", tags: { persona: [], source: "youtube-import", damMissing: true } });
+    expect(await linkAdToDriveFile(db, "Pasted092026_15s", "not a link")).toMatch(/Google Drive/);
+    expect(await linkAdToDriveFile(db, "Pasted092026_15s", "https://drive.google.com/file/d/PASTEDFILE123456789/view?usp=sharing")).toBeNull();
+    await linkImportedAds(db);
+    const [ad] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pasted092026_15s"));
+    expect(ad).toMatchObject({ driveFileId: "PASTEDFILE123456789", fileUrl: "https://drive.google.com/file/d/PASTEDFILE123456789/view" });
+    expect(ad.tags).toMatchObject({ damLinked: true });
+    expect(ad.tags).not.toHaveProperty("damMissing");
+    expect(await linkAdToDriveFile(db, any.name, "https://drive.google.com/file/d/PASTEDFILE123456789/view")).toMatch(/created from a report/);
   });
 });

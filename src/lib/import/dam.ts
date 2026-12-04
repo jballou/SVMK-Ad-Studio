@@ -102,7 +102,7 @@ export interface DamAd {
   srtUrl?: string;
   driveFileId?: string;
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string };
+  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string; /** Length in seconds from the Format cell ("15s Video"), so a report ad named by length can find its file. */ seconds?: number };
 }
 
 export interface Skipped { name: string; reason: string }
@@ -161,7 +161,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
       slides: slideNo ? [{ n: slideNo, fileId: id, label: slideRaw }] : undefined,
       tags: {
         persona: [], funnel: funnel || undefined, icp: get(r, "ICP") ? [get(r, "ICP")] : undefined,
-        geo: geoRaw ? [geoRaw] : undefined, ssScs: get(r, "SS/SCS") || undefined, source: "dam-sheet",
+        geo: geoRaw ? [geoRaw] : undefined, ssScs: get(r, "SS/SCS") || undefined, source: "dam-sheet", seconds: len ? Number(len) : undefined,
       },
     });
   }

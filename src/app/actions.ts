@@ -13,7 +13,7 @@ import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
 import { parseCampaignIndex } from "@/lib/import/dam";
-import { damSuggestions, detectFileTypes, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
+import { damSuggestions, detectFileTypes, linkAdToDriveFile, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
 import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
@@ -477,6 +477,13 @@ export async function mapAdToDamAction(adName: unknown, damName: unknown) {
   const ok = await mapAdToDam(await getDb(), z.string().min(1).max(300).parse(adName), z.string().min(1).max(300).parse(damName));
   if (ok) revalidatePath("/", "layout");
   return { ok };
+}
+
+/** Links a report-created ad to a pasted Google Drive file link. Returns an error message, or null when it worked. */
+export async function linkAdToDriveAction(adName: unknown, link: unknown) {
+  const error = await linkAdToDriveFile(await getDb(), z.string().min(1).max(300).parse(adName), z.string().max(500).parse(link));
+  if (!error) revalidatePath("/", "layout");
+  return { error };
 }
 
 /** One slice of "read each linked file's real type from Drive"; the page calls it again until `remaining` is 0. */

@@ -139,7 +139,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
       {ad.tags.damMissing && (
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
           <TriangleAlert aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
-          <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; choose the right one." : "Add it to the Ad Repository and click Reload, or pick its DAM ad by hand."}</p>
+          <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
           <MapToDam adName={ad.name} review={!!ad.tags.damReview} />
         </div>
       )}

@@ -20,11 +20,19 @@ const sameShape = (a: NameKey, b: NameKey) =>
   a.concept === b.concept && a.month === b.month &&
   (a.seconds !== undefined ? a.seconds === b.seconds : a.width !== undefined && a.width === b.width && a.height === b.height);
 
-/** The DAM ads (same platform) that are this ad: same concept and month, and the same size or length. */
-export function damMatches<T extends { name: string; platform: string }>(imported: { name: string; platform: string }, dam: T[]): T[] {
+/**
+ * The DAM ads that are this ad: same concept and month, and the same size or length. A name with a size matches on the
+ * same platform. A name with a length (`..._15s`) matches DAM ads of that length (from their name or their Format cell), on
+ * the same platform when there is one, else on any platform, because one video file runs on several.
+ */
+export function damMatches<T extends { name: string; platform: string; seconds?: number | null }>(imported: { name: string; platform: string }, dam: T[]): T[] {
   const key = nameKey(imported.name);
   if (!key) return [];
-  return dam.filter((d) => d.platform === imported.platform && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()).sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = (xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
+  if (key.seconds === undefined) return sorted(dam.filter((d) => d.platform === imported.platform && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()));
+  const ofLength = dam.filter((d) => { const k = nameKey(d.name); return !!k && k.concept === key.concept && k.month === key.month && (k.seconds ?? d.seconds) === key.seconds; });
+  const here = ofLength.filter((d) => d.platform === imported.platform);
+  return sorted(here.length ? here : ofLength);
 }
 
 export interface Suggestion<T> { ad: T; reason: string }
@@ -35,7 +43,7 @@ const shape = (k: NameKey) => (k.seconds !== undefined ? `${k.seconds}s` : `${k.
  * DAM ads that look like this ad without being a clean match: the same concept and month but another size or length, an
  * exact shape that several DAM ads share, or the same concept in another month. Best first.
  */
-export function closeMatches<T extends { name: string; platform: string }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
+export function closeMatches<T extends { name: string; platform: string; seconds?: number | null }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
   const key = nameKey(imported.name);
   if (!key) return [];
   const out: (Suggestion<T> & { score: number })[] = [];

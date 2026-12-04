@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, X } from "lucide-react";
-import { damSuggestionsAction, mapAdToDamAction, searchDamAdsAction } from "@/app/actions";
+import { damSuggestionsAction, linkAdToDriveAction, mapAdToDamAction, searchDamAdsAction } from "@/app/actions";
 import type { DamChoice } from "@/lib/db/dam";
 
 /**
@@ -18,6 +18,8 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
   const [picked, setPicked] = useState("");
   const [q, setQ] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const [link, setLink] = useState("");
+  const [linkError, setLinkError] = useState("");
   const seen = `dam-review:${adName}`;
 
   const load = () => { void damSuggestionsAction(adName).then(setChoices); };
@@ -41,6 +43,15 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
     router.refresh();
   };
 
+  const saveLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLinkError("");
+    const r = await linkAdToDriveAction(adName, link).catch(() => ({ error: "Couldn't save that. Try again." }));
+    if (r.error) return setLinkError(r.error);
+    dialog.current?.close();
+    router.refresh();
+  };
+
   const list = (items: DamChoice[]) => (
     <ul className="divide-y divide-brand-neutral-200 rounded-tight border border-brand-neutral-200">
       {items.map((c) => (
@@ -60,20 +71,29 @@ export function MapToDam({ adName, review }: { adName: string; review: boolean }
 
   return (
     <>
-      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0">Choose DAM ad</button>
+      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0">Sync ad</button>
       <dialog ref={dialog} onClose={() => window.localStorage.setItem(seen, "1")} aria-labelledby="map-dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
         <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
-          <h2 id="map-dam-title" className="text-base font-semibold">Which DAM ad is this?</h2>
+          <h2 id="map-dam-title" className="text-base font-semibold">Sync this ad</h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden className="size-4" /></button>
         </div>
         <div className="space-y-4 p-4">
-          <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report. These DAM ads look close. Pick the one it is and its file, campaign and tag will carry across.</p>
+          <p className="text-sm text-brand-neutral-650"><span className="break-all font-medium text-ink">{adName}</span> came from an uploaded report. Pick the DAM ad it is and its file, campaign and tag carry across, or paste its Google Drive link.</p>
           {choices === null ? <p className="flex items-center gap-2 text-sm text-brand-neutral-650"><LoaderCircle aria-hidden className="size-4 animate-spin" /> Looking…</p> : choices.length ? list(choices) : <p className="text-sm text-brand-neutral-650">No DAM ad has a similar name. Search for it below, or add it to the Ad Repository and click Reload.</p>}
           <form onSubmit={search} className="flex items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-medium text-brand-neutral-650">Search the DAM by name<input value={q} onChange={(e) => setQ(e.target.value)} className="mt-0 block h-8 w-full rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm text-ink" placeholder="e.g. 117TheAnthem" /></label>
             <button type="submit" className="btn btn-sm btn-secondary">Search</button>
           </form>
           {found && (found.length ? list(found) : <p className="text-sm text-brand-neutral-650">Nothing in the DAM matches “{q}”.</p>)}
+          <form onSubmit={saveLink} className="space-y-2 border-t border-brand-neutral-200 pt-4">
+            <label className="block text-xs font-medium text-brand-neutral-650">Or paste a Google Drive link to its file
+              <span className="mt-0 flex items-center gap-2">
+                <input value={link} onChange={(e) => { setLink(e.target.value); setLinkError(""); }} className="block h-8 min-w-0 flex-1 rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm font-normal text-ink" placeholder="https://drive.google.com/file/d/…" />
+                <button type="submit" disabled={!link.trim()} className="btn btn-sm btn-secondary">Link file</button>
+              </span>
+            </label>
+            {linkError && <p role="alert" className="text-sm text-brand-red-500">{linkError}</p>}
+          </form>
           {state === "error" && <p role="alert" className="text-sm text-brand-red-500">Couldn&apos;t save that. Try again.</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-brand-neutral-200 p-4">
