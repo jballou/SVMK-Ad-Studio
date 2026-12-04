@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { VideoFolder } from "@/components/settings/VideoFolder";
 import { getVideoLibrary } from "@/lib/db/videos";
-import { listImports } from "@/lib/db/import-log";
+import { daysBetween, freshness, lastUploadByPlatform, listImports } from "@/lib/db/import-log";
+import { platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
 import { Reload } from "@/components/gallery/FindPictures";
 import { ImportDam } from "@/components/settings/ImportDam";
@@ -19,7 +20,26 @@ import { fmtCompact, fmtDate, fmtInt } from "@/lib/format";
 
 export const metadata = { title: "Data management · Ad Studio" };
 
-function Facts({ items }: { items: { label: string; value: string; note?: string }[] }) {
+/** Semicircle: how many of the ads have performance data. Green from 80%, amber from 50%, red below. */
+function Coverage({ have, total }: { have: number; total: number }) {
+  const ratio = total ? Math.min(1, have / total) : 0;
+  const tone = ratio >= 0.8 ? "ok" : ratio >= 0.5 ? "warn" : "bad";
+  return (
+    <div className="rounded-tight bg-brand-neutral-100 p-4">
+      <dt className="text-xs text-muted">Ads with data</dt>
+      <dd className="relative mx-auto mt-2 w-full max-w-48">
+        <svg viewBox="0 0 120 68" className="w-full" role="img" aria-label={`${have} of ${total} ads have performance data`}>
+          <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke="var(--color-line)" strokeWidth="10" strokeLinecap="round" />
+          {ratio > 0 && <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke={`var(--color-${tone}-fg)`} strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />}
+        </svg>
+        <span className="absolute inset-x-0 bottom-0 text-center text-2xl font-semibold tabular-nums text-ink">{Math.round(ratio * 100)}%</span>
+      </dd>
+      <dd className="mt-2 text-center text-xs text-muted">{fmtInt(have)} of {fmtInt(total)} ads</dd>
+    </div>
+  );
+}
+
+function Facts({ items, children }: { items: { label: string; value: string; note?: string }[]; children?: React.ReactNode }) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((i) => (
@@ -29,6 +49,7 @@ function Facts({ items }: { items: { label: string; value: string; note?: string
           {i.note && <dd className="text-xs text-muted">{i.note}</dd>}
         </div>
       ))}
+      {children}
     </dl>
   );
 }
@@ -37,12 +58,16 @@ async function Content() {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
-  const [index, plans, pages, video, person, imports] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db)]);
+  const [index, plans, pages, video, person, imports, uploadedAt] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db)]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
   const days = new Set(ws.daily.map((p) => p.day));
   const first = [...days].sort()[0];
   const hasData = ws.asOf !== "0000-00-00";
+  const platformOf = new Map(ws.ads.map((a) => [a.name, a.platform] as const));
+  const latestByPlatform = new Map<string, string>();
+  for (const p of ws.daily) { const pl = platformOf.get(p.adName); if (pl && p.day > (latestByPlatform.get(pl) ?? "")) latestByPlatform.set(pl, p.day); }
+  const platformFreshness = [...latestByPlatform].map(([platform, day]) => ({ platform, day, age: daysBetween(day, ws.today), uploaded: uploadedAt[platform] })).sort((a, b) => b.age - a.age);
   const adsWithData = new Set(ws.daily.map((p) => p.adName)).size;
   const connected = driveConfigured() || !!person;
 
@@ -52,9 +77,29 @@ async function Content() {
         <Facts items={[
           { label: "Latest day", value: hasData ? fmtDate(ws.asOf, { month: "short", day: "numeric" }) : "None", note: hasData ? ws.asOf.slice(0, 4) : "Upload an export to begin" },
           { label: "Days covered", value: fmtInt(days.size), note: first ? `Since ${fmtDate(first, { month: "short", day: "numeric", year: "numeric" })}` : undefined },
-          { label: "Ads with data", value: fmtInt(adsWithData) },
           { label: "Rows", value: fmtCompact(ws.daily.length) },
-        ]} />
+        ]}>
+          <Coverage have={adsWithData} total={Math.max(ads.length, adsWithData)} />
+        </Facts>
+        {platformFreshness.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold text-ink">Data by platform</h3>
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {platformFreshness.map((f) => {
+                const level = freshness(f.age);
+                return (
+                  <li key={f.platform} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+                    <span className="w-40 font-medium text-ink">{platformLabel(f.platform)}</span>
+                    <span className="text-muted">Data through {fmtDate(f.day)}{f.uploaded ? ` · last upload ${fmtDate(f.uploaded)}` : ""}</span>
+                    <span className="ml-auto">
+                      {level === "fresh" ? <Chip variant="completed">{f.age === 0 ? "Today" : `${f.age}d old`}</Chip> : <Chip variant={level === "stale" ? "failed" : "pending"}>{f.age} days without new data</Chip>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Any breakdown (weekly, monthly and quarterly totals are stored separately from daily). Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
         {imports.length > 0 && (
           <div className="mt-6">
