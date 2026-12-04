@@ -8,7 +8,7 @@ export function driveIdOf(v?: string): string | undefined {
   return /^[\w-]{20,100}$/.test(v) ? v : undefined;
 }
 
-export type VideoSource = { kind: "drive" | "youtube" | "audio"; embed: string; open: string };
+export type VideoSource = { kind: "drive" | "youtube" | "audio" | "video"; embed: string; open: string };
 
 const AUDIO_FILE = /\.(mp3|wav|m4a|aac|ogg|oga|flac)(?:[?#]|$)/i;
 
@@ -44,5 +44,7 @@ export function playSource(ad: Pick<AdRecord, "fileUrl" | "driveFileId">, kind: 
   // An audio ad's Drive file is streamed through Ad Studio and played in the page, not in Drive's own player.
   const drive = src.kind === "drive" ? driveIdOf(ad.driveFileId) ?? driveIdOf(ad.fileUrl) : undefined;
   if (kind === "Audio" && drive) return { kind: "audio", embed: `/api/drive/${drive}/audio`, open: src.open };
+  // A video ad's Drive file is streamed through Ad Studio too and plays right on its picture.
+  if (drive && ["Video", "CTV", "Streaming"].includes(kind)) return { kind: "video", embed: `/api/drive/${drive}/video`, open: src.open };
   return ["Video", "CTV", "Streaming", "Audio"].includes(kind) || src.kind === "audio" ? src : null;
 }

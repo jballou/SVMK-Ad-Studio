@@ -52,7 +52,8 @@ describe("playSource", () => {
   it("plays audio ads from Drive, any ad linked to an audio file, and not plain statics", () => {
     const drive = { fileUrl: `https://drive.google.com/file/d/${ID}/view`, driveFileId: ID };
     expect(playSource(drive, "Audio")).toMatchObject({ kind: "audio", embed: `/api/drive/${ID}/audio` });
-    expect(playSource(drive, "Video")?.kind).toBe("drive");
+    expect(playSource(drive, "Video")).toMatchObject({ kind: "video", embed: `/api/drive/${ID}/video` });
+    expect(playSource({ fileUrl: "https://youtu.be/dQw4w9WgXcQ" }, "Video")?.kind).toBe("youtube");
     expect(playSource(drive, "Static")).toBeNull();
     expect(playSource({ fileUrl: "https://cdn.example.com/spot.mp3?x=1" }, "Static")).toMatchObject({ kind: "audio", embed: "https://cdn.example.com/spot.mp3?x=1" });
   });

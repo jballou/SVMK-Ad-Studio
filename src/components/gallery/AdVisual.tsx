@@ -89,6 +89,24 @@ function AudioPlayer({ src, name }: { src: string; name: string }) {
   );
 }
 
+/** Plays an ad's video in place of its picture, with the browser's own controls. Falls back to Drive's player if the file won't stream. */
+function InlineVideo({ src, name, open, onClose }: { src: string; name: string; open: string; onClose: () => void }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="absolute inset-0 z-20 bg-black">
+      {failed ? (
+        <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-white">
+          <p>Couldn&apos;t stream this video.</p>
+          <a href={open} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 underline"><ExternalLink aria-hidden className="size-4" /> Open in Drive</a>
+        </div>
+      ) : (
+        <video src={src} controls autoPlay playsInline preload="metadata" aria-label={name} onError={() => setFailed(true)} className="size-full object-contain" />
+      )}
+      <button type="button" onClick={onClose} aria-label="Close video" className="absolute right-2 top-2 grid size-8 place-items-center rounded-round bg-black/60 text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"><X aria-hidden className="size-4" /></button>
+    </div>
+  );
+}
+
 const arrow = "absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white opacity-100 transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100";
 
 /**
@@ -123,7 +141,8 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
         {href ? <Link href={href} aria-label={`Open ${ad.name}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">{art}</Link> : art}
       </div>
       {source?.kind === "audio" && <AudioPlayer src={source.embed} name={ad.name} />}
-      {source && source.kind !== "audio" && (
+      {source?.kind === "video" && playing && <InlineVideo src={source.embed} name={ad.name} open={source.open} onClose={() => setPlaying(false)} />}
+      {source && source.kind !== "audio" && !(source.kind === "video" && playing) && (
         <button type="button" onClick={() => setPlaying(true)} aria-label={`Play ${ad.name}`} className="absolute left-1/2 top-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-round bg-black/60 text-white shadow-lg transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <Play aria-hidden className="size-6 translate-x-0.5 fill-current" />
         </button>
@@ -141,7 +160,7 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
         </button>
       )}
       {zoomed && <ZoomDialog ad={ad} onClose={() => setZoomed(false)} />}
-      {playing && source && source.kind !== "audio" && <VideoDialog name={ad.name} embed={source.embed} open={source.open} onClose={() => setPlaying(false)} />}
+      {playing && source && source.kind !== "audio" && source.kind !== "video" && <VideoDialog name={ad.name} embed={source.embed} open={source.open} onClose={() => setPlaying(false)} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AdArt } from "@/components/ads/AdArt";
+import { AdVisual } from "@/components/gallery/AdVisual";
 import { FormatIcon, PlatformBadge } from "@/components/ads/badges";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
@@ -28,17 +28,17 @@ export function VideoAds({ ads, stats, initial }: { ads: AdRecord[]; stats: Reco
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((a) => (
             <li key={a.id}>
-              <Link href={adPath({ kind: "video" }, a.name, filters.qs)} className={`${tile} flex flex-col gap-4`}>
-                <div className={well} style={{ height: WELL }}>
-                  <div style={{ width: `min(100%, ${Math.round(WELL * (a.width / a.height))}px)` }} className="overflow-hidden"><AdArt art={a.art} copy={a.copy} width={a.width} height={a.height} showCta composition={a.composition} placementKey={a.placement} imageUrl={a.imageUrl} /></div>
+              <div className={`${tile} flex flex-col gap-4`}>
+                <div className={`${well} relative`} style={{ height: WELL }}>
+                  <AdVisual ad={a} href={adPath({ kind: "video" }, a.name, filters.qs)} height={WELL} anchored />
                 </div>
-                <div className="min-w-0 space-y-2">
-                  <p className="break-words text-sm font-medium">{a.campaign || a.conceptKey}</p>
+                <Link href={adPath({ kind: "video" }, a.name, filters.qs)} className="block min-w-0 space-y-2">
+                  <p className="break-words text-sm font-medium hover:underline">{a.campaign || a.conceptKey}</p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <FormatIcon ad={a} /><PlatformBadge platform={a.platform} /><span>{a.width}×{a.height}</span>
                   </div>
-                </div>
-              </Link>
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
