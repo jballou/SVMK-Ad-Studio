@@ -22,6 +22,7 @@ import { ImportDam } from "@/components/settings/ImportDam";
 import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
 import { listCampaignIndex, listCampaignPlans, listLandingPages, lpSiteCoverage } from "@/lib/db/dam";
 import { UploadAmplitude } from "@/components/landing/UploadAmplitude";
+import { AmplitudePrompts } from "@/components/landing/AmplitudePrompts";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 import { driveConfigured } from "@/lib/import/drive";
@@ -160,7 +161,7 @@ async function Content({ flag }: { flag?: string }) {
             {siteCover.map((c) => <li key={c.metric}>{({ views: "Page views", forms: "Form fills", signups: "Sign-ups" } as Record<string, string>)[c.metric] ?? c.metric}: {fmtDate(String(c.from).slice(0, 10), { month: "short", day: "numeric", year: "numeric" })} to {fmtDate(String(c.to).slice(0, 10), { month: "short", day: "numeric", year: "numeric" })}</li>)}
           </ul>
         ) : <p className="text-sm text-muted">Nothing uploaded yet. Landing pages show sample numbers until you do.</p>}
-        <p className="mt-4 text-xs text-muted">In Amplitude, build an Event Segmentation chart for page viewed, sales lead submitted form or sign up, grouped by Page Path, daily, and download the CSV. Uploading again replaces the days the file covers.</p>
+        <AmplitudePrompts />
       </Card>
 
       <Card title="Video library" description="Videos that aren't ads (brand films, customer stories, social cuts) from a Drive folder. They show in the Video Gallery beside your video, CTV and streaming ads.">
