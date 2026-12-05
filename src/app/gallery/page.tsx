@@ -17,11 +17,15 @@ import { Loadable } from "@/components/ui/loadable";
 
 export const metadata = { title: "Ad gallery · Ad Studio" };
 
-function ViewTabs({ view }: { view: "all" | "campaigns" }) {
+function ViewNav({ view }: { view: "all" | "campaigns" }) {
   const item = (href: string, label: string, on: boolean) => <Link href={href} aria-current={on ? "page" : undefined} className="seg-item">{label}</Link>;
+  return <nav suppressHydrationWarning aria-label="Gallery view" className="seg seg-md w-fit">{item("/gallery", "All ads", view === "all")}{item("/gallery?view=campaigns", "By campaign", view === "campaigns")}</nav>;
+}
+
+function ViewTabs({ view }: { view: "all" | "campaigns" }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-      <nav suppressHydrationWarning aria-label="Gallery view" className="seg seg-md w-fit">{item("/gallery", "All ads", view === "all")}{item("/gallery?view=campaigns", "By campaign", view === "campaigns")}</nav>
+      <ViewNav view={view} />
       {view === "campaigns" && <Reload />}
     </div>
   );
@@ -38,7 +42,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   }
   const stats: Record<string, AdStat> = {};
   for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
-  return <><ViewTabs view="all" /><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery initial={ws.ads} stats={stats} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
+  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
 export default function GalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

@@ -227,6 +227,9 @@ describe("linking a report ad to a pasted Drive link", () => {
     expect(ad).toMatchObject({ driveFileId: "PASTEDFILE123456789", fileUrl: "https://drive.google.com/file/d/PASTEDFILE123456789/view" });
     expect(ad.tags).toMatchObject({ damLinked: true });
     expect(ad.tags).not.toHaveProperty("damMissing");
+    // The picture comes with the link, so the placeholder goes away.
+    const [pic] = await db.select().from(schema.creatives).where(eq(schema.creatives.id, ad.creativeId));
+    expect(pic.imageUrl).toBe("/api/drive/PASTEDFILE123456789");
     // A DAM-sheet ad takes a pasted link too, keeping its own tags.
     await db.insert(schema.ads).values({ creativeId: any.creativeId, name: "DamPaste092026_15s", platform: "linkedin", placement: "linkedin-feed", adType: "Video", status: "live", tags: { persona: [], source: "dam-sheet" } });
     expect(await linkAdToDriveFile(db, "DamPaste092026_15s", "https://drive.google.com/file/d/DAMPASTE123456789/view")).toBeNull();

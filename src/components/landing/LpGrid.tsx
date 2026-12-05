@@ -51,7 +51,7 @@ export function LpGrid({ pages, initial = {} }: { pages: LpCardData[]; initial?:
       {shown.length === 0 ? <EmptyState title="No landing pages match" body="Try removing a filter or a different search." /> : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map((p) => (
-            <li key={p.key} className="card overflow-hidden !rounded-tight">
+            <li key={p.key} className="card overflow-hidden !rounded-tight transition-colors hover:border-brand-green-500">
               <Link href={`/landing-gallery/${p.key}${qs ? `?${qs}` : ""}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
                 <LpShot url={p.url} title={p.title} width={800} className="w-full border-b border-line" />
                 <div className="space-y-2 p-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Banknote, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3 } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
@@ -71,7 +71,7 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 
 const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";
 
-export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
+export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>(initialFilters.layout === "gallery" || initialFilters.layout === "list" ? initialFilters.layout : "grid");
   const [limit, setLimit] = useState(PAGE);
@@ -89,13 +89,15 @@ export function Gallery({ initial, stats, initialFilters = {} }: { initial: AdRe
 
   return (
     <div className="space-y-4">
-      <AdFilterBar ads={ads} filters={filters}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {tabs ?? <span />}
         <div suppressHydrationWarning className="seg seg-md" role="group" aria-label="View">
           {([["grid", LayoutGrid, "Grid"], ["gallery", Rows3, "Gallery"], ["list", List, "List"]] as const).map(([v, Icon, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="seg-item"><Icon className="size-4" aria-hidden /> {label}</button>
           ))}
         </div>
-      </AdFilterBar>
+      </div>
+      <AdFilterBar ads={ads} filters={filters} />
 
       <div className="flex min-h-9 flex-wrap items-center gap-4">
         <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length} of {ads.length} ads</p>

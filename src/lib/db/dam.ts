@@ -169,6 +169,8 @@ export interface PictureSearch { searched: number; found: number; done: boolean;
 
 /** Looks up Drive files for creatives that have no picture yet, a slice of concepts at a time (`afterConceptId` is the cursor). `search` finds a concept's files (injectable for tests). */
 export async function attachDrivePictures(db: Db, search: (conceptKey: string) => Promise<{ id: string; name: string; modifiedTime?: string }[]>, afterConceptId = 0, concepts = 25): Promise<PictureSearch> {
+  // Ads someone already linked to a Drive file by hand, whose creative never got the picture.
+  if (afterConceptId === 0) await db.execute(sql`update ${t.creatives} c set image_url = '/api/drive/' || a.drive_file_id from ${t.ads} a where a.creative_id = c.id and c.image_url is null and a.drive_file_id is not null and a.is_sample = false`);
   const missing = sql`${t.creatives.imageUrl} is null and exists (select 1 from ${t.ads} where ${t.ads.creativeId} = ${t.creatives.id} and ${t.ads.isSample} = false)`;
   const ids = (await db.selectDistinct({ id: t.creatives.conceptId }).from(t.creatives).where(sql`${missing} and ${t.creatives.conceptId} > ${afterConceptId}`).orderBy(t.creatives.conceptId).limit(concepts)).map((r) => r.id);
   if (!ids.length) return { searched: 0, found: 0, done: true, nextAfter: afterConceptId };
@@ -403,6 +405,7 @@ export async function linkAdToDriveFile(db: Db, adName: string, link: string): P
     // A report-created ad is now settled; a DAM ad keeps its tags (the sheet stays its source).
     ...(fromDam ? {} : { tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview' - 'damMatch') || '{"damLinked": true}'::jsonb` }),
   }).where(eq(t.ads.id, ad.id));
-  if (fromDam) await db.update(t.creatives).set({ imageUrl: driveThumb(id) }).where(eq(t.creatives.id, ad.creativeId));
+  // The picture too, whichever way the ad was created (a report-created ad has none until now).
+  await db.update(t.creatives).set({ imageUrl: driveThumb(id) }).where(eq(t.creatives.id, ad.creativeId));
   return null;
 }
