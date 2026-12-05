@@ -5,7 +5,9 @@
 import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
-import { parseAdSet, parseLinkedInAdName, parseStudioName, type ParsedAdName } from "@/lib/import/linkedin";
+import { aiMatch, aiMatchConfigured, aiMatchDrive, candidatesFor, conceptWords } from "@/lib/import/ai-match";
+import { driveConfigured, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
+import { parseAdSet, parseLinkedInAdName, parseStudioName, sizeForRatio, type ParsedAdName } from "@/lib/import/linkedin";
 import { CONV_PREFIX, toExtra, typedFrom } from "@/lib/metrics/conversions";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { placementsFor, type PlatformKey } from "@/lib/specs/platforms";
@@ -57,6 +59,8 @@ export interface ImportSummary2 {
   /** Ads left out, heaviest first (capped at 1,000; `skippedTotal` is the true count). `addable` ones can be added with decisions.addMissing. */
   skipped: SkippedAd[];
   skippedTotal: number;
+  /** Ads placed by Gemini because their names didn't match by rule. Their links are saved, so the next file matches without it. */
+  aiMatched?: number;
   spend: number;
   impressions: number;
 }
@@ -106,6 +110,12 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     if (p) studio.set(norm(p.conceptKey, p.month, p.width, p.height), [...(studio.get(norm(p.conceptKey, p.month, p.width, p.height)) ?? []), a.name]);
   }
 
+  const byConcept = new Map<string, { name: string; w: number; h: number }[]>();
+  for (const a of existing.filter((x) => x.platform === platform)) {
+    const p = parseStudioName(a.name);
+    if (p) { const k = `${p.conceptKey.toLowerCase()}|${p.month}`; byConcept.set(k, [...(byConcept.get(k) ?? []), { name: a.name, w: p.width, h: p.height }]); }
+  }
+  const aiQueue: { src: SourceAd; entry: SkippedAd }[] = [];
   const skipped: SkippedAd[] = [];
   const conflicts: Conflict[] = [];
   const resolved = new Map<string, Target>(); // source key -> existing ad
@@ -143,25 +153,31 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
       skipped.push({ name: src.name, reason: `"${base}" isn't a ${platform} ad in Ad Studio yet.${made ? " It can be added from its name." : " Its name isn't `{Concept}{MMYYYY}_{size or length}`, so add it in Asset management."}`, impressions: src.impressions, addable: !!made });
       continue;
     }
-    if (kind === "conversions" && !decisions.addMissing) {
-      const p = parseLinkedInAdName(src.name);
-      skipped.push({ name: src.name, reason: "Not in Ad Studio yet. Upload the performance report for these dates first, or add it from its name.", impressions: src.impressions, addable: !!(p?.width && p.height) });
-      continue;
-    }
-
     const parsed = parseLinkedInAdName(src.name);
-    const candidates = parsed ? studio.get(norm(parsed.conceptKey, parsed.month, parsed.width, parsed.height)) ?? [] : [];
+    // A name that gives an aspect ratio (1:1) instead of a size: the ads of this concept and month whose size has that ratio.
+    const byRatio = parsed && !parsed.width && parsed.ratio ? (byConcept.get(`${parsed.conceptKey.toLowerCase()}|${parsed.month}`) ?? []).filter((c) => Math.abs(Math.log(c.w / c.h / parsed.ratio!)) < 0.03).map((c) => c.name) : [];
+    if (parsed && !parsed.width && parsed.ratio && !byRatio.length) { const sz = sizeForRatio(parsed.ratio, parsed.adType); if (sz) { parsed.width = sz.width; parsed.height = sz.height; } }
+    const candidates = parsed ? (parsed.width ? studio.get(norm(parsed.conceptKey, parsed.month, parsed.width, parsed.height)) ?? [] : byRatio) : [];
     const picked = decisions.pick?.[src.key];
     if (candidates.length === 1 && picked === undefined) { const a = byName.get(candidates[0])!; resolved.set(src.key, { adId: a.id, name: a.name }); continue; }
     if (candidates.length > 1 && picked === undefined) { conflicts.push({ kind: "ambiguous", key: src.key, name: src.name, options: candidates }); continue; }
     if (picked && picked !== "__new__" && byName.has(picked)) { const a = byName.get(picked)!; resolved.set(src.key, { adId: a.id, name: a.name }); continue; }
+    // A conversions report doesn't create ads, but it still matches the ones Ad Studio has (by name, concept + month + size, or ratio).
+    if (kind === "conversions" && !decisions.addMissing) {
+      const entry: SkippedAd = { name: src.name, reason: "Not in Ad Studio yet. Upload the performance report for these dates first, or add it from its name.", impressions: src.impressions, addable: !!(parsed?.width && parsed.height) };
+      skipped.push(entry);
+      if (parsed || !(src.name === src.externalId)) aiQueue.push({ src, entry });
+      continue;
+    }
 
     if (!parsed) {
       const unnamed = src.name === src.externalId;
-      skipped.push({ name: src.name, reason: unnamed ? "No name in the platform, so its format and size can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape", impressions: src.impressions });
+      const entry: SkippedAd = { name: src.name, reason: unnamed ? "No name in the platform, so its format and size can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape", impressions: src.impressions };
+      skipped.push(entry);
+      if (!unnamed) aiQueue.push({ src, entry });
       continue;
     }
-    if (!parsed.width || !parsed.height) { skipped.push({ name: src.name, reason: "No size in the name", impressions: src.impressions }); continue; }
+    if (!parsed.width || !parsed.height) { const entry: SkippedAd = { name: src.name, reason: "No size in the name", impressions: src.impressions }; skipped.push(entry); aiQueue.push({ src, entry }); continue; }
     if (exact) { skipped.push({ name: src.name, reason: `Name is already used by a ${exact.platform} ad`, impressions: src.impressions }); continue; }
     const cur = creates.get(src.name);
     const live = /^active$/i.test(src.status ?? "");
@@ -171,6 +187,61 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
       if (src.impressions > cur.src.impressions) cur.src = src;
       if (src.lastDay && (!cur.lastDay || src.lastDay > cur.lastDay)) cur.lastDay = src.lastDay;
     } else creates.set(src.name, { name: src.name, parsed, src, keys: [src.key], live, lastDay: src.lastDay });
+  }
+
+  // Names the rules couldn't place: ask Gemini which Ad Studio ad each most likely is (only ones it can name confidently).
+  let aiMatched = 0;
+  if (aiQueue.length && aiMatchConfigured()) {
+    const adNames = existing.filter((a) => a.platform === platform).map((a) => a.name);
+    const asks = aiQueue.map((q) => ({ q, candidates: candidatesFor(q.src.name, adNames) })).filter((x) => x.candidates.length).slice(0, 120);
+    for (const part of chunk(asks, 30)) {
+      const picks = await aiMatch(part.map((x) => ({ name: x.q.src.name, candidates: x.candidates })));
+      part.forEach((x, i) => {
+        const hit = picks[i] ? byName.get(picks[i]!) : undefined;
+        if (!hit || hit.platform !== platform) return;
+        resolved.set(x.q.src.key, { adId: hit.id, name: hit.name });
+        skipped.splice(skipped.indexOf(x.q.entry), 1);
+        aiMatched += 1;
+      });
+    }
+  }
+
+  // Still unplaced: look in Google Drive. First the file names (they follow the naming convention), then what the file really is (its size and length).
+  const left = aiQueue.filter((q) => skipped.includes(q.entry));
+  if (left.length && aiMatchConfigured() && driveConfigured()) {
+    const adsHere = existing.filter((a) => a.platform === platform);
+    const filesFor = new Map<string, FoundFile[]>();
+    const asks: { q: (typeof left)[number]; files: FoundFile[]; word: string }[] = [];
+    for (const q of left.slice(0, 60)) {
+      const word = conceptWords(q.src.name)[0];
+      if (!word) continue;
+      if (!filesFor.has(word)) { try { filesFor.set(word, filesFor.size < 12 ? await findCreativeFiles(word) : []); } catch { filesFor.set(word, []); } }
+      const month = (platform === "linkedin" ? parseLinkedInAdName(q.src.name)?.month : undefined) ?? /(\d{6})/.exec(q.src.name)?.[1];
+      const files = (filesFor.get(word) ?? []).filter((f) => !month || f.name.includes(month)).slice(0, 30);
+      if (files.length) asks.push({ q, files, word });
+    }
+    for (const part of chunk(asks, 20)) {
+      const picks = await aiMatchDrive(part.map((x) => ({ name: x.q.src.name, files: x.files.map((f) => ({ name: f.name, w: f.width, h: f.height, seconds: f.seconds })) })));
+      part.forEach((x, i) => {
+        const file = picks[i] === null ? undefined : x.files[picks[i]!];
+        if (!file) return;
+        // By name: `…_HumansProduct082026_1920x1080` is the ad `HumansProduct082026_1920x1080`.
+        const segs = file.name.replace(/\.[A-Za-z0-9]+$/, "").split("_");
+        const size = segs[segs.length - 1];
+        const base = [...segs].reverse().slice(1).find((sg) => /\d{6}$/.test(sg));
+        let hit = base && /^\d{2,5}x\d{2,5}$/i.test(size) ? byName.get(`${base}_${size.toLowerCase()}`) ?? byName.get(`${base}_${size}`) : undefined;
+        // By what the file really is: this concept and month, at the file's real size.
+        if (!hit && file.width && file.height) {
+          const month = /(\d{6})/.exec(file.name)?.[1];
+          const found = adsHere.find((a) => { const p = parseStudioName(a.name); return p && p.conceptKey.toLowerCase().endsWith(x.word.toLowerCase()) && (!month || p.month === month) && p.width === file.width && p.height === file.height; });
+          if (found) hit = byName.get(found.name);
+        }
+        if (!hit || hit.platform !== platform) return;
+        resolved.set(x.q.src.key, { adId: hit.id, name: hit.name });
+        skipped.splice(skipped.indexOf(x.q.entry), 1);
+        aiMatched += 1;
+      });
+    }
   }
 
   // Which metric rows belong to which source ad.
@@ -307,6 +378,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
       platform, kind, period, days: out.length, keptDays: kept, updatedDays: updated, matched: matchedIds.size, created: created.length, createdNames: created.slice(0, 5).map((c) => c.name),
       skipped: [...skipped, ...(approximated.size ? [{ name: `${approximated.size} ${platform} creatives`, reason: "Their exact size isn't in Ad Studio, so their numbers were added to the concept's main ad." }] : [])].sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0)).slice(0, 1000),
       skippedTotal: skipped.length,
+      aiMatched,
       spend: kind === "performance" ? out.reduce((a, o) => a + (o.spend ?? 0), 0) : 0,
       impressions: kind === "performance" ? out.reduce((a, o) => a + (o.impressions ?? 0), 0) : 0,
       conversions: out.reduce((a, o) => a + (o.conversions ?? 0), 0),

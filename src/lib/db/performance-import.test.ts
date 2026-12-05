@@ -159,3 +159,46 @@ describe("runPerformanceImport", () => {
     expect(done).toMatchObject({ status: "done", summary: { matched: 1, created: 0 } });
   });
 });
+
+describe("names that give an aspect ratio instead of a size", () => {
+  it("matches 1:1 to the concept's square ad and ignores the ', 30s' the platform adds", async () => {
+    const { parseLinkedInAdName, sizeForRatio } = await import("@/lib/import/linkedin");
+    const p = parseLinkedInAdName("LI_Video_KnowItAll082025, 30s_Design_Video_1:1_Aug_")!;
+    expect(p).toMatchObject({ conceptKey: "KnowItAll", month: "082025", seconds: 30, ratio: 1, adType: "Video" });
+    expect(p.width).toBeUndefined();
+    expect(sizeForRatio(1, "Video")).toEqual({ width: 1920, height: 1920 });
+    expect(sizeForRatio(16 / 9, "Video")).toEqual({ width: 1920, height: 1080 });
+    expect(sizeForRatio(7, "Video")).toBeNull();
+  });
+
+  it("places it on the existing ad with that ratio, and creates one at the usual size when none exists", async () => {
+    await createBatch(db, {
+      name: "ratio", createdBy: "t", placements: ["linkedin-single-image"],
+      concepts: [{ key: "RatioTest", tags: { persona: [] } }],
+      ads: [
+        { conceptKey: "RatioTest", name: "RatioTest082025_1920x1920", platform: "linkedin", placement: "linkedin-single-image", width: 1920, height: 1920, tags: { persona: [] } },
+        { conceptKey: "RatioTest", name: "RatioTest082025_1080x1920", platform: "linkedin", placement: "linkedin-single-image", width: 1080, height: 1920, tags: { persona: [] } },
+      ],
+    });
+    const sq = "LI_Video_RatioTest082025, 30s_Design_Video_1:1_Aug_";
+    const land = "LI_Video_RatioTest082025, 30s_Design_Video_16:9_Aug_";
+    const res = await runPerformanceImport(db, { platform: "linkedin", ads: [src({ key: "r1", externalId: "r1", name: sq }), src({ key: "r2", externalId: "r2", name: land })], rows: [row(sq, "r1", "2026-11-02", 700), row(land, "r2", "2026-11-02", 300)] });
+    expect(res.status).toBe("done");
+    if (res.status !== "done") return;
+    expect(res.summary).toMatchObject({ matched: 1, created: 1, skippedTotal: 0 });
+    const made = (await listAds(db)).find((a) => a.name === land)!;
+    expect(made).toMatchObject({ width: 1920, height: 1080 });
+  });
+});
+
+describe("conversion reports on their own", () => {
+  it("match the ads already in Ad Studio by concept + month + size, with no performance report uploaded first", async () => {
+    const name = "LI_In-Feed_Existing062026_Design_Static_1200x628_June_V1";
+    const res = await runPerformanceImport(db, {
+      platform: "linkedin", kind: "conversions", typed: true, asOf: iso(0),
+      ads: [src({ key: "c1", externalId: "c1", name })],
+      rows: [{ adName: name, externalId: "c1", day: "2026-11-05", spend: 0, impressions: 0, clicks: 0, conversions: 4, conv: { free_signup: 4 } }],
+    });
+    expect(res).toMatchObject({ status: "done", summary: { matched: 1, skippedTotal: 0, conversions: 4 } });
+  });
+});

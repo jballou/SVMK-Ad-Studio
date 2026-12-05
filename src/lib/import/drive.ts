@@ -133,7 +133,7 @@ export async function fileMimeTypes(ids: string[]): Promise<Map<string, string>>
   return out;
 }
 
-export interface FoundFile { id: string; name: string; mimeType: string; modifiedTime?: string }
+export interface FoundFile { id: string; name: string; mimeType: string; modifiedTime?: string; width?: number; height?: number; seconds?: number }
 
 /** Image and video files whose name contains the concept (every size and month), across the drives the connected account can see. */
 export async function findCreativeFiles(conceptKey: string): Promise<FoundFile[]> {
@@ -141,8 +141,14 @@ export async function findCreativeFiles(conceptKey: string): Promise<FoundFile[]
   const esc = conceptKey.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const q = encodeURIComponent(`name contains '${esc}' and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')`);
   try {
-    const r = await c.request<{ files?: FoundFile[] }>({ url: `${API}?q=${q}&fields=files(id,name,mimeType,modifiedTime)&pageSize=200&corpora=allDrives&includeItemsFromAllDrives=true&${COMMON}` });
-    return r.data.files ?? [];
+    const fields = encodeURIComponent("files(id,name,mimeType,modifiedTime,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis))");
+    type Raw = FoundFile & { imageMediaMetadata?: { width?: number; height?: number }; videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string | number } };
+    const r = await c.request<{ files?: Raw[] }>({ url: `${API}?q=${q}&fields=${fields}&pageSize=200&corpora=allDrives&includeItemsFromAllDrives=true&${COMMON}` });
+    return (r.data.files ?? []).map((f) => {
+      const m = f.videoMediaMetadata ?? f.imageMediaMetadata;
+      const ms = Number(f.videoMediaMetadata?.durationMillis);
+      return { id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, width: m?.width, height: m?.height, seconds: ms > 0 ? Math.round(ms / 1000) : undefined };
+    });
   } catch (e) {
     friendly(e);
   }

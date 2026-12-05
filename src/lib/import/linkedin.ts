@@ -13,10 +13,25 @@ export interface ParsedAdName {
   month?: string;
   width?: number;
   height?: number;
+  /** Aspect ratio from the name (`1:1`, `16:9`) when it gives that instead of a size. */
+  ratio?: number;
+  /** Length in seconds from the name (`30s`) when it has one. */
+  seconds?: number;
 }
 
 const MONTH_SUFFIX = /(0[1-9]|1[0-2])(20\d\d)$/;
 const SIZE = /(\d{3,4})\s*x\s*(\d{3,4})/i;
+const RATIO = /(?:^|[^\d.])(\d{1,2}(?:\.\d+)?):(\d{1,2}(?:\.\d+)?)(?!\d)/;
+
+/** The size to give a new ad when its name only gives an aspect ratio: the sizes LinkedIn ads use in the DAM. */
+export function sizeForRatio(ratio: number, adType: string): { width: number; height: number } | null {
+  const video = adType === "Video";
+  const table: [number, number, number][] = video
+    ? [[1, 1920, 1920], [16 / 9, 1920, 1080], [9 / 16, 1080, 1920], [4 / 5, 1080, 1350]]
+    : [[1, 1200, 1200], [1.91, 1200, 628], [4 / 5, 720, 900], [9 / 16, 1080, 1920]];
+  const hit = table.find(([r]) => Math.abs(Math.log(r / ratio)) < 0.03);
+  return hit ? { width: hit[1], height: hit[2] } : null;
+}
 
 const ADTYPE: [RegExp, string][] = [
   [/^carousel$/i, "Carousel"],
@@ -30,12 +45,19 @@ export function parseLinkedInAdName(name: string): ParsedAdName | null {
   if (parts.length < 3 || parts[0].toUpperCase() !== "LI") return null;
   const format = parts[1];
   let concept = parts[2].trim();
+  // `KnowItAll082025, 30s`: the platform adds the length after a comma.
+  const len = /,\s*(\d{1,3})s$/i.exec(concept);
+  if (len) concept = concept.slice(0, len.index).trim();
   if (!concept) return null;
   let month: string | undefined;
   const m = MONTH_SUFFIX.exec(concept);
   if (m && concept.length > 6) { month = m[0]; concept = concept.slice(0, -6); }
-  const size = SIZE.exec(parts.slice(3).join("_"));
+  const rest = parts.slice(3).join("_");
+  const size = SIZE.exec(rest);
+  const rt = size ? null : RATIO.exec(rest);
   return {
+    ...(len ? { seconds: Number(len[1]) } : {}),
+    ...(rt && Number(rt[2]) > 0 ? { ratio: Number(rt[1]) / Number(rt[2]) } : {}),
     format,
     adType: ADTYPE.find(([re]) => re.test(format))?.[1] ?? "Static",
     conceptKey: concept,

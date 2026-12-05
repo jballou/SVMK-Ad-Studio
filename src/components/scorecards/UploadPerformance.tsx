@@ -33,7 +33,7 @@ const add = (a: ImportSummary2 | null, b: ImportSummary2): ImportSummary2 =>
     days: a.days + b.days, keptDays: a.keptDays + b.keptDays, updatedDays: a.updatedDays + b.updatedDays,
     matched: a.matched + b.matched, created: a.created + b.created, createdNames: [...a.createdNames, ...b.createdNames].slice(0, 5),
     skipped: [...new Map([...a.skipped, ...b.skipped].map((k) => [k.name, k])).values()].sort((x, y) => (y.impressions ?? 0) - (x.impressions ?? 0)).slice(0, 1000),
-    skippedTotal: a.skippedTotal + b.skippedTotal,
+    skippedTotal: a.skippedTotal + b.skippedTotal, aiMatched: (a.aiMatched ?? 0) + (b.aiMatched ?? 0),
     spend: a.spend + b.spend, impressions: a.impressions + b.impressions, conversions: a.conversions + b.conversions,
   };
 
@@ -224,6 +224,7 @@ function Done({ item, many, last, onAdd, onClose }: { item: DoneItem; many: bool
       </p>
       <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
         <li>{s.matched.toLocaleString("en-US")} ads matched to ads already in Ad Studio</li>
+        {(s.aiMatched ?? 0) > 0 && <li>{s.aiMatched!.toLocaleString("en-US")} of those were matched by AI from their names. The links are saved, so the next file matches without it.</li>}
         {s.created > 0 && <li>{s.created.toLocaleString("en-US")} new ads added{s.createdNames.length ? ` (e.g. ${s.createdNames[0]})` : ""}</li>}
         {s.updatedDays > 0 && <li>{s.updatedDays.toLocaleString("en-US")} days already had numbers and were updated{asOf ? ` from the report generated ${asOf}` : ""}</li>}
         {s.keptDays > 0 && <li>{s.keptDays.toLocaleString("en-US")} days kept as stored, because they came from a newer report</li>}
