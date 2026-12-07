@@ -125,7 +125,7 @@ const rowsInput = z
   )
   .max(50_000);
 
-const linkPlatformInput = z.string().regex(/^[a-z0-9-]{2,24}$/).refine((p) => platformKeys().includes(p) || p === "ttd", "Unknown platform");
+const linkPlatformInput = z.string().regex(/^[a-z0-9-]{2,24}$/).refine((p) => platformKeys().includes(p) || p === "ttd" || p === "reddit", "Unknown platform");
 
 /** `platform` turns on matching through saved links (the platform's IDs and names), and tags rows with that source. */
 export async function importMetrics(input: unknown, platform?: string): Promise<ImportSummary> {
