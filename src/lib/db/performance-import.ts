@@ -7,7 +7,7 @@ import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { aiMatch, aiMatchConfigured, aiMatchDrive, candidatesFor, conceptWords } from "@/lib/import/ai-match";
 import { driveConfigured, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
-import { parseAdSet, parseLinkedInAdName, parseStudioName, sizeForRatio, type ParsedAdName } from "@/lib/import/linkedin";
+import { parseAdSet, parseLinkedInAdName, parseMetaAdName, parseStudioName, sizeForRatio, type ParsedAdName } from "@/lib/import/linkedin";
 import { CONV_PREFIX, toExtra, typedFrom } from "@/lib/metrics/conversions";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { placementsFor, type PlatformKey } from "@/lib/specs/platforms";
@@ -97,7 +97,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   const typed = input.typed ?? kind === "conversions";
   const batch = input.batchId ?? crypto.randomUUID();
   const asOf = input.asOf && input.asOf <= today() ? input.asOf : today();
-  if (!["linkedin", "youtube", "ttd"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
+  if (!["linkedin", "youtube", "ttd", "meta"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
 
   const existing = await db.select({ id: t.ads.id, name: t.ads.name, platform: t.ads.platform }).from(t.ads);
   const byName = new Map(existing.map((a) => [a.name, a]));
@@ -138,6 +138,23 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     const exact = byName.get(src.name);
     if (exact && exact.platform === platform) { resolved.set(src.key, { adId: exact.id, name: exact.name }); continue; }
 
+    if (platform === "meta") {
+      // `FB_In-Feed_{Concept}{MMYYYY}_Design_Static_…`: the concept and month name the ad; Meta's names rarely carry a size, so without one the numbers go to the concept's main ad.
+      const mp = parseMetaAdName(src.name);
+      const base = mp?.month ? `${mp.conceptKey}${mp.month}`.toLowerCase() : undefined;
+      if (mp && base) {
+        const fam = existing.filter((a) => a.platform === "meta" && a.name.toLowerCase().startsWith(`${base}_`)).sort((a, b) => a.name.localeCompare(b.name));
+        let pick = mp.width ? fam.find((a) => a.name.toLowerCase() === `${base}_${mp.width}x${mp.height}`) : undefined;
+        if (!pick && mp.ratio) pick = fam.find((a) => { const sz = parseStudioName(a.name); return !!sz && Math.abs(Math.log(sz.width / sz.height / mp.ratio!)) < 0.03; });
+        if (!pick && fam.length) { pick = fam[0]; approximated.add(src.key); }
+        if (pick) { resolved.set(src.key, { adId: pick.id, name: pick.name }); continue; }
+      }
+      const unnamed = src.name === src.externalId;
+      const entry: SkippedAd = { name: src.name, reason: unnamed ? "No name in Meta, so it can't be placed." : mp?.month ? `"${mp.conceptKey}${mp.month}" isn't a Meta ad in Ad Studio yet. Reload the DAM, or add it in Asset management.` : "Name isn't `{Format}_{Concept}{MMYYYY}_…`, so its concept and month can't be read.", impressions: src.impressions };
+      skipped.push(entry);
+      if (!unnamed) aiQueue.push({ src, entry });
+      continue;
+    }
     if (platform !== "linkedin") {
       // `{Concept}{MMYYYY}_{size or length}`: the exact size when Ad Studio has it, otherwise the concept's main ad on this platform.
       const cut = src.name.lastIndexOf("_");
@@ -194,8 +211,10 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   if (aiQueue.length && aiMatchConfigured()) {
     const adNames = existing.filter((a) => a.platform === platform).map((a) => a.name);
     const asks = aiQueue.map((q) => ({ q, candidates: candidatesFor(q.src.name, adNames) })).filter((x) => x.candidates.length).slice(0, 120);
-    for (const part of chunk(asks, 30)) {
-      const picks = await aiMatch(part.map((x) => ({ name: x.q.src.name, candidates: x.candidates })));
+    const parts = chunk(asks, 30).slice(0, 4);
+    const answers = await Promise.all(parts.map((part) => aiMatch(part.map((x) => ({ name: x.q.src.name, candidates: x.candidates })))));
+    parts.forEach((part, pi) => {
+      const picks = answers[pi];
       part.forEach((x, i) => {
         const hit = picks[i] ? byName.get(picks[i]!) : undefined;
         if (!hit || hit.platform !== platform) return;
@@ -203,7 +222,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         skipped.splice(skipped.indexOf(x.q.entry), 1);
         aiMatched += 1;
       });
-    }
+    });
   }
 
   // Still unplaced: look in Google Drive. First the file names (they follow the naming convention), then what the file really is (its size and length).
@@ -212,16 +231,19 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     const adsHere = existing.filter((a) => a.platform === platform);
     const filesFor = new Map<string, FoundFile[]>();
     const asks: { q: (typeof left)[number]; files: FoundFile[]; word: string }[] = [];
+    const words = [...new Set(left.slice(0, 60).map((q) => conceptWords(q.src.name)[0]).filter((w): w is string => !!w))].slice(0, 12);
+    await Promise.all(words.map(async (w) => { try { filesFor.set(w, await Promise.race([findCreativeFiles(w), new Promise<FoundFile[]>((r) => setTimeout(() => r([]), 15_000))])); } catch { filesFor.set(w, []); } }));
     for (const q of left.slice(0, 60)) {
       const word = conceptWords(q.src.name)[0];
       if (!word) continue;
-      if (!filesFor.has(word)) { try { filesFor.set(word, filesFor.size < 12 ? await findCreativeFiles(word) : []); } catch { filesFor.set(word, []); } }
       const month = (platform === "linkedin" ? parseLinkedInAdName(q.src.name)?.month : undefined) ?? /(\d{6})/.exec(q.src.name)?.[1];
       const files = (filesFor.get(word) ?? []).filter((f) => !month || f.name.includes(month)).slice(0, 30);
       if (files.length) asks.push({ q, files, word });
     }
-    for (const part of chunk(asks, 20)) {
-      const picks = await aiMatchDrive(part.map((x) => ({ name: x.q.src.name, files: x.files.map((f) => ({ name: f.name, w: f.width, h: f.height, seconds: f.seconds })) })));
+    const dparts = chunk(asks, 20).slice(0, 3);
+    const danswers = await Promise.all(dparts.map((part) => aiMatchDrive(part.map((x) => ({ name: x.q.src.name, files: x.files.map((f) => ({ name: f.name, w: f.width, h: f.height, seconds: f.seconds })) })))));
+    dparts.forEach((part, pi) => {
+      const picks = danswers[pi];
       part.forEach((x, i) => {
         const file = picks[i] === null ? undefined : x.files[picks[i]!];
         if (!file) return;
@@ -241,7 +263,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         skipped.splice(skipped.indexOf(x.q.entry), 1);
         aiMatched += 1;
       });
-    }
+    });
   }
 
   // Which metric rows belong to which source ad.

@@ -40,8 +40,8 @@ Return one entry per report name: i, and pick (the library number, or null).`;
       model: google(process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"),
       messages: [{ role: "user", content: prompt }],
       output: Output.array({ element: z.object({ i: z.number(), pick: z.number().nullable() }) }),
-      maxRetries: 2,
-      abortSignal: AbortSignal.timeout(45_000),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(25_000),
     });
     for (const o of output as { i: number; pick: number | null }[]) {
       const q = queries[o.i];
@@ -68,8 +68,8 @@ Return one entry per report line: i, and pick (the file number, or null).`;
       model: google(process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"),
       messages: [{ role: "user", content: prompt }],
       output: Output.array({ element: z.object({ i: z.number(), pick: z.number().nullable() }) }),
-      maxRetries: 2,
-      abortSignal: AbortSignal.timeout(45_000),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(25_000),
     });
     for (const o of output as { i: number; pick: number | null }[]) {
       const q = queries[o.i];

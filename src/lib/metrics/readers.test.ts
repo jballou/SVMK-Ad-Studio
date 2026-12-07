@@ -64,3 +64,21 @@ describe("ReportBuilder", () => {
     expect(w).toMatchObject({ period: "weekly" });
   });
 });
+
+describe("Meta Ads Manager exports", () => {
+  const head = ["Campaign name", "Ad set name", "Ad name", "Ads", "Month", "Delivery status", "Amount spent (USD)", "Impressions", "Link clicks", "Ad ID", "Core Free Signup", "Registrations completed", "Paid Signup - Updated", "Purchases", "Leads", "Landing page views", "MQL", "Reporting starts", "Reporting ends"];
+  const row = (name: string, id: string, start: string, spend: string, imp: string, clicks: string, free: string, paid: string) => ["C", "AS", name, name, "m", "active", spend, imp, clicks, id, free, "10", paid, "0", "6", "49778", "", start, start];
+
+  it("is read as Meta, not LinkedIn, with monthly rows, link clicks and typed conversions", () => {
+    const r = build([head, row("FB_In-Feed_101BFFTrusted092026_Design_Static__Oct_", "11", "2026-10-01", "100.5", "5000", "40", "29", "2"), row("FB_In-Feed_101BFFTrusted092026_Design_Static__Oct_", "11", "2026-11-01", "50", "2000", "10", "5", "1")]);
+    expect(r.error).toBeUndefined();
+    expect(r.platform).toBe("meta");
+    expect(r.kind).toBe("performance");
+    expect(r.period).toBe("monthly");
+    expect(r.rows).toHaveLength(2);
+    expect(r.rows[0]).toMatchObject({ day: "2026-10-01", spend: 100.5, impressions: 5000, clicks: 40, externalId: "11" });
+    expect(r.rows[0].conv).toMatchObject({ free_signup: 29, paid_signup: 2, registrations_completed: 10 });
+    expect(r.rows[0].conversions).toBe(31);
+    expect(r.ads[0]).toMatchObject({ campaign: "C", adSet: "AS", status: "Active" });
+  });
+});

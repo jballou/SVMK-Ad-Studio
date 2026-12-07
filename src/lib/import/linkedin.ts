@@ -114,3 +114,6 @@ export function parseStudioName(name: string): { conceptKey: string; month: stri
   const m = /^(.+?)(\d{6})_(\d{2,5})x(\d{2,5})$/.exec(name);
   return m ? { conceptKey: m[1], month: m[2], width: Number(m[3]), height: Number(m[4]) } : null;
 }
+
+/** A Meta ad name (`FB_In-Feed_101BFFTrusted092026_Design_Static__Oct_`) read the same way as a LinkedIn one. */
+export const parseMetaAdName = (name: string): ParsedAdName | null => parseLinkedInAdName(name.trim().replace(/^(FB|IG)_/i, "LI_"));

@@ -3,7 +3,7 @@
 import { addConv, convKey, headlineTotal } from "./conversions";
 import { importMetricsTable, type MetricRow, type SourceAd } from "./csv";
 
-export type ReportPlatform = "linkedin" | "youtube" | "ttd";
+export type ReportPlatform = "linkedin" | "youtube" | "ttd" | "meta";
 export type ReportKind = "performance" | "conversions";
 
 export interface Report {
@@ -68,13 +68,15 @@ const cells = (r: string[]) => r.map((c) => c.trim());
 const hasAll = (r: string[], ...names: RegExp[]) => names.every((n) => r.some((c) => n.test(c)));
 const num = (s: string | undefined) => { const n = Number((s ?? "").replace(/[$,%\s]/g, "")); return Number.isFinite(n) ? n : 0; };
 
-type Profile = "li-perf" | "li-conv" | "yt-perf" | "yt-conv" | "ttd";
+type Profile = "li-perf" | "li-conv" | "yt-perf" | "yt-conv" | "ttd" | "meta-perf";
 
 function profileOf(r: string[]): Profile | null {
   if (hasAll(r, /^conversion name$/i, /^ad id$/i)) return "li-conv";
   if (hasAll(r, /^youtube ad$/i, /^insertion order$/i)) return "yt-perf";
   if (hasAll(r, /^placement$/i, /^activity$/i, /^total conversions$/i)) return "yt-conv";
   if (hasAll(r, /^creative$/i, /^ad group$/i, /^advertiser cost/i)) return "ttd";
+  // Meta Ads Manager: "Amount spent (USD)" and "Reporting starts", which would otherwise pass for a LinkedIn export.
+  if (hasAll(r, /^amount spent/i, /^reporting starts$/i, /^impressions$/i)) return "meta-perf";
   if (hasAll(r, /^impressions$/i, /^(date|day|reporting starts|start date( \(in utc\))?)$/i, /^(ad[ _]?name|ad|creative[ _]?name|name)$/i)) return "li-perf";
   return null;
 }
@@ -121,6 +123,11 @@ export class ReportBuilder {
     if (this.profile === "li-conv") find({ day: /^start date/i, name: /^conversion name$/i, type: /^conversion name$/i, id: /^ad id$/i, ad: /^ad name$/i, total: /^conversions$/i, adSet: /^ad set name$/i });
     if (this.profile === "yt-perf") find({ day: /^date$/i, name: /^youtube ad$/i, io: /^insertion order$/i, cost: /^revenue|^cost|^advertiser cost/i, imp: /^impressions$/i, clk: /^clicks$/i, done: /^complete views/i });
     if (this.profile === "yt-conv") find({ day: /^date$/i, act: /^activity$/i, io: /insertion order/i, name: /^placement$/i, total: /^total conversions$/i });
+    if (this.profile === "meta-perf") {
+      find({ day: /^reporting starts$/i, name: /^ad name$/i, id: /^ad id$/i, cost: /^amount spent/i, imp: /^impressions$/i, clk: /^link clicks$/i, adSet: /^ad set name$/i, camp: /^campaign name$/i, status: /^delivery status$/i });
+      // The conversions Meta reports for this account, each in its own column (page-view columns are not conversions).
+      h.forEach((c, idx) => { if (/^(core free signup|registrations completed|paid signup.*|purchases|leads|mql)$/i.test(c)) this.conv.push({ idx, key: convKey(c) }); });
+    }
     if (this.profile === "ttd") {
       find({ name: /^creative$/i, grp: /^ad group$/i, camp: /^campaign$/i, day: /^date$/i, imp: /^impressions$/i, clk: /^clicks$/i, cost: /^advertiser cost/i });
       // Each conversion is reported twice (identity-graph variants that overlap); one variant, so nothing is counted twice.
@@ -170,6 +177,13 @@ export class ReportBuilder {
       const conv: Record<string, number> = {};
       for (const { idx, key } of this.conv) { const v = num(r[idx]); if (v) conv[key] = (conv[key] ?? 0) + v; }
       this.fold(ck.key, ck.key, day, { spend: num(r[c.cost]), impressions: num(r[c.imp]), clicks: num(r[c.clk]), ...(this.profile === "yt-perf" ? { videoCompletions: num(r[c.done]) } : {}) }, this.profile === "ttd" ? conv : undefined, { adSet: (r[c.io] ?? r[c.camp] ?? "").trim() || undefined, campaign: (r[c.camp] ?? "").trim() || undefined });
+    } else if (this.profile === "meta-perf") {
+      const id = (r[c.id] ?? "").trim(); const name = (r[c.name] ?? "").trim() || id;
+      if (!id && !name) { this.skippedRows++; return; }
+      const conv: Record<string, number> = {};
+      for (const { idx, key } of this.conv) { const v = num(r[idx]); if (v) conv[key] = (conv[key] ?? 0) + v; }
+      const st = (r[c.status] ?? "").trim().toLowerCase();
+      this.fold(id || name, name, day, { spend: num(r[c.cost]), impressions: num(r[c.imp]), clicks: num(r[c.clk]) }, conv, { adSet: (r[c.adSet] ?? "").trim() || undefined, campaign: (r[c.camp] ?? "").trim() || undefined, status: st === "active" ? "Active" : st ? "Paused" : undefined }, id || undefined);
     } else if (this.profile === "yt-conv") {
       const ck = creativeKey((r[c.name] ?? "").trim());
       const n = num(r[c.total]);
@@ -180,8 +194,8 @@ export class ReportBuilder {
 
   finish(): Report {
     const fail = (error: string): Report => ({ platform: "linkedin", kind: "performance", period: "daily", rows: [], ads: [], notes: [], error });
-    if (!this.profile) return fail("I don't recognize this file. Supported exports: LinkedIn (ad performance and conversion reports), YouTube/DV360 (metrics and conversion reports) and Trade Desk (Progo performance sheet).");
-    const platform: ReportPlatform = this.profile.startsWith("li") ? "linkedin" : this.profile.startsWith("yt") ? "youtube" : "ttd";
+    if (!this.profile) return fail("I don't recognize this file. Supported exports: LinkedIn (ad performance and conversion reports), Meta (Ads Manager performance report), YouTube/DV360 (metrics and conversion reports) and Trade Desk (Progo performance sheet).");
+    const platform: ReportPlatform = this.profile.startsWith("li") ? "linkedin" : this.profile.startsWith("yt") ? "youtube" : this.profile === "meta-perf" ? "meta" : "ttd";
     const kind: ReportKind = this.profile.endsWith("conv") ? "conversions" : "performance";
     let rows: MetricRow[]; let ads: SourceAd[];
     if (this.profile === "li-perf") {

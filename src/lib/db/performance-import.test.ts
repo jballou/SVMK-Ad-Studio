@@ -202,3 +202,22 @@ describe("conversion reports on their own", () => {
     expect(res).toMatchObject({ status: "done", summary: { matched: 1, skippedTotal: 0, conversions: 4 } });
   });
 });
+
+describe("Meta reports", () => {
+  it("place a name with no size on the concept's main Meta ad, and keep the monthly numbers apart", async () => {
+    await createBatch(db, {
+      name: "meta", createdBy: "t", placements: ["meta-feed"],
+      concepts: [{ key: "MetaConcept", tags: { persona: [] } }],
+      ads: [
+        { conceptKey: "MetaConcept", name: "MetaConcept092026_1440x1440", platform: "meta", placement: "meta-feed", width: 1440, height: 1440, tags: { persona: [] } },
+        { conceptKey: "MetaConcept", name: "MetaConcept092026_1440x1800", platform: "meta", placement: "meta-feed", width: 1440, height: 1800, tags: { persona: [] } },
+      ],
+    });
+    const fb = "FB_In-Feed_MetaConcept092026_Design_Static__Oct_";
+    const res = await runPerformanceImport(db, { platform: "meta", period: "monthly", ads: [src({ key: "m1", externalId: "m1", name: fb })], rows: [{ ...row(fb, "m1", "2026-10-01", 900), clicks: 30 }] });
+    expect(res).toMatchObject({ status: "done", summary: { matched: 1, skippedTotal: 0, period: "monthly" } });
+    const sq = "FB_Carousel_MetaConcept092026_Design_Static_4:5_Oct_";
+    const sized = await runPerformanceImport(db, { platform: "meta", period: "monthly", ads: [src({ key: "m2", externalId: "m2", name: sq })], rows: [row(sq, "m2", "2026-10-01", 400)] });
+    expect(sized).toMatchObject({ status: "done", summary: { matched: 1 } });
+  });
+});
