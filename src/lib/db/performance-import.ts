@@ -206,18 +206,30 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     } else creates.set(src.name, { name: src.name, parsed, src, keys: [src.key], live, lastDay: src.lastDay });
   }
 
-  // Names the rules couldn't place: ask Gemini which Ad Studio ad each most likely is (only ones it can name confidently).
+  // Names the rules couldn't place: have Gemini translate each into Ad Studio's own naming, i.e. say which creative ({Concept}{MMYYYY}) it is.
+  // Sizes aren't part of that answer; the size comes from the name when it has one, otherwise the creative's main ad takes the numbers.
   let aiMatched = 0;
+  const sizeSuffix = /_\d{2,5}x\d{2,5}$/i;
+  const adsOfPlatform = existing.filter((a) => a.platform === platform);
+  const placeOnBase = (src: SourceAd, base: string): { id: number; name: string } | undefined => {
+    const fam = adsOfPlatform.filter((a) => a.name.toLowerCase().startsWith(`${base.toLowerCase()}_`) && sizeSuffix.test(a.name)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!fam.length) return undefined;
+    const hint = platform === "meta" ? parseMetaAdName(src.name) : parseLinkedInAdName(src.name);
+    let pick = hint?.width ? fam.find((a) => a.name.toLowerCase().endsWith(`_${hint.width}x${hint.height}`)) : undefined;
+    if (!pick && hint?.ratio) pick = fam.find((a) => { const sz = parseStudioName(a.name); return !!sz && Math.abs(Math.log(sz.width / sz.height / hint.ratio!)) < 0.03; });
+    if (!pick) { pick = fam[0]; approximated.add(src.key); }
+    return pick;
+  };
   if (aiQueue.length && aiMatchConfigured()) {
-    const adNames = existing.filter((a) => a.platform === platform).map((a) => a.name);
-    const asks = aiQueue.map((q) => ({ q, candidates: candidatesFor(q.src.name, adNames) })).filter((x) => x.candidates.length).slice(0, 120);
+    const bases = [...new Set(adsOfPlatform.filter((a) => sizeSuffix.test(a.name)).map((a) => a.name.replace(sizeSuffix, "")))];
+    const asks = aiQueue.map((q) => ({ q, candidates: candidatesFor(q.src.name, bases, 40) })).filter((x) => x.candidates.length).slice(0, 120);
     const parts = chunk(asks, 30).slice(0, 4);
     const answers = await Promise.all(parts.map((part) => aiMatch(part.map((x) => ({ name: x.q.src.name, candidates: x.candidates })))));
     parts.forEach((part, pi) => {
       const picks = answers[pi];
       part.forEach((x, i) => {
-        const hit = picks[i] ? byName.get(picks[i]!) : undefined;
-        if (!hit || hit.platform !== platform) return;
+        const hit = picks[i] ? placeOnBase(x.q.src, picks[i]!) : undefined;
+        if (!hit) return;
         resolved.set(x.q.src.key, { adId: hit.id, name: hit.name });
         skipped.splice(skipped.indexOf(x.q.entry), 1);
         aiMatched += 1;

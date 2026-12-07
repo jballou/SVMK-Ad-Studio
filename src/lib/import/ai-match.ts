@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export interface AiQuery { name: string; candidates: string[] }
 
-const STOP = new Set(["video", "design", "static", "carousel", "image", "single", "feed", "infeed", "native", "brand", "awareness", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun", "jul"]);
+const STOP = new Set(["video", "design", "boost", "version", "static", "carousel", "image", "single", "feed", "infeed", "native", "brand", "awareness", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun", "jul"]);
 
 /** The words of a report name that could be a concept (`KnowItAll`), longest first. */
 export const conceptWords = (name: string) => name.split(/[^A-Za-z]+/).filter((w) => w.length >= 5 && !STOP.has(w.toLowerCase())).sort((a, b) => b.length - a.length);
@@ -23,16 +23,20 @@ export function candidatesFor(name: string, adNames: string[], limit = 24): stri
 export const aiMatchConfigured = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
 
 /**
- * Asks Gemini which Ad Studio ad each platform-report name is, when the names don't line up by rule.
- * Returns the chosen candidate per query (or null when none clearly fits). Failures return nulls: the import carries on without it.
+ * Translates platform-report names into Ad Studio's naming: for each, which creative (`{Concept}{MMYYYY}`) it is, chosen from `candidates`.
+ * Sizes are not part of the answer. Failures return nulls (and are logged): the import carries on without it.
  */
 export async function aiMatch(queries: AiQuery[]): Promise<(string | null)[]> {
   const out: (string | null)[] = queries.map(() => null);
   if (!aiMatchConfigured() || !queries.length) return out;
   const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
-  const prompt = `You match ad names from an ad platform's performance report to ads in an ad library.
-Library names look like {Concept}{MMYYYY}_{WxH} (video ads share one name per size, whichever length). Report names look like LI_Video_KnowItAll082025, 30s_Design_Video_1:1_Aug_ and may carry a length (30s) and an aspect ratio (1:1 is square, 16:9 landscape, 9:16 vertical, 4:5 portrait) instead of a size.
-For each report name, pick the ONE library ad that is the same creative: same concept and month, and a size whose aspect ratio fits. If no candidate clearly fits, answer null. Never guess between sizes that both fit the ratio: answer null.
+  const prompt = `You translate ad names from an ad platform's performance report (LinkedIn or Meta) into an ad library's own names.
+The library names a creative {Concept}{MMYYYY}, for example DodgeballStory092026 or KnowItAll082025 (a numeric content tag may come first, as in 101BFFTrusted092026). A creative exists in several sizes; ignore sizes, lengths and aspect ratios entirely.
+Report names look like FB_Video_Dodgeball Boost_Design_Video__Sept_ or LI_Video_KnowItAll082025, 30s_Design_Video_1:1_Aug_ . Read them like this:
+- The concept is the words after the format (In-Feed, Video, Carousel, Boost...): "Dodgeball Boost" is the Dodgeball creative boosted as a post, so "Boost", "Story", "V2" and similar words are extras, not part of a different concept.
+- A trailing month word (Sept, Oct, Nov, Dec...) is when the platform ad was made. Use it to choose between months of the same concept: the library month is usually that month or the one before.
+- If the name has MMYYYY, use it.
+For each report name pick the ONE library creative it is. If the concept clearly matches but you must choose between months, pick the most likely. Answer null only when no candidate has the same concept.
 ${queries.map((q, i) => `#${i} report: ${q.name}\n   library: ${q.candidates.map((c, j) => `[${j}] ${c}`).join(" | ")}`).join("\n")}
 Return one entry per report name: i, and pick (the library number, or null).`;
   try {
@@ -47,7 +51,7 @@ Return one entry per report name: i, and pick (the library number, or null).`;
       const q = queries[o.i];
       if (q && o.pick !== null && Number.isInteger(o.pick) && q.candidates[o.pick]) out[o.i] = q.candidates[o.pick];
     }
-  } catch { /* leave them unplaced */ }
+  } catch (e) { console.error("aiMatch failed:", e instanceof Error ? e.message : e); }
   return out;
 }
 
@@ -60,7 +64,7 @@ export async function aiMatchDrive(queries: { name: string; files: DriveInfo[] }
   const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const prompt = `You identify which creative file in Google Drive an ad platform's report line is about.
 Drive files are named like SS_Gen Biz_US_LI_Brand Awareness_30s Video_HumansProduct082026_1920x1080, and the real size and length of each file are given. A report line looks like LI_Video_KnowItAll082025, 30s_Design_Video_1:1_Aug_ and may give a length (30s) and an aspect ratio (1:1 square, 16:9 landscape, 9:16 vertical, 4:5 portrait) instead of a size.
-For each report line pick the ONE file with the same concept and month, the same length, and a real size whose aspect ratio fits. Judge by the real size and length, not only the name. If no file clearly fits, or two fit equally, answer null.
+For each report line pick the ONE file with the same concept and month, the same length, and a real size whose aspect ratio fits. Judge by the real size and length, not only the name. If several sizes of the same creative fit equally, pick any one of them: the importer places the numbers on that creative. Answer null only when no file has the same concept.
 ${queries.map((q, i) => `#${i} report: ${q.name}\n   files: ${q.files.map((f, j) => `[${j}] ${f.name}${f.w && f.h ? ` (${f.w}x${f.h}` : " ("}${f.seconds ? `${f.w ? ", " : ""}${f.seconds}s` : ""})`).join(" | ")}`).join("\n")}
 Return one entry per report line: i, and pick (the file number, or null).`;
   try {
@@ -75,6 +79,6 @@ Return one entry per report line: i, and pick (the file number, or null).`;
       const q = queries[o.i];
       if (q && o.pick !== null && Number.isInteger(o.pick) && q.files[o.pick]) out[o.i] = o.pick;
     }
-  } catch { /* leave them unplaced */ }
+  } catch (e) { console.error("aiMatchDrive failed:", e instanceof Error ? e.message : e); }
   return out;
 }
