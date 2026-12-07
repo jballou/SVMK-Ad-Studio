@@ -27,8 +27,8 @@ const RATIO = /(?:^|[^\d.])(\d{1,2}(?:\.\d+)?):(\d{1,2}(?:\.\d+)?)(?!\d)/;
 export function sizeForRatio(ratio: number, adType: string): { width: number; height: number } | null {
   const video = adType === "Video";
   const table: [number, number, number][] = video
-    ? [[1, 1920, 1920], [16 / 9, 1920, 1080], [9 / 16, 1080, 1920], [4 / 5, 1080, 1350]]
-    : [[1, 1200, 1200], [1.91, 1200, 628], [4 / 5, 720, 900], [9 / 16, 1080, 1920]];
+    ? [[1, 1920, 1920], [16 / 9, 1920, 1080], [9 / 16, 1080, 1920], [4 / 5, 1080, 1350], [4 / 3, 1440, 1080]]
+    : [[1, 1200, 1200], [1.91, 1200, 628], [4 / 5, 720, 900], [9 / 16, 1080, 1920], [4 / 3, 1440, 1080]];
   const hit = table.find(([r]) => Math.abs(Math.log(r / ratio)) < 0.03);
   return hit ? { width: hit[1], height: hit[2] } : null;
 }
@@ -116,4 +116,4 @@ export function parseStudioName(name: string): { conceptKey: string; month: stri
 }
 
 /** A Meta ad name (`FB_In-Feed_101BFFTrusted092026_Design_Static__Oct_`) read the same way as a LinkedIn one. */
-export const parseMetaAdName = (name: string): ParsedAdName | null => parseLinkedInAdName(name.trim().replace(/^(FB|IG)_/i, "LI_"));
+export const parseMetaAdName = (name: string): ParsedAdName | null => parseLinkedInAdName(name.trim().replace(/^(FB|IG|RD)_/i, "LI_"));

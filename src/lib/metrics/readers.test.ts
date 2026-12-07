@@ -82,3 +82,16 @@ describe("Meta Ads Manager exports", () => {
     expect(r.ads[0]).toMatchObject({ campaign: "C", adSet: "AS", status: "Active" });
   });
 });
+
+describe("Reddit Ads exports", () => {
+  const head = ["Campaign Name", "Ad Group Name", "Ad Name", "Date", "Goal", "Impressions", "eCPM", "Clicks", "Amount Spent (USD)", "Total Purchase Conversions", "Total Lead Conversions", "Total Sign Up Conversions", "Watches at 100%"];
+  it("is read as Reddit with daily rows, spend, sign-ups and purchases; undated plan rows are ignored", () => {
+    const a = "RD_Video_DecisionTime082025, 15s_Design_Video_4:3_Aug_";
+    const r = build([head, ["C", "G", a, "2026-01-01", "-", "6839", "5.1", "21", "35.4", "1", "2", "7", "35"], ["C", "G", a, "2026-01-01", "-", "100", "5.1", "1", "1", "0", "0", "1", "0"], ["C", "G", "Static_Draft", "", "CLICKS", "", "", "", "", "", "", "", ""]]);
+    expect(r.error).toBeUndefined();
+    expect(r).toMatchObject({ platform: "reddit", kind: "performance", period: "daily" });
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ day: "2026-01-01", impressions: 6939, clicks: 22, videoCompletions: 35, conv: { free_signup: 8, paid_signup: 1, leads: 2 } });
+    expect(r.rows[0].conversions).toBe(9);
+  });
+});

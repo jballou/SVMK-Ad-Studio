@@ -97,7 +97,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   const typed = input.typed ?? kind === "conversions";
   const batch = input.batchId ?? crypto.randomUUID();
   const asOf = input.asOf && input.asOf <= today() ? input.asOf : today();
-  if (!["linkedin", "youtube", "ttd", "meta"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
+  if (!["linkedin", "youtube", "ttd", "meta", "reddit"].includes(platform)) throw new Error(`There's no automatic reader for ${platform} exports yet.`);
 
   const existing = await db.select({ id: t.ads.id, name: t.ads.name, platform: t.ads.platform }).from(t.ads);
   const byName = new Map(existing.map((a) => [a.name, a]));
@@ -138,19 +138,20 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
     const exact = byName.get(src.name);
     if (exact && exact.platform === platform) { resolved.set(src.key, { adId: exact.id, name: exact.name }); continue; }
 
-    if (platform === "meta") {
+    if (platform === "meta" || platform === "reddit") {
+      const label = platform === "meta" ? "Meta" : "Reddit";
       // `FB_In-Feed_{Concept}{MMYYYY}_Design_Static_…`: the concept and month name the ad; Meta's names rarely carry a size, so without one the numbers go to the concept's main ad.
       const mp = parseMetaAdName(src.name);
       const base = mp?.month ? `${mp.conceptKey}${mp.month}`.toLowerCase() : undefined;
       if (mp && base) {
-        const fam = existing.filter((a) => a.platform === "meta" && a.name.toLowerCase().startsWith(`${base}_`)).sort((a, b) => a.name.localeCompare(b.name));
+        const fam = existing.filter((a) => a.platform === platform && a.name.toLowerCase().startsWith(`${base}_`)).sort((a, b) => a.name.localeCompare(b.name));
         let pick = mp.width ? fam.find((a) => a.name.toLowerCase() === `${base}_${mp.width}x${mp.height}`) : undefined;
         if (!pick && mp.ratio) pick = fam.find((a) => { const sz = parseStudioName(a.name); return !!sz && Math.abs(Math.log(sz.width / sz.height / mp.ratio!)) < 0.03; });
         if (!pick && fam.length) { pick = fam[0]; approximated.add(src.key); }
         if (pick) { resolved.set(src.key, { adId: pick.id, name: pick.name }); continue; }
       }
       const unnamed = src.name === src.externalId;
-      const entry: SkippedAd = { name: src.name, reason: unnamed ? "No name in Meta, so it can't be placed." : mp?.month ? `"${mp.conceptKey}${mp.month}" isn't a Meta ad in Ad Studio yet. Reload the DAM, or add it in Asset management.` : "Name isn't `{Format}_{Concept}{MMYYYY}_…`, so its concept and month can't be read.", impressions: src.impressions };
+      const entry: SkippedAd = { name: src.name, reason: unnamed ? `No name in ${label}, so it can't be placed.` : mp?.month ? `"${mp.conceptKey}${mp.month}" isn't a ${label} ad in Ad Studio yet. Reload the DAM, or add it in Asset management.` : "Name isn't `{Format}_{Concept}{MMYYYY}_…`, so its concept and month can't be read.", impressions: src.impressions };
       skipped.push(entry);
       if (!unnamed) aiQueue.push({ src, entry });
       continue;
@@ -214,7 +215,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   const placeOnBase = (src: SourceAd, base: string): { id: number; name: string } | undefined => {
     const fam = adsOfPlatform.filter((a) => a.name.toLowerCase().startsWith(`${base.toLowerCase()}_`) && sizeSuffix.test(a.name)).sort((a, b) => a.name.localeCompare(b.name));
     if (!fam.length) return undefined;
-    const hint = platform === "meta" ? parseMetaAdName(src.name) : parseLinkedInAdName(src.name);
+    const hint = platform === "meta" || platform === "reddit" ? parseMetaAdName(src.name) : parseLinkedInAdName(src.name);
     let pick = hint?.width ? fam.find((a) => a.name.toLowerCase().endsWith(`_${hint.width}x${hint.height}`)) : undefined;
     if (!pick && hint?.ratio) pick = fam.find((a) => { const sz = parseStudioName(a.name); return !!sz && Math.abs(Math.log(sz.width / sz.height / hint.ratio!)) < 0.03; });
     if (!pick) { pick = fam[0]; approximated.add(src.key); }

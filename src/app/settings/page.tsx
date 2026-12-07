@@ -126,7 +126,7 @@ async function Content({ flag }: { flag?: string }) {
             </ul>
           </div>
         )}
-        <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Any breakdown (weekly, monthly and quarterly totals are stored separately from daily). Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
+        <p className="mt-4 text-xs text-muted">Reads LinkedIn (performance and conversion reports), Meta, Reddit, YouTube/DV360 and Trade Desk exports, as CSV or xlsx. Any breakdown (weekly, monthly and quarterly totals are stored separately from daily). Where a day already has numbers, the report generated most recently wins; an older file never overwrites a newer one, so re-uploading is safe.</p>
         {imports.length > 0 && (
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-ink">Recent uploads</h3>

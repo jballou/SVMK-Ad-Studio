@@ -165,7 +165,7 @@ function UploadPerformanceInner({ label = "Upload performance", variant = "secon
               >
                 <FileUp className="size-8 text-muted" aria-hidden />
                 <span className="text-sm font-medium">Drop your exports here, or click to choose files</span>
-                <span className="text-xs text-muted">LinkedIn (ad performance or conversion report), YouTube/DV360 (metrics or conversions) and Trade Desk. CSV or xlsx, any breakdown (weekly, monthly and quarterly are kept apart from the daily numbers).</span>
+                <span className="text-xs text-muted">LinkedIn (ad performance or conversion report), Meta, Reddit, YouTube/DV360 (metrics or conversions) and Trade Desk. CSV or xlsx, any breakdown (weekly, monthly and quarterly are kept apart from the daily numbers).</span>
                 <input type="file" multiple accept=".csv,.tsv,.txt,.xlsx,text/csv" className="sr-only" aria-label="Choose performance exports" onChange={(e) => { void onFiles(e.target.files); e.target.value = ""; }} />
               </label>
               <p className="mt-4 text-xs text-muted">Ads in the file are matched to Ad Studio ads by their saved link, their name, or their concept, month and size. Ads Ad Studio doesn&apos;t have yet are added, with format, size, stage and geo read from their names. Where a day already has numbers, the report generated most recently wins, so an old export can&apos;t overwrite a newer one.</p>
