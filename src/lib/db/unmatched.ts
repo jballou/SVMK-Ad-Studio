@@ -1,19 +1,24 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
+import { driveIdOf } from "@/lib/ads/media";
 import { notDeleted } from "./live";
 import { candidatesFor, conceptWords } from "@/lib/import/ai-match";
-import { driveConfigured, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
+import { creativeFileInfo, driveAvailable, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
 import { driveFile, type DamAd } from "@/lib/import/dam";
-import { importDamAds } from "./dam";
+import { importDamAds, listCampaignNames } from "./dam";
 import type { MetricRow } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
 
 export type UnmatchedAd = Omit<typeof t.unmatchedAds.$inferSelect, "rows"> & { days: number; suggestions: string[] };
 
+const damMissingWhere = and(notDeleted, sql`${t.ads.tags}->>'damMissing' = 'true'`);
+
+/** What needs attention: report ads Ad Studio couldn't place, and ads made from a report that have no DAM entry (the badge in the sidebar). */
 export async function countUnmatched(db: Db): Promise<number> {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.unmatchedAds);
-  return r?.n ?? 0;
+  const [d] = await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(damMissingWhere);
+  return (r?.n ?? 0) + (d?.n ?? 0);
 }
 
 /** The queue, heaviest first, each with Ad Studio ads on its platform that could be it. */
@@ -60,7 +65,7 @@ const choice = (f: FoundFile): DriveChoice => ({ id: f.id, name: f.name, video: 
 export async function driveFilesForUnmatched(db: Db, id: number, query?: string): Promise<{ ok: true; query: string; files: DriveChoice[] } | { ok: false; error: string }> {
   const [u] = await db.select({ name: t.unmatchedAds.name }).from(t.unmatchedAds).where(eq(t.unmatchedAds.id, id));
   if (!u) return { ok: false, error: "That ad is no longer in the queue." };
-  if (!driveConfigured()) return { ok: false, error: "Google Drive isn't connected. Connect it in Settings." };
+  if (!(await driveAvailable())) return { ok: false, error: "Google Drive isn't connected. Connect it in Settings." };
   const q = (query ?? "").trim() || driveQueryFor(u.name);
   if (q.length < 3) return { ok: false, error: "Type at least three letters of the concept name to search Drive." };
   const month = /(\d{6})/.exec(u.name)?.[1];
@@ -81,21 +86,79 @@ export function adFromDriveFile(f: DriveChoice): { name: string; conceptKey: str
 }
 
 /** The ad isn't in Ad Studio: make it from its Drive file (named by the file's concept, month and size, with the file as its picture), then match the numbers to it. */
+async function matchWithFile(db: Db, id: number, platform: string, file: DriveChoice): Promise<{ ok: true; days: number; adName: string } | { ok: false; error: string }> {
+  const made = adFromDriveFile(file);
+  if (!made) return { ok: false, error: `"${file.name}" doesn't carry a concept and month (like Concept082026_1080x1080), so an ad can't be made from it. Rename it in Drive or add the ad in Asset management.` };
+  const [taken] = await db.select({ platform: t.ads.platform }).from(t.ads).where(eq(t.ads.name, made.name));
+  const name = taken && taken.platform !== platform ? `${made.name}_${platform}` : made.name;
+  const ad: DamAd = {
+    name, conceptKey: made.conceptKey, platform, width: made.width, height: made.height, adType: file.video ? "Video" : "Static", status: "paused",
+    driveFileId: file.id, fileUrl: driveFile(file.id), tags: { persona: [], source: `${platform}-import` },
+  };
+  await importDamAds(db, [ad]);
+  const r = await matchUnmatched(db, id, name);
+  return r.ok ? { ...r, adName: name } : r;
+}
+
+/** From a file found by the Drive search. */
 export async function matchUnmatchedToDrive(db: Db, id: number, fileId: string): Promise<{ ok: true; days: number; adName: string } | { ok: false; error: string }> {
   const [u] = await db.select({ platform: t.unmatchedAds.platform, name: t.unmatchedAds.name }).from(t.unmatchedAds).where(eq(t.unmatchedAds.id, id));
   if (!u) return { ok: false, error: "That ad is no longer in the queue." };
   const found = await driveFilesForUnmatched(db, id, driveQueryFor(u.name));
   const file = found.ok ? found.files.find((f) => f.id === fileId) : undefined;
   if (!file) return { ok: false, error: found.ok ? "That file wasn't found in Drive. Search again." : found.error };
-  const made = adFromDriveFile(file);
-  if (!made) return { ok: false, error: "That file's name doesn't carry a concept and month (like Concept082026_1080x1080), so an ad can't be made from it. Rename it in Drive or add the ad in Asset management." };
-  const [taken] = await db.select({ platform: t.ads.platform }).from(t.ads).where(eq(t.ads.name, made.name));
-  const name = taken && taken.platform !== u.platform ? `${made.name}_${u.platform}` : made.name;
-  const ad: DamAd = {
-    name, conceptKey: made.conceptKey, platform: u.platform, width: made.width, height: made.height, adType: file.video ? "Video" : "Static", status: "paused",
-    driveFileId: file.id, fileUrl: driveFile(file.id), tags: { persona: [], source: `${u.platform}-import` },
+  return matchWithFile(db, id, u.platform, file);
+}
+
+/** From a Drive link someone already has. */
+export async function matchUnmatchedToDriveLink(db: Db, id: number, link: string): Promise<{ ok: true; days: number; adName: string } | { ok: false; error: string }> {
+  const [u] = await db.select({ platform: t.unmatchedAds.platform }).from(t.unmatchedAds).where(eq(t.unmatchedAds.id, id));
+  if (!u) return { ok: false, error: "That ad is no longer in the queue." };
+  const fileId = driveIdOf(link.trim());
+  if (!fileId) return { ok: false, error: "That doesn't look like a Google Drive file link. Paste the link to one image or video." };
+  if (!(await driveAvailable())) return { ok: false, error: "Google Drive isn't connected. Connect it in Settings." };
+  try { return await matchWithFile(db, id, u.platform, choice(await creativeFileInfo(fileId))); }
+  catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Google Drive didn't respond. Try again in a moment." }; }
+}
+
+export interface UnmatchedChoice { id: number; name: string; impressions: number; spend: number; days: number; period: string; kind: string; likely: boolean }
+
+/** The unplaced report ads on this ad's platform, the ones whose names share a concept word with it first. */
+export async function unmatchedForAd(db: Db, adName: string): Promise<UnmatchedChoice[]> {
+  const [ad] = await db.select({ platform: t.ads.platform, conceptKey: t.concepts.conceptKey }).from(t.ads).innerJoin(t.creatives, eq(t.ads.creativeId, t.creatives.id)).innerJoin(t.concepts, eq(t.creatives.conceptId, t.concepts.id)).where(eq(t.ads.name, adName));
+  if (!ad) return [];
+  const key = ad.conceptKey.toLowerCase();
+  const rows = await db.select().from(t.unmatchedAds).where(eq(t.unmatchedAds.platform, ad.platform)).orderBy(sql`${t.unmatchedAds.impressions} desc`);
+  const choices = rows.map((u) => ({ id: u.id, name: u.name, impressions: u.impressions, spend: u.spend, days: u.rows.length, period: u.period, kind: u.kind, likely: conceptWords(u.name.replace(/^(FB|IG|RD|LI)_/i, "")).some((w) => key.includes(w.toLowerCase())) }));
+  return [...choices.filter((c) => c.likely), ...choices.filter((c) => !c.likely)].slice(0, 60);
+}
+
+export interface AdIssue { id: number; name: string; platform: string; campaign?: string; status: string; review?: boolean }
+export type QueueItem =
+  | ({ type: "report" } & UnmatchedAd)
+  | ({ type: "dam" } & AdIssue)
+  | ({ type: "nodata" } & AdIssue);
+
+/**
+ * Everything that needs a hand, in three types: report ads with no Ad Studio ad ("report", missing asset), ads made from a report with no
+ * DAM entry ("dam", missing asset), and ads with no numbers while others on their platform have some ("nodata", missing data).
+ */
+export async function listQueue(db: Db): Promise<{ items: QueueItem[]; adsByPlatform: Record<string, string[]>; campaigns: string[] }> {
+  const { items: reports, adsByPlatform } = await listUnmatched(db);
+  const pick = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, campaign: t.ads.campaign, status: t.ads.status, tags: t.ads.tags };
+  const dam = await db.select(pick).from(t.ads).where(and(damMissingWhere, eq(t.ads.isSample, false))).orderBy(t.ads.name);
+  const withDaily = await db.selectDistinct({ platform: t.ads.platform }).from(t.ads).innerJoin(t.metricsDaily, eq(t.metricsDaily.adId, t.ads.id)).where(ne(t.metricsDaily.source, "sample"));
+  const withPeriod = await db.selectDistinct({ platform: t.ads.platform }).from(t.ads).innerJoin(t.metricsPeriod, eq(t.metricsPeriod.adId, t.ads.id));
+  const platforms = [...new Set([...withDaily, ...withPeriod].map((r) => r.platform))];
+  const hasDaily = sql`exists (select 1 from metrics_daily m where m.ad_id = ${t.ads.id} and m.source <> 'sample')`;
+  const hasPeriod = sql`exists (select 1 from metrics_period m where m.ad_id = ${t.ads.id})`;
+  const noData = platforms.length
+    ? await db.select(pick).from(t.ads).where(and(notDeleted, eq(t.ads.isSample, false), ne(t.ads.status, "draft"), sql`${t.ads.platform} in (${sql.join(platforms.map((p) => sql`${p}`), sql`, `)})`, sql`not ${hasDaily}`, sql`not ${hasPeriod}`, sql`coalesce(${t.ads.tags}->>'damMissing', '') <> 'true'`)).orderBy(t.ads.name)
+    : [];
+  const issue = (a: (typeof dam)[number]): AdIssue => ({ id: a.id, name: a.name, platform: a.platform, campaign: a.campaign ?? undefined, status: a.status, review: !!(a.tags as { damReview?: boolean })?.damReview });
+  return {
+    items: [...reports.map((r) => ({ type: "report" as const, ...r })), ...dam.map((a) => ({ type: "dam" as const, ...issue(a) })), ...noData.map((a) => ({ type: "nodata" as const, ...issue(a) }))],
+    adsByPlatform,
+    campaigns: await listCampaignNames(db),
   };
-  await importDamAds(db, [ad]);
-  const r = await matchUnmatched(db, id, name);
-  return r.ok ? { ...r, adName: name } : r;
 }

@@ -27,7 +27,8 @@ export function LinkedInFeed({ company = "SurveyMonkey", followers = "1,234,567 
           <p className="text-xs text-neutral-500">Promoted</p>
         </div>
       </header>
-      <p className={`px-3 pb-2 text-sm ${intro.length > INTRO_CLAMP ? "text-red-700" : ""}`}>{intro}</p>
+      <p className="px-3 pb-2 text-sm">{intro.slice(0, INTRO_CLAMP)}{intro.length > INTRO_CLAMP && <span className="text-red-700 underline decoration-dotted">{intro.slice(INTRO_CLAMP)}</span>}</p>
+      {intro.length > INTRO_CLAMP && <p className="px-3 pb-2 text-xs text-red-700">{intro.length - INTRO_CLAMP} characters over LinkedIn&apos;s {INTRO_CLAMP}-character intro limit. The red part is cut off in the feed.</p>}
       <div className="w-full bg-neutral-200" style={media ? undefined : { aspectRatio: `${width} / ${height}` }}>
         {media ?? (imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

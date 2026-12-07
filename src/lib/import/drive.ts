@@ -35,6 +35,12 @@ function credentials(): { client_email: string; private_key: string } | null {
 }
 
 export const driveConfigured = () => !!credentials();
+
+/** True when Drive can be read: a service account, or a connected person's Google account. */
+export async function driveAvailable(): Promise<boolean> {
+  if (driveConfigured()) return true;
+  try { await client(); return true; } catch { return false; }
+}
 export const driveServiceEmail = () => credentials()?.client_email;
 
 export async function client() {
@@ -149,6 +155,23 @@ export async function findCreativeFiles(conceptKey: string): Promise<FoundFile[]
       const ms = Number(f.videoMediaMetadata?.durationMillis);
       return { id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, width: m?.width, height: m?.height, seconds: ms > 0 ? Math.round(ms / 1000) : undefined };
     });
+  } catch (e) {
+    friendly(e);
+  }
+}
+
+/** One image or video file by its Drive ID, with its real size and length. */
+export async function creativeFileInfo(id: string): Promise<FoundFile> {
+  const c = await client();
+  try {
+    const fields = encodeURIComponent("id,name,mimeType,modifiedTime,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis)");
+    type Raw = FoundFile & { imageMediaMetadata?: { width?: number; height?: number }; videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string | number } };
+    const r = await c.request<Raw>({ url: `${API}/${encodeURIComponent(id)}?fields=${fields}&${COMMON}` });
+    const f = r.data;
+    if (!/^(image|video)\//.test(f.mimeType)) throw new AssetError("That Drive link isn't an image or a video.", 400);
+    const m = f.videoMediaMetadata ?? f.imageMediaMetadata;
+    const ms = Number(f.videoMediaMetadata?.durationMillis);
+    return { id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, width: m?.width, height: m?.height, seconds: ms > 0 ? Math.round(ms / 1000) : undefined };
   } catch (e) {
     friendly(e);
   }

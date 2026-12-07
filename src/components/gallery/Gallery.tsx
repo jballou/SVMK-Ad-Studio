@@ -1,5 +1,6 @@
 "use client";
 
+import { creativeName } from "@/lib/ads/names";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Banknote, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3 } from "lucide-react";
@@ -7,7 +8,7 @@ import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
 import { AdVisual } from "@/components/gallery/AdVisual";
-import { DamMissing, FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
+import { DamMissing, DataMissing, FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
 import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
 import { Button } from "@/components/ui/button-1";
 import { EmptyState } from "@/components/ui/primitives";
@@ -71,7 +72,7 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 
 const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";
 
-export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
+export function Gallery({ tabs, initial, stats, dataPlatforms = [], initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>(initialFilters.layout === "gallery" || initialFilters.layout === "list" ? initialFilters.layout : "grid");
   const [limit, setLimit] = useState(PAGE);
@@ -86,6 +87,7 @@ export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The
   }, [ads]);
 
   const visible = shown.slice(0, limit);
+  const dataGap = (a: AdRecord) => !stats[a.name] && a.status !== "draft" && dataPlatforms.includes(a.platform);
 
   return (
     <div className="space-y-4">
@@ -115,13 +117,13 @@ export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The
               </div>
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2">
-                  <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
+                  <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold hover:underline" title={ad.name}>{creativeName(ad)}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
                   <span className="inline-flex shrink-0 items-center gap-2 rounded-round bg-brand-neutral-100 px-4 py-0 text-xs font-semibold text-brand-neutral-750"><FormatIcon ad={ad} />{formatKind(ad)}</span>
                 </div>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ad.width}×{ad.height}</span></p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
-              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
             </li>
           ))}
         </ul>
@@ -134,13 +136,13 @@ export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The
               <div className="relative flex h-72 items-center justify-center rounded-tight bg-brand-neutral-100 p-4"><AdVisual ad={ad} href={href(ad.name)} max={260} anchored /></div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{ad.campaign ?? ad.name}</Link>
+                  <Link href={href(ad.name)} className="block truncate text-sm font-semibold hover:underline" title={ad.name}>{creativeName(ad)}</Link>
                   <p className="mt-0 text-xs text-brand-neutral-650">{ad.launchedAt ? `launched ${fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}` : "not launched"}{ad.pausedAt ? ` · paused ${fmtDate(ad.pausedAt)}` : ""}</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-0"><FormatIcon ad={ad} /><span className="text-xs tabular-nums text-brand-neutral-650">{ad.width}×{ad.height}</span><PlatformBadge platform={ad.platform} /><span className="text-xs text-brand-neutral-650">{fmtCompact(stats[ad.name]?.impressions ?? 0)} impr · CTR {fmtPct(stats[ad.name]?.ctr)}</span></div>
               <Tags ad={ad} />
-              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><DamMissing ad={ad} /></div>
+              <div className="mt-auto flex items-center justify-between gap-2"><StatusChip status={ad.status} /><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
             </li>
           ))}
         </ul>
@@ -157,7 +159,7 @@ export function Gallery({ tabs, initial, stats, initialFilters = {} }: { /** The
               {visible.map((ad) => (
                 <tr key={ad.id} className="hover:bg-brand-neutral-50">
                   <td className="px-4 py-2"><Link href={href(ad.name)} aria-label={`Open ${ad.name}`}><Thumb ad={ad} max={56} /></Link></td>
-                  <td className="px-2"><Link href={href(ad.name)} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span><DamMissing ad={ad} /></td>
+                  <td className="px-2"><Link href={href(ad.name)} className="font-medium hover:underline">{ad.name}</Link><span className="block text-xs text-brand-neutral-650">{ad.campaign}</span><span className="flex flex-wrap items-center gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></td>
                   <td className="px-2"><PlatformBadge platform={ad.platform} /><span className="block text-xs text-brand-neutral-650">{ad.width}×{ad.height}</span></td>
                   <td className="px-2 text-brand-neutral-750">{fmtLaunch(ad.launchedAt, ad.launchMonthOnly)}{ad.pausedAt && <span className="block text-xs text-brand-orange-600">paused {fmtDate(ad.pausedAt)}</span>}</td>
                   <td className="px-2 text-right tabular-nums">{fmtCompact(stats[ad.name]?.impressions ?? 0)}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { creativeName } from "@/lib/ads/names";
 import Link from "next/link";
 import { AdVisual } from "@/components/gallery/AdVisual";
 import { DamMissing, FormatIcon, PlatformBadge } from "@/components/ads/badges";
@@ -33,7 +34,7 @@ export function VideoAds({ ads, stats, initial }: { ads: AdRecord[]; stats: Reco
                   <AdVisual ad={a} href={adPath({ kind: "video" }, a.name, filters.qs)} height={WELL} anchored />
                 </div>
                 <Link href={adPath({ kind: "video" }, a.name, filters.qs)} className="block min-w-0 space-y-2">
-                  <p className="break-words text-sm font-medium hover:underline">{a.campaign || a.conceptKey}</p>
+                  <p className="break-words text-sm font-medium hover:underline">{creativeName(a)}</p>
                   {/* The warning sits at the right of this row; if the details run into it, they fade out instead of wrapping. */}
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap [-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">

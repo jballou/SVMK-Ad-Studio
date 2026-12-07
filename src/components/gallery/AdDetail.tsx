@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Calendar, ChevronLeft, TriangleAlert, CircleCheck, CircleX } from "lucide-react";
+import { Calendar, ChartNoAxesColumn, ChevronLeft, TriangleAlert, CircleCheck, CircleX } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
 import { BandChip, NoDataChip, PlatformBadge, StatusChip, TooEarlyChip } from "@/components/ads/badges";
 import { LineChart } from "@/components/charts/LineChart";
@@ -34,6 +34,7 @@ import { eq } from "drizzle-orm";
 import { ads } from "@/db/schema";
 import { loadChecks } from "@/lib/scorecard/load";
 import { MapToDam } from "@/components/gallery/MapToDam";
+import { LinkData } from "@/components/gallery/LinkData";
 import { DeleteAd } from "@/components/gallery/DeleteAd";
 import { adPath, carriedQuery, crumbs, type Origin } from "@/lib/ads/origin";
 import { listAdCopy, listCampaignNames } from "@/lib/db/dam";
@@ -87,7 +88,10 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   const ad = await withFileType(found, ws.db ?? (await getDb()));
 
   const points = ws.pointsByAd.get(name) ?? [];
-  const periodRows = (await getPeriodMetrics(ws.db)).filter((p) => p.adName === name);
+  const allPeriod = await getPeriodMetrics(ws.db);
+  const periodRows = allPeriod.filter((p) => p.adName === name);
+  // No numbers for this ad while others on its platform have some: its data is probably filed under another name.
+  const dataMissing = points.length === 0 && periodRows.length === 0 && ad.status !== "draft" && (ws.daily.some((d) => ws.adsByName.get(d.adName)?.platform === ad.platform) || allPeriod.some((p) => p.platform === ad.platform));
   const t = sumPoints(points);
   const r = rates(t);
   const fatigue = assessFatigue(ad, points, ws.asOf);
@@ -157,6 +161,14 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
           <CanEdit><DeleteAd name={ad.name} /></CanEdit>
         </div>
       </header>
+
+      {dataMissing && (
+        <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
+          <ChartNoAxesColumn aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
+          <p className="min-w-0 flex-1"><strong className="font-semibold">Data missing.</strong> Other {platformLabel(ad.platform)} ads have performance numbers, but none are linked to this one. Its numbers may be filed under a different name in the report: use Link data to pick the report ad that is this ad.</p>
+          <CanEdit><LinkData adName={ad.name} /></CanEdit>
+        </div>
+      )}
 
       {ad.tags.damMissing && (
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">

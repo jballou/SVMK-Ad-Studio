@@ -8,7 +8,7 @@ import type { Db } from "@/db";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
 import { deleteImportData, listImports, previewImportDelete } from "./import-log";
-import { adFromDriveFile, listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
+import { adFromDriveFile, listQueue, unmatchedForAd, listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
 import { createBatch, getDailyMetrics, listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -252,5 +252,35 @@ describe("making an ad from a Drive file", () => {
     expect(adFromDriveFile({ id: "a", name: "SS_Gen Biz_US_Meta_Awareness_368MissingPieces052026_1080x1080.png", video: false })).toEqual({ name: "368MissingPieces052026_1080x1080", conceptKey: "368MissingPieces", width: 1080, height: 1080 });
     expect(adFromDriveFile({ id: "b", name: "Dodgeball092026.mp4", video: true, width: 1440, height: 2560 })).toEqual({ name: "Dodgeball092026_1440x2560", conceptKey: "Dodgeball", width: 1440, height: 2560 });
     expect(adFromDriveFile({ id: "c", name: "random file.png", video: false, width: 10, height: 10 })).toBeNull();
+  });
+});
+
+describe("linking missing data to an ad", () => {
+  it("lists the unplaced report ads on the ad's platform, the ones sharing its concept first", async () => {
+    await runPerformanceImport(db, { platform: "linkedin", rows: [row("LI_In-Feed_Existing_Design_Static", "z1", "2026-11-02", 400)], ads: [src({ key: "z1", name: "LI_In-Feed_Existing_Design_Static", externalId: "z1", impressions: 400 })], batchId: "missing-1" });
+    await runPerformanceImport(db, { platform: "linkedin", rows: [row("LI_In-Feed_Unrelated_Design_Static", "z2", "2026-11-02", 900)], ads: [src({ key: "z2", name: "LI_In-Feed_Unrelated_Design_Static", externalId: "z2", impressions: 900 })], batchId: "missing-2" });
+    const list = await unmatchedForAd(db, "Existing062026_1200x628");
+    const names = list.map((c) => c.name);
+    expect(names.indexOf("LI_In-Feed_Existing_Design_Static")).toBeLessThan(names.indexOf("LI_In-Feed_Unrelated_Design_Static"));
+    expect(list.find((c) => c.name === "LI_In-Feed_Existing_Design_Static")?.likely).toBe(true);
+    expect(await unmatchedForAd(db, "NoSuchAd")).toEqual([]);
+  });
+});
+
+describe("the combined queue", () => {
+  it("lists unplaced report ads, ads missing a DAM entry, and ads with no numbers on a platform that has some", async () => {
+    await createBatch(db, {
+      name: "queue", createdBy: "t", placements: ["linkedin-single-image"],
+      concepts: [{ key: "Quiet", tags: { persona: [] } }, { key: "Orphan", tags: { persona: [] } }],
+      ads: [
+        { conceptKey: "Quiet", name: "Quiet062026_1200x628", platform: "linkedin", placement: "linkedin-single-image", width: 1200, height: 628, tags: { persona: [] } },
+        { conceptKey: "Orphan", name: "Orphan062026_1200x628", platform: "linkedin", placement: "linkedin-single-image", width: 1200, height: 628, tags: { persona: [], damMissing: true } as never },
+      ],
+    });
+    await db.update(schema.ads).set({ status: "live" }).where(eq(schema.ads.name, "Quiet062026_1200x628"));
+    const q = await listQueue(db);
+    expect(q.items.some((i) => i.type === "report")).toBe(true);
+    expect(q.items.find((i) => i.name === "Orphan062026_1200x628")?.type).toBe("dam");
+    expect(q.items.find((i) => i.name === "Quiet062026_1200x628")?.type).toBe("nodata");
   });
 });

@@ -7,7 +7,7 @@ import { baseAdName, driveFile, driveThumb, type DamAd, type DamIndexRow, type D
 import { driveIdOf } from "@/lib/ads/media";
 import { closeMatches, damMatches } from "@/lib/import/dam-match";
 import { parseLinkedInAdName, parseStudioName } from "@/lib/import/linkedin";
-import { placementsFor } from "@/lib/specs/platforms";
+import { placementKeyFor } from "@/lib/specs/platforms";
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
@@ -40,11 +40,10 @@ export async function importDamAds(db: Db, ads: DamAd[]): Promise<DamAdSummary> 
 
     for (const part of chunk(ads, 300)) {
       await tx.insert(t.ads).values(part.map((a) => {
-        const list = placementsFor(a.platform);
         return {
           creativeId: creativeId.get(`${conceptId.get(a.conceptKey)}|${a.width}|${a.height}`)!,
           name: a.name, platform: a.platform,
-          placement: (list.find((p) => p.sizes.some((s) => s.w === a.width && s.h === a.height)) ?? list[0])?.key ?? `${a.platform}-default`,
+          placement: placementKeyFor(a.platform, a.width, a.height, a.adType) ?? `${a.platform}-default`,
           adType: a.adType, stage: a.stage ?? null, geo: a.geo ?? null, status: a.status, launchedAt: a.launchedAt ?? null, pausedAt: a.pausedAt ?? null,
           tags: a.tags, fileUrl: a.fileUrl ?? null, srtUrl: a.srtUrl ?? null, driveFileId: a.driveFileId ?? null, campaign: a.campaign ?? null, contentTag: a.contentTag ?? null, slides: a.slides ?? null,
         };

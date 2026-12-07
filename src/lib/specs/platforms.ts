@@ -44,6 +44,15 @@ export const PLACEMENTS: Placement[] = [
     mockup: "linkedin-feed",
     verifiedOn: null,
   },
+  {
+    key: "linkedin-video",
+    platform: "linkedin",
+    label: "LinkedIn video",
+    sizes: [{ w: 1920, h: 1080 }, { w: 1080, h: 1920 }, { w: 1920, h: 1920 }, { w: 1080, h: 1350 }, { w: 1080, h: 1080 }],
+    copyLimits: [{ field: "headline", max: 70 }, { field: "intro", max: 150 }],
+    mockup: "linkedin-feed",
+    verifiedOn: null,
+  },
   // Meta rows below other than Threads come from third-party guides that disagree with each
   // other; Meta's own Ads Guide pages were not reachable. Verify before treating as authoritative.
   {
@@ -222,4 +231,24 @@ export function allPlacements(): Placement[] {
 
 export function placementsFor(platform: PlatformKey): Placement[] {
   return allPlacements().filter((p) => p.platform === platform);
+}
+
+const isVideoPlacement = (p: Placement) => /video/i.test(`${p.key} ${p.label}`);
+
+/** The placement a new ad of this type and size belongs to: a video ad goes to the platform's video placement, a static one to an image placement. */
+export function placementKeyFor(platform: PlatformKey, w: number, h: number, adType?: string): string | undefined {
+  const list = placementsFor(platform);
+  const video = adType === "Video";
+  const fits = list.filter((p) => p.sizes.some((s) => s.w === w && s.h === h));
+  const ok = (p: Placement) => isVideoPlacement(p) === video;
+  return (fits.find(ok) ?? list.find(ok) ?? fits[0] ?? list[0])?.key;
+}
+
+/** A stored placement, corrected for ads saved before video had its own: a video ad filed under an image placement reads as the platform's video placement. */
+export function effectivePlacementKey(platform: PlatformKey, stored: string, w: number, h: number, adType?: string): string {
+  if (adType !== "Video") return stored;
+  const list = placementsFor(platform);
+  if (list.find((p) => p.key === stored && isVideoPlacement(p))) return stored;
+  const video = list.filter(isVideoPlacement);
+  return (video.find((p) => p.sizes.some((s) => s.w === w && s.h === h)) ?? video[0])?.key ?? stored;
 }

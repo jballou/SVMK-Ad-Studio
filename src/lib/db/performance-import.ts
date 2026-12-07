@@ -6,11 +6,11 @@ import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { aiMatch, aiMatchConfigured, aiMatchDrive, candidatesFor, conceptWords } from "@/lib/import/ai-match";
-import { driveConfigured, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
+import { driveAvailable, findCreativeFiles, type FoundFile } from "@/lib/import/drive";
 import { parseAdSet, parseLinkedInAdName, parseMetaAdName, parseStudioName, sizeForRatio, type ParsedAdName } from "@/lib/import/linkedin";
 import { CONV_PREFIX, toExtra, typedFrom } from "@/lib/metrics/conversions";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
-import { placementsFor, type PlatformKey } from "@/lib/specs/platforms";
+import { placementKeyFor } from "@/lib/specs/platforms";
 
 export interface ImportDecisions {
   /** For an ad that could be either of several Ad Studio ads: the ad's name, or "__new__" to add it as a new ad. */
@@ -240,7 +240,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
 
   // Still unplaced: look in Google Drive. First the file names (they follow the naming convention), then what the file really is (its size and length).
   const left = aiQueue.filter((q) => skipped.includes(q.entry));
-  if (left.length && aiMatchConfigured() && driveConfigured()) {
+  if (left.length && aiMatchConfigured() && (await driveAvailable())) {
     const adsHere = existing.filter((a) => a.platform === platform);
     const filesFor = new Map<string, FoundFile[]>();
     const asks: { q: (typeof left)[number]; files: FoundFile[]; word: string }[] = [];
@@ -312,10 +312,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
 
   // ---- Write ----
   const fileStart = usable.map((r) => r.day).sort()[0];
-  const placementFor = (w: number, h: number) => {
-    const list = placementsFor(platform as PlatformKey);
-    return (list.find((p) => p.sizes.some((s) => s.w === w && s.h === h)) ?? list[0])?.key ?? `${platform}-default`;
-  };
+  const placementFor = (w: number, h: number, adType?: string) => placementKeyFor(platform, w, h, adType) ?? `${platform}-default`;
   const created: Target[] = [];
   const newIdByName = new Map<string, number>();
   let summary: ImportSummary2 | undefined;
@@ -344,7 +341,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
             creativeId: creativeId.get(`${conceptId.get(c.parsed.conceptKey)}|${c.parsed.width}|${c.parsed.height}`)!,
             name: c.name,
             platform,
-            placement: placementFor(c.parsed.width!, c.parsed.height!),
+            placement: placementFor(c.parsed.width!, c.parsed.height!, c.parsed.adType),
             adType: c.parsed.adType,
             stage: set.stage ?? null,
             geo: set.geo ?? null,

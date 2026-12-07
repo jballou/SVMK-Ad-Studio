@@ -1,86 +1,122 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { HardDrive, LoaderCircle } from "lucide-react";
-import { dismissUnmatchedAction, driveFilesForUnmatchedAction, matchUnmatchedAction, matchUnmatchedToDriveAction } from "@/app/actions";
+import { ChartNoAxesColumn, Check, LoaderCircle, Search, TriangleAlert, X } from "lucide-react";
+import { dismissUnmatchedAction, driveFilesForUnmatchedAction, matchUnmatchedAction, matchUnmatchedToDriveAction, matchUnmatchedToDriveLinkAction } from "@/app/actions";
+import { DriveIcon } from "@/components/ads/DriveIcon";
 import { PlatformLogo } from "@/components/ads/PlatformLogo";
+import { selectCls } from "@/components/gallery/AdFilters";
+import { LinkData } from "@/components/gallery/LinkData";
+import { MapToDam } from "@/components/gallery/MapToDam";
+import { EmptyState } from "@/components/ui/primitives";
 import { useCanEdit } from "@/components/auth/me";
 import { refreshUnmatched } from "@/components/shell/unmatched";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 import { platformLabel } from "@/lib/specs/platforms";
-import type { DriveChoice, UnmatchedAd } from "@/lib/db/unmatched";
+import type { AdIssue, DriveChoice, QueueItem, UnmatchedAd } from "@/lib/db/unmatched";
+
+/** The importer's reason, in words for the person matching. */
+function plain(reason: string): string {
+  if (/isn't a .* ad in Ad Studio yet/i.test(reason)) return "Not in Ad Studio yet. Find its file in Google Drive to add it, or reload the DAM.";
+  if (/^Name isn't/i.test(reason)) return "The name has no concept and month, so Ad Studio can't tell which creative it is.";
+  return reason;
+}
+
+const control = "h-8 min-w-0 rounded-tight border border-control bg-card px-4 text-sm placeholder:text-muted";
 
 function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
   const router = useRouter();
   const canEdit = useCanEdit();
   const [pending, start] = useTransition();
+  const [mode, setMode] = useState<"ad" | "drive">("ad");
   const [pick, setPick] = useState("");
-  const [error, setError] = useState("");
-  const [drive, setDrive] = useState<{ query: string; files: DriveChoice[] } | null>(null);
+  const [link, setLink] = useState("");
   const [query, setQuery] = useState("");
+  const [files, setFiles] = useState<{ query: string; list: DriveChoice[] } | null>(null);
+  const [error, setError] = useState("");
   const listId = `ads-${item.platform}`;
   const done = () => { refreshUnmatched(); router.refresh(); };
-  const match = (name: string) => start(async () => {
-    setError("");
-    const r = await matchUnmatchedAction(item.id, name);
-    if (r.ok) done(); else setError(r.error);
-  });
+  const run = (job: () => Promise<{ ok: boolean; error?: string }>) => start(async () => { setError(""); const r = await job(); if (r.ok) done(); else setError(r.error ?? "That didn't work."); });
+  const matchAd = (name: string) => run(() => matchUnmatchedAction(item.id, name));
   const search = () => start(async () => {
     setError("");
     const r = await driveFilesForUnmatchedAction(item.id, query);
-    if (r.ok) { setDrive({ query: r.query, files: r.files }); setQuery(r.query); } else setError(r.error);
+    if (r.ok) { setFiles({ query: r.query, list: r.files }); setQuery(r.query); } else setError(r.error);
   });
-  const pickFile = (fileId: string) => start(async () => {
-    setError("");
-    const r = await matchUnmatchedToDriveAction(item.id, fileId);
-    if (r.ok) done(); else setError(r.error);
-  });
-  const dismiss = () => start(async () => { await dismissUnmatchedAction(item.id); done(); });
+  const known = ads.includes(pick);
+
   return (
-    <li className="card space-y-4 p-4">
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="mt-0 flex items-center gap-2 text-sm font-medium text-ink"><PlatformLogo platform={item.platform} />{platformLabel(item.platform)}</span>
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold text-ink">{item.name}</p>
-          <p className="text-xs text-muted">{item.kind === "conversions" ? "Conversions" : `${fmtCompact(item.impressions)} impressions · ${fmtMoney(item.spend)}`} · {item.days} {item.period === "daily" ? "days" : `${item.period} rows`}{item.fileName ? ` · ${item.fileName}` : ""}</p>
-          <p className="text-xs text-muted">{item.reason}</p>
+    <li className="card overflow-hidden">
+      <div className="flex flex-wrap items-start gap-4 p-4">
+        <span className="grid size-8 shrink-0 place-items-center rounded-tight bg-n-150" title={platformLabel(item.platform)}><PlatformLogo platform={item.platform} /></span>
+        <div className="min-w-0 flex-1 basis-80">
+          <Flag type="asset" />
+          <p className="break-words text-sm font-semibold text-ink" title={item.fileName ? `From ${item.fileName}` : undefined}>{item.name}</p>
+          <p className="mt-0 text-xs text-muted">{plain(item.reason)}</p>
         </div>
+        <dl className="flex shrink-0 items-start gap-6 text-right">
+          {item.kind === "performance" && <div><dt className="text-xs text-muted">Impressions</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtCompact(item.impressions)}</dd></div>}
+          {item.kind === "performance" && <div><dt className="text-xs text-muted">Spend</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtMoney(item.spend)}</dd></div>}
+          <div><dt className="text-xs text-muted">{item.period === "daily" ? "Days" : "Periods"}</dt><dd className="text-sm font-semibold tabular-nums text-ink">{item.days}</dd></div>
+        </dl>
+        {canEdit && <button type="button" disabled={pending} onClick={() => run(async () => { await dismissUnmatchedAction(item.id); return { ok: true }; })} aria-label={`Dismiss ${item.name}`} title="Dismiss. Its numbers stay out; uploading the file again brings it back." className="btn btn-ghost btn-icon shrink-0 text-muted"><X className="size-4" aria-hidden /></button>}
       </div>
+
       {canEdit && (
-        <div className="space-y-2">
-          {item.suggestions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-brand-neutral-650">Likely:</span>
-              {item.suggestions.map((s) => <button key={s} type="button" disabled={pending} onClick={() => match(s)} className="btn btn-sm btn-secondary">{s}</button>)}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor={`pick-${item.id}`}>Ad Studio ad</label>
-            <input id={`pick-${item.id}`} list={listId} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Search Ad Studio ads…" className="h-8 w-80 max-w-full rounded-tight border border-control bg-card px-2 text-sm" />
-            <button type="button" disabled={pending || !ads.includes(pick)} onClick={() => match(pick)} className="btn btn-sm btn-primary">{pending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : null} Match</button>
-            <button type="button" disabled={pending} onClick={search} className="btn btn-sm btn-secondary"><HardDrive className="size-3.5" aria-hidden /> Find in Drive</button>
-            <button type="button" disabled={pending} onClick={dismiss} className="btn btn-sm btn-ghost">Dismiss</button>
+        <div className="space-y-4 border-t border-line bg-n-50 p-4">
+          <div role="group" aria-label="Match with" className="seg">
+            <button type="button" aria-pressed={mode === "ad"} onClick={() => setMode("ad")} className="seg-item">Ad Studio ad</button>
+            <button type="button" aria-pressed={mode === "drive"} onClick={() => setMode("drive")} className="seg-item"><DriveIcon className="size-4" /> Google Drive</button>
           </div>
-          {drive && (
-            <div className="space-y-2 rounded-tight border border-line p-4">
-              <p className="text-xs text-muted">Pick the Drive file for this ad. Ad Studio makes the ad from the file (its concept, month and size come from the file name) and brings the numbers in. The file becomes the ad&apos;s picture.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor={`drive-${item.id}`}>Search Drive</label>
-                <input id={`drive-${item.id}`} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} className="h-8 w-64 max-w-full rounded-tight border border-control bg-card px-2 text-sm" />
-                <button type="button" disabled={pending} onClick={search} className="btn btn-sm btn-secondary">Search</button>
-              </div>
-              {drive.files.length === 0 ? <p className="text-xs text-muted">No image or video files in Drive match &ldquo;{drive.query}&rdquo;. Try another word from the concept name.</p> : (
-                <ul className="max-h-64 divide-y divide-line overflow-auto text-xs">
-                  {drive.files.map((f) => (
-                    <li key={f.id} className="flex items-center gap-4 py-2">
-                      <span className="min-w-0 flex-1 break-words text-ink">{f.name}</span>
-                      <span className="shrink-0 tabular-nums text-muted">{f.width && f.height ? `${f.width}×${f.height}` : ""}{f.seconds ? ` · ${f.seconds}s` : ""}</span>
-                      <button type="button" disabled={pending} onClick={() => pickFile(f.id)} className="btn btn-sm btn-primary shrink-0">Use this file</button>
-                    </li>
-                  ))}
-                </ul>
+
+          {mode === "ad" ? (
+            <div className="space-y-4">
+              {item.suggestions.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-brand-neutral-650">Likely matches</p>
+                  <div className="flex flex-wrap gap-2">
+                    {item.suggestions.map((s) => (
+                      <button key={s} type="button" aria-pressed={pick === s} onClick={() => setPick(s)} className={`inline-flex h-8 items-center gap-2 rounded-round border px-4 text-xs font-medium ${pick === s ? "border-brand bg-brand text-n-50" : "border-control bg-card text-ink hover:bg-n-150"}`}>{pick === s && <Check className="size-3.5" aria-hidden />}{s}</button>
+                    ))}
+                  </div>
+                </div>
               )}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="sr-only" htmlFor={`pick-${item.id}`}>Search Ad Studio ads</label>
+                <input id={`pick-${item.id}`} list={listId} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Or search all Ad Studio ads…" className={`${control} w-96 max-w-full`} />
+                <button type="button" disabled={pending || !known} onClick={() => matchAd(pick)} className="btn btn-sm btn-primary">{pending && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />} Match</button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label htmlFor={`link-${item.id}`} className="text-xs font-medium text-brand-neutral-650">Have the Drive link? Paste it</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input id={`link-${item.id}`} value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && link.trim()) run(() => matchUnmatchedToDriveLinkAction(item.id, link)); }} placeholder="https://drive.google.com/file/d/…" className={`${control} w-96 max-w-full`} />
+                  <button type="button" disabled={pending || !link.trim()} onClick={() => run(() => matchUnmatchedToDriveLinkAction(item.id, link))} className="btn btn-sm btn-primary">{pending && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />} Use link</button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor={`drive-${item.id}`} className="text-xs font-medium text-brand-neutral-650">Or look for the file</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input id={`drive-${item.id}`} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} placeholder="Part of the concept name" className={`${control} w-96 max-w-full`} />
+                  <button type="button" disabled={pending} onClick={search} className="btn btn-sm btn-secondary">Search Drive</button>
+                </div>
+                {files && (files.list.length === 0 ? <p className="text-xs text-muted">No image or video files match &ldquo;{files.query}&rdquo;. Try another word from the concept name.</p> : (
+                  <ul className="max-h-64 divide-y divide-line overflow-auto rounded-tight border border-line bg-card text-xs">
+                    {files.list.map((f) => (
+                      <li key={f.id} className="flex items-center gap-4 p-2">
+                        <span className="min-w-0 flex-1 break-words text-ink">{f.name}</span>
+                        <span className="shrink-0 tabular-nums text-muted">{f.width && f.height ? `${f.width}×${f.height}` : ""}{f.seconds ? ` · ${f.seconds}s` : ""}</span>
+                        <button type="button" disabled={pending} onClick={() => run(() => matchUnmatchedToDriveAction(item.id, f.id))} className="btn btn-sm btn-secondary shrink-0">Use this file</button>
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </div>
+              <p className="text-xs text-muted">Ad Studio makes the ad from the file (concept, month and size come from its name), uses the file as its picture, and brings the numbers in.</p>
             </div>
           )}
           {error && <p role="alert" className="text-xs text-brand-red-500">{error}</p>}
@@ -90,12 +126,80 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
   );
 }
 
-/** Report ads that couldn't be placed, each with likely Ad Studio ads and a search to pick one by hand. */
-export function UnmatchedList({ items, adsByPlatform }: { items: UnmatchedAd[]; adsByPlatform: Record<string, string[]> }) {
+const FLAGS = { asset: { Icon: TriangleAlert, label: "Missing asset" }, data: { Icon: ChartNoAxesColumn, label: "Missing data" } } as const;
+
+/** Which kind of problem a card is about. */
+function Flag({ type }: { type: "asset" | "data" }) {
+  const { Icon, label } = FLAGS[type];
+  return <span className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-brand-orange-600"><Icon aria-hidden className="size-3.5" />{label}</span>;
+}
+
+/** An ad that is in Ad Studio but has a gap: no DAM entry (missing asset) or no numbers (missing data). */
+function AdIssueItem({ item, type, campaigns }: { item: AdIssue; type: "dam" | "nodata"; campaigns: string[] }) {
+  const asset = type === "dam";
   return (
-    <>
+    <li className="card flex flex-wrap items-start gap-4 p-4">
+      <span className="grid size-8 shrink-0 place-items-center rounded-tight bg-n-150" title={platformLabel(item.platform)}><PlatformLogo platform={item.platform} /></span>
+      <div className="min-w-0 flex-1 basis-80">
+        <Flag type={asset ? "asset" : "data"} />
+        <p className="break-all text-sm font-semibold text-ink"><Link href={`/gallery/${encodeURIComponent(item.name)}`} className="hover:underline">{item.name}</Link></p>
+        <p className="mt-0 text-xs text-muted">{asset ? `Made from an uploaded report; no DAM ad matches its name.${item.review ? " Some DAM ads look close." : ""}` : `No performance numbers, while other ${platformLabel(item.platform)} ads have some. They may be filed under another name in the report.`}{item.campaign ? ` · ${item.campaign}` : ""}</p>
+      </div>
+      <div className="shrink-0">{asset ? <MapToDam adName={item.name} review={false} campaigns={campaigns} campaign={item.campaign ?? ""} /> : <LinkData adName={item.name} />}</div>
+    </li>
+  );
+}
+
+const TYPES = [["", "All"], ["data", "Missing data"], ["asset", "Missing asset"]] as const;
+const typeOf = (i: QueueItem): "asset" | "data" => (i.type === "nodata" ? "data" : "asset");
+const PAGE = 25;
+
+/** Everything that needs a hand: a search and filter bar, then one card per ad. Missing asset = no ad or DAM entry yet; missing data = no numbers. */
+export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }: { items: QueueItem[]; adsByPlatform: Record<string, string[]>; campaigns: string[]; initial?: { q?: string; type?: string; platform?: string } }) {
+  const canEdit = useCanEdit();
+  const [q, setQ] = useState(initial.q ?? "");
+  const [type, setType] = useState<"" | "data" | "asset">(initial.type === "data" || initial.type === "asset" ? initial.type : "");
+  const [platform, setPlatform] = useState(initial.platform ?? "");
+  const [limit, setLimit] = useState(PAGE);
+  // The view is kept in the URL, like the galleries, so reloads and bookmarks return to it.
+  const qs = useMemo(() => { const p = new URLSearchParams(); if (q) p.set("q", q); if (type) p.set("type", type); if (platform) p.set("platform", platform); return p.toString(); }, [q, type, platform]);
+  useEffect(() => {
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", url);
+  }, [qs]);
+  const platforms = useMemo(() => [...new Set(items.map((i) => i.platform))].sort(), [items]);
+  const counts = useMemo(() => ({ "": items.length, data: items.filter((i) => typeOf(i) === "data").length, asset: items.filter((i) => typeOf(i) === "asset").length }), [items]);
+  const shown = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return items.filter((i) => (!type || typeOf(i) === type) && (!platform || i.platform === platform) && (!n || `${i.name} ${platformLabel(i.platform)} ${i.type === "report" ? i.reason : i.campaign ?? ""}`.toLowerCase().includes(n)));
+  }, [items, q, type, platform]);
+  const impressions = shown.reduce((a, i) => a + (i.type === "report" && i.kind === "performance" ? i.impressions : 0), 0);
+  const active = !!(q || type || platform);
+  const label = "text-xs font-medium text-brand-neutral-650";
+  const reset = (fn: () => void) => { fn(); setLimit(PAGE); };
+  return (
+    <div className="space-y-4">
       {Object.entries(adsByPlatform).map(([p, names]) => <datalist key={p} id={`ads-${p}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>)}
-      <ul className="space-y-4">{items.map((i) => <Item key={i.id} item={i} ads={adsByPlatform[i.platform] ?? []} />)}</ul>
-    </>
+      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+        <label className={label}>Search
+          <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Ad name or campaign" className={`${selectCls} w-64 pl-8`} /></span>
+        </label>
+        <div className={label}>Show
+          <div role="group" aria-label="Show" className="seg mt-0 block w-fit">
+            {TYPES.map(([v, l]) => <button key={v} type="button" aria-pressed={type === v} onClick={() => reset(() => setType(v))} className="seg-item">{l} {counts[v]}</button>)}
+          </div>
+        </div>
+        {platforms.length > 1 && <label className={label}>Platform<select value={platform} onChange={(e) => reset(() => setPlatform(e.target.value))} className={`${selectCls} mt-0 block`}><option value="">All</option>{platforms.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}</select></label>}
+        {active && <button type="button" className="btn btn-md btn-ghost" onClick={() => reset(() => { setQ(""); setType(""); setPlatform(""); })}><X aria-hidden /> Clear</button>}
+      </div>
+      <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length.toLocaleString("en-US")} of {items.length.toLocaleString("en-US")} ads{impressions > 0 ? ` · ${fmtCompact(impressions)} impressions not counted yet` : ""}</p>
+      {shown.length === 0 ? <EmptyState title={items.length ? "No ads match" : "Nothing to match"} body={items.length ? "Try removing a filter or a different search." : "Ads that Ad Studio can't place, or that are missing a DAM entry or their numbers, show up here."} /> : (
+        <ul className="space-y-4">
+          {shown.slice(0, limit).map((i) => i.type === "report" ? <Item key={`r${i.id}`} item={i} ads={adsByPlatform[i.platform] ?? []} /> : <AdIssueItem key={`${i.type}${i.id}`} item={i} type={i.type} campaigns={campaigns} />)}
+        </ul>
+      )}
+      {shown.length > limit && <div className="flex justify-center"><button type="button" onClick={() => setLimit((n) => n + PAGE)} className="btn btn-md btn-secondary">Show {Math.min(PAGE, shown.length - limit)} more</button></div>}
+      {!canEdit && items.length > 0 && <p className="text-xs text-muted">Matching needs an editor or admin role.</p>}
+    </div>
   );
 }

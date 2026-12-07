@@ -3,7 +3,7 @@ import type { AdStatus } from "@/lib/ads/types";
 import { BAND_LABEL, type Band } from "@/lib/scorecard/score";
 import type { PlatformKey } from "@/lib/specs/platforms";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/ui/colors";
-import { Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, FileImage, GalleryHorizontalEnd, Headphones, MonitorPlay, Tv, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Dot, Pause, Archive, FileEdit, Clapperboard, Doghouse, FileImage, GalleryHorizontalEnd, Headphones, MonitorPlay, Tv, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { AdRecord } from "@/lib/ads/types";
 import { Tip } from "@/components/ui/tip";
 
@@ -42,6 +42,12 @@ export function TooEarlyChip({ className }: { className?: string }) {
 export function DamMissing({ ad }: { ad: { tags?: { damMissing?: boolean } } }) {
   if (!ad.tags?.damMissing) return null;
   return <Tip label="DAM entry missing: no ad in the DAM sheet matches this name"><span className="inline-flex items-center gap-2 text-xs font-medium text-brand-orange-600"><TriangleAlert aria-hidden className="size-4" />DAM entry missing</span></Tip>;
+}
+
+/** A small warning on an ad with no performance numbers while other ads on its platform have some: its data is probably filed under another name. */
+export function DataMissing({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <Tip label="Data missing: other ads on this platform have performance numbers, but none are linked to this one"><span className="inline-flex items-center gap-2 text-xs font-medium text-brand-orange-600"><ChartNoAxesColumn aria-hidden className="size-4" />Data missing</span></Tip>;
 }
 
 export function NoDataChip({ className }: { className?: string }) {

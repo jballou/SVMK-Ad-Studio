@@ -1,4 +1,5 @@
 import { notDeleted } from "./live";
+import { effectivePlacementKey } from "@/lib/specs/platforms";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
@@ -29,7 +30,7 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     name: ad.name,
     conceptKey: concept.conceptKey,
     platform: ad.platform as AdRecord["platform"],
-    placement: ad.placement,
+    placement: effectivePlacementKey(ad.platform, ad.placement, creative.width, creative.height, ad.adType),
     width: creative.width,
     height: creative.height,
     status: ad.status,

@@ -14,7 +14,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
-import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive } from "@/lib/db/unmatched";
+import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive, matchUnmatchedToDriveLink, unmatchedForAd } from "@/lib/db/unmatched";
 import { parseCampaignIndex } from "@/lib/import/dam";
 import { damSuggestions, detectFileTypes, linkAdToDriveFile, setAdCampaign, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
@@ -494,6 +494,20 @@ export async function matchUnmatchedToDriveAction(id: unknown, fileId: unknown) 
   const res = await matchUnmatchedToDrive(await getDb(), z.number().int().parse(id), z.string().min(5).max(200).parse(fileId));
   if (res.ok) { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
   return res;
+}
+
+/** The same, from a Drive link someone already has. */
+export async function matchUnmatchedToDriveLinkAction(id: unknown, link: unknown) {
+  await guard("contributor", "Matched an unplaced ad to a Drive link");
+  const res = await matchUnmatchedToDriveLink(await getDb(), z.number().int().parse(id), z.string().min(5).max(500).parse(link));
+  if (res.ok) { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
+  return res;
+}
+
+/** Unplaced report ads that could be this ad's missing data. */
+export async function unmatchedForAdAction(adName: unknown) {
+  await guard("contributor", "Looked for missing data");
+  return unmatchedForAd(await getDb(), z.string().min(1).parse(adName));
 }
 
 /** Removes an ad from the unmatched queue without importing its numbers. */

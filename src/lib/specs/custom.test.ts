@@ -71,3 +71,20 @@ describe("cleanStored", () => {
   });
   it("slugifies", () => expect(slugify("Reddit Ads!")).toBe("reddit-ads"));
 });
+
+
+describe("placements for video", () => {
+  it("files a LinkedIn video under the video placement and a static ad under single image", async () => {
+    const { placementKeyFor } = await import("./platforms");
+    expect(placementKeyFor("linkedin", 1080, 1920, "Video")).toBe("linkedin-video");
+    expect(placementKeyFor("linkedin", 1920, 1080, "Video")).toBe("linkedin-video");
+    expect(placementKeyFor("linkedin", 1200, 1200, "Static")).toBe("linkedin-single-image");
+    expect(placementKeyFor("meta", 1080, 1920, "Video")).toBe("meta-stories-reels");
+  });
+  it("reads a video ad saved under single image as a video placement, and leaves static ads alone", async () => {
+    const { effectivePlacementKey } = await import("./platforms");
+    expect(effectivePlacementKey("linkedin", "linkedin-single-image", 1080, 1920, "Video")).toBe("linkedin-video");
+    expect(effectivePlacementKey("linkedin", "linkedin-single-image", 1200, 1200, "Static")).toBe("linkedin-single-image");
+    expect(effectivePlacementKey("linkedin", "linkedin-video", 1080, 1920, "Video")).toBe("linkedin-video");
+  });
+});
