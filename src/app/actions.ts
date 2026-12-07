@@ -14,7 +14,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
-import { dismissUnmatched, matchUnmatched } from "@/lib/db/unmatched";
+import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive } from "@/lib/db/unmatched";
 import { parseCampaignIndex } from "@/lib/import/dam";
 import { damSuggestions, detectFileTypes, linkAdToDriveFile, setAdCampaign, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
@@ -478,6 +478,20 @@ export async function importPerformance(input: { platform: string; rows: unknown
 export async function matchUnmatchedAction(id: unknown, adName: unknown): Promise<{ ok: true; days: number } | { ok: false; error: string }> {
   await guard("contributor", "Matched an unplaced ad");
   const res = await matchUnmatched(await getDb(), z.number().int().parse(id), z.string().min(1).parse(adName));
+  if (res.ok) { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
+  return res;
+}
+
+/** Files in Google Drive that could be an unmatched ad's creative. */
+export async function driveFilesForUnmatchedAction(id: unknown, query?: unknown) {
+  await guard("contributor", "Searched Drive for an unplaced ad");
+  return driveFilesForUnmatched(await getDb(), z.number().int().parse(id), typeof query === "string" ? query.slice(0, 80) : undefined);
+}
+
+/** Makes the missing Ad Studio ad from a Drive file and matches an unmatched ad's numbers to it. */
+export async function matchUnmatchedToDriveAction(id: unknown, fileId: unknown) {
+  await guard("contributor", "Matched an unplaced ad to a Drive file");
+  const res = await matchUnmatchedToDrive(await getDb(), z.number().int().parse(id), z.string().min(5).max(200).parse(fileId));
   if (res.ok) { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
   return res;
 }

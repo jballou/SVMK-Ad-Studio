@@ -8,7 +8,7 @@ import type { Db } from "@/db";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
 import { deleteImportData, listImports, previewImportDelete } from "./import-log";
-import { listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
+import { adFromDriveFile, listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
 import { createBatch, getDailyMetrics, listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -244,5 +244,13 @@ describe("the unmatched queue", () => {
     await runPerformanceImport(db, { platform: "linkedin", rows: [row("LI_In-Feed_Other_Design_Static", "q2", "2026-11-02", 10)], ads: [src({ key: "q2", name: "LI_In-Feed_Other_Design_Static", externalId: "q2", impressions: 10 })], batchId: "unmatched-3" });
     const mine = (await listUnmatched(db)).items.find((i) => i.name === "LI_In-Feed_Other_Design_Static")!;
     expect((await matchUnmatched(db, mine.id, "NoSuchAd")).ok).toBe(false);
+  });
+});
+
+describe("making an ad from a Drive file", () => {
+  it("reads concept, month and size from the file name, or the real size when the name has none", () => {
+    expect(adFromDriveFile({ id: "a", name: "SS_Gen Biz_US_Meta_Awareness_368MissingPieces052026_1080x1080.png", video: false })).toEqual({ name: "368MissingPieces052026_1080x1080", conceptKey: "368MissingPieces", width: 1080, height: 1080 });
+    expect(adFromDriveFile({ id: "b", name: "Dodgeball092026.mp4", video: true, width: 1440, height: 2560 })).toEqual({ name: "Dodgeball092026_1440x2560", conceptKey: "Dodgeball", width: 1440, height: 2560 });
+    expect(adFromDriveFile({ id: "c", name: "random file.png", video: false, width: 10, height: 10 })).toBeNull();
   });
 });
