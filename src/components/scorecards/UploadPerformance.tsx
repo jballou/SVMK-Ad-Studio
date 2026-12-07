@@ -1,7 +1,7 @@
 "use client";
 import { useCanEdit } from "@/components/auth/me";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, FileUp, Info, LoaderCircle, Plus, TriangleAlert, Upload, X } from "lucide-react";
@@ -12,6 +12,22 @@ import type { Report } from "@/lib/metrics/readers";
 import { Tip } from "@/components/ui/tip";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
+
+/** The working message with a running clock, and an honest note once it has been a while (the server answers once, so there's no live progress to show). */
+function Working({ text }: { text: string }) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSecs((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const hint = !/^Importing/.test(text) ? null : secs >= 40 ? "Still working. Ads that don't match by name are being checked with Gemini and Google Drive; this can take a couple of minutes for a big file." : secs >= 10 ? "Matching ads to Ad Studio, then saving their numbers…" : null;
+  return (
+    <div role="status" className="space-y-2">
+      <p className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 animate-spin" aria-hidden /> {text} <span className="tabular-nums text-muted">{secs}s</span></p>
+      {hint && <p className="text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
 
 /** Rows per request. Server actions cap the body at 4 MB, so big files go up in parts. */
 const CHUNK_ROWS = 10_000;
@@ -156,9 +172,7 @@ function UploadPerformanceInner({ label = "Upload performance", variant = "secon
             </>
           )}
 
-          {stage.name === "working" && (
-            <p className="flex items-center gap-2 text-sm" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden /> {stage.text}</p>
-          )}
+          {stage.name === "working" && <Working key={stage.text} text={stage.text} />}
 
           {stage.name === "error" && (
             <div role="alert">
