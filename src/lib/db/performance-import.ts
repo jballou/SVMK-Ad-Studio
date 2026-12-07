@@ -418,6 +418,24 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
       impressions: kind === "performance" ? out.reduce((a, o) => a + (o.impressions ?? 0), 0) : 0,
       conversions: out.reduce((a, o) => a + (o.conversions ?? 0), 0),
     };
+    // Ads placed now leave the unmatched queue; ads still unplaced go in it with their rows, so matching one by hand brings its numbers in.
+    const placedKeys = [...resolved.keys(), ...[...creates.values()].flatMap((c) => c.keys)];
+    const scope = and(eq(t.unmatchedAds.platform, platform), eq(t.unmatchedAds.kind, kind), eq(t.unmatchedAds.period, period));
+    for (const part of chunk(placedKeys, 500)) await tx.delete(t.unmatchedAds).where(and(scope, inArray(t.unmatchedAds.externalKey, part)));
+    const skippedBy = new Map(skipped.map((sk) => [sk.name, sk] as const));
+    const leftOver = sources.filter((s) => !importable.has(s.key) && skippedBy.has(s.name) && !/messaging/i.test(s.kind ?? ""));
+    if (leftOver.length) {
+      const before = new Map((await tx.select().from(t.unmatchedAds).where(and(scope, inArray(t.unmatchedAds.externalKey, leftOver.map((s) => s.key))))).map((u) => [u.externalKey, u] as const));
+      const queue: (typeof t.unmatchedAds.$inferInsert)[] = [];
+      for (const s of leftOver) {
+        const mine = rows.filter((r) => keyOf(r) === s.key);
+        if (!mine.length) continue;
+        const prev = before.get(s.key);
+        const all = (prev && prev.batchId === batch ? [...prev.rows, ...mine] : mine) as unknown as MetricRow[];
+        queue.push({ platform, externalKey: s.key, name: s.name, kind, period, reason: skippedBy.get(s.name)!.reason, impressions: Math.round(all.reduce((a, r) => a + r.impressions, 0)), spend: all.reduce((a, r) => a + r.spend, 0), asOf, batchId: batch, fileName: input.fileName ?? null, rows: all as unknown as Record<string, unknown>[] });
+      }
+      for (const part of chunk(queue, 100)) await tx.insert(t.unmatchedAds).values(part).onConflictDoUpdate({ target: [t.unmatchedAds.platform, t.unmatchedAds.externalKey, t.unmatchedAds.kind, t.unmatchedAds.period], set: { name: sql`excluded.name`, reason: sql`excluded.reason`, impressions: sql`excluded.impressions`, spend: sql`excluded.spend`, asOf: sql`excluded.as_of`, batchId: sql`excluded.batch_id`, fileName: sql`excluded.file_name`, rows: sql`excluded.rows`, createdAt: sql`now()` } });
+    }
     // The import log: one line per file, added to as each chunk of it arrives.
     await tx.insert(t.importLog).values({
       batchId: batch, platform, kind, period, fileName: input.fileName ?? null, reportDate: asOf,

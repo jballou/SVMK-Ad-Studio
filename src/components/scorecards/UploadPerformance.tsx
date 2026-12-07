@@ -4,12 +4,14 @@ import { useCanEdit } from "@/components/auth/me";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, FileUp, Info, LoaderCircle, Plus, TriangleAlert, Upload, X } from "lucide-react";
+import { Download, FileUp, Info, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { importPerformance } from "@/app/actions";
 import type { Conflict, ImportDecisions, ImportSummary2 } from "@/lib/db/performance-import";
 import { readReportFile } from "@/lib/metrics/read-file";
 import type { Report } from "@/lib/metrics/readers";
+import { refreshUnmatched } from "@/components/shell/unmatched";
 import { Tip } from "@/components/ui/tip";
+import { LogoLoader } from "@/components/ui/logo-loader";
 import { fmtCompact, fmtMoney } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
 
@@ -23,7 +25,7 @@ function Working({ text }: { text: string }) {
   const hint = !/^Importing/.test(text) ? null : secs >= 40 ? "Still working. Ads that don't match by name are being checked with Gemini and Google Drive; this can take a couple of minutes for a big file." : secs >= 10 ? "Matching ads to Ad Studio, then saving their numbers…" : null;
   return (
     <div role="status" className="space-y-2">
-      <p className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 animate-spin" aria-hidden /> {text} <span className="tabular-nums text-muted">{secs}s</span></p>
+      <p className="flex items-center gap-2 text-sm"><LogoLoader height={24} label="" /> {text} <span className="tabular-nums text-muted">{secs}s</span></p>
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </div>
   );
@@ -99,6 +101,7 @@ function UploadPerformanceInner({ label = "Upload performance", variant = "secon
       else items.current = [...items.current, item];
       if (queue.current.length) return await next();
       setStage({ name: "done", items: items.current });
+      refreshUnmatched();
       router.refresh();
     } catch {
       setStage({ name: "error", text: "The import failed on the server. Parts that were already saved are in the import log; upload the file again to finish (it is safe to repeat)." });
@@ -253,7 +256,8 @@ function Done({ item, many, last, onAdd, onClose }: { item: DoneItem; many: bool
       {s.skippedTotal > 0 && (
         <div className="rounded-tight border border-warn-line bg-warn-bg p-4 text-sm text-warn-fg">
           <p className="flex items-start gap-2 font-medium"><TriangleAlert className="mt-0 size-4 shrink-0" aria-hidden /> {s.skippedTotal.toLocaleString("en-US")} ads in this file weren&apos;t placed{totalImpr > 0 && s.kind === "performance" ? `, ${Math.round((lostImpr / totalImpr) * 100)}% of its impressions` : ""}.</p>
-          <p className="mt-2 text-xs">Their numbers were not imported. {addable > 0 ? `${addable.toLocaleString("en-US")} can be added to Ad Studio from their names.` : "Their names don't carry enough to add them automatically."}</p>
+          <p className="mt-2 text-xs">Their numbers were not imported yet. {addable > 0 ? `${addable.toLocaleString("en-US")} can be added to Ad Studio from their names.` : "Their names don't carry enough to add them automatically."}</p>
+          <p className="mt-2 text-xs">A few misses are normal. Go ahead and match the rest by hand: they&apos;re waiting in <Link href="/unmatched" className="font-medium underline">Unmatched ads</Link> in the sidebar. Pick the Ad Studio ad for each and its numbers come in right away. If the ad isn&apos;t in Ad Studio yet, reload the DAM first.</p>
           <ul className="mt-4 max-h-48 space-y-2 overflow-auto text-xs">
             {s.skipped.slice(0, 100).map((k) => (
               <li key={k.name}><span className="font-medium">{k.name}</span>{k.impressions ? ` · ${fmtCompact(k.impressions)} impressions` : ""}: {k.reason}</li>

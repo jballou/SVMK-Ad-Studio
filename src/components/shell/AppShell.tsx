@@ -13,6 +13,7 @@ import { Logo } from "@/components/ui/logo";
 import { SegIndicator } from "@/components/ui/seg-indicator";
 import { NAV, SETTINGS_ITEM, isActive, type NavItem } from "./nav";
 import { DummyToggle } from "@/components/ui/dummy-toggle";
+import { refreshUnmatched, useUnmatchedCount } from "./unmatched";
 
 const PREF_KEY = "sidebar-pref-v1";
 
@@ -23,10 +24,16 @@ const row = (active: boolean, collapsed: boolean) =>
 function NavLink({ item, pathname, collapsed }: { item: NavItem; pathname: string; collapsed: boolean }) {
   const active = isActive(pathname, item);
   const Icon = item.icon;
+  const n = useUnmatchedCount();
+  const badge = item.badge === "unmatched" ? n : 0;
+  const shown = badge > 99 ? "99+" : String(badge);
   return (
-    <Link href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={row(active, collapsed)}>
+    <Link href={item.href} title={badge ? `${item.label} (${badge} to match)` : item.label} aria-label={badge ? `${item.label}, ${badge} to match` : item.label} aria-current={active ? "page" : undefined} className={row(active, collapsed)}>
       <Icon className="size-4 shrink-0" aria-hidden />
       {!collapsed && <span className="flex-1">{item.label}</span>}
+      {badge > 0 && (collapsed
+        ? <span aria-hidden className="absolute right-1 top-1 size-2 rounded-round bg-brand-red-500" />
+        : <span aria-hidden className="grid h-5 min-w-5 place-items-center rounded-round bg-brand-red-500 px-2 text-xs font-semibold tabular-nums text-white">{shown}</span>)}
     </Link>
   );
 }
@@ -50,6 +57,7 @@ function Sidebar() {
   const [pref, setPref] = useState<"expanded" | "collapsed" | null>(null);
   const [narrow, setNarrow] = useState(false);
 
+  useEffect(() => { refreshUnmatched(); }, [pathname]);
   useEffect(() => {
     try {
       const v = localStorage.getItem(PREF_KEY);

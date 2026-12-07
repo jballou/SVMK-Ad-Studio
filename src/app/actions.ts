@@ -14,6 +14,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
+import { dismissUnmatched, matchUnmatched } from "@/lib/db/unmatched";
 import { parseCampaignIndex } from "@/lib/import/dam";
 import { damSuggestions, detectFileTypes, linkAdToDriveFile, setAdCampaign, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
@@ -471,6 +472,21 @@ export async function importPerformance(input: { platform: string; rows: unknown
   const res = await runPerformanceImport(await getDb(), { platform, rows: rowsInput.parse(input.rows), ads: sourceAdInput.parse(input.ads), decisions: decisionsInput.parse(input.decisions), ...importMeta.parse(input.meta) });
   if (res.status === "done") { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
   return res;
+}
+
+/** Matches an ad from the unmatched queue to an Ad Studio ad by hand and brings its numbers in. */
+export async function matchUnmatchedAction(id: unknown, adName: unknown): Promise<{ ok: true; days: number } | { ok: false; error: string }> {
+  await guard("contributor", "Matched an unplaced ad");
+  const res = await matchUnmatched(await getDb(), z.number().int().parse(id), z.string().min(1).parse(adName));
+  if (res.ok) { await linkImportedAds(await getDb()); revalidatePath("/", "layout"); }
+  return res;
+}
+
+/** Removes an ad from the unmatched queue without importing its numbers. */
+export async function dismissUnmatchedAction(id: unknown): Promise<void> {
+  await guard("contributor", "Dismissed an unplaced ad");
+  await dismissUnmatched(await getDb(), z.number().int().parse(id));
+  revalidatePath("/", "layout");
 }
 
 /** Shows or hides the demo ads and numbers for this browser only. */

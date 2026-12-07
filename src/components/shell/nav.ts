@@ -1,9 +1,11 @@
-import { BarChart3, ClipboardCheck, Clapperboard, Images, LayoutDashboard, Library, Link2, PanelsTopLeft, CalendarRange, Settings, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardCheck, Clapperboard, Images, LayoutDashboard, Inbox, Library, Link2, PanelsTopLeft, CalendarRange, Settings, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Shows the unmatched-ads count as an inbox badge. */
+  badge?: "unmatched";
   /** Extra path prefixes that should light this item up. */
   match?: string[];
 }
@@ -14,6 +16,7 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
     { href: "/gallery", label: "Ad gallery", icon: Images },
     { href: "/video-gallery", label: "Video Gallery", icon: Clapperboard },
     { href: "/landing-gallery", label: "Landing Pages", icon: PanelsTopLeft },
+    { href: "/unmatched", label: "Unmatched ads", icon: Inbox, badge: "unmatched" },
   ] },
   { heading: "Performance", items: [
     { href: "/performance", label: "Analytics", icon: BarChart3 },

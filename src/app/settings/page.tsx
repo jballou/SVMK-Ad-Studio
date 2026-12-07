@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { VideoFolder } from "@/components/settings/VideoFolder";
 import { getVideoLibrary } from "@/lib/db/videos";
+import { getPeriodMetrics, periodEnd } from "@/lib/db/periods";
 import { daysBetween, freshness, lastUploadByPlatform, listImports } from "@/lib/db/import-log";
 import { platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
@@ -68,7 +69,7 @@ async function Content({ flag }: { flag?: string }) {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
-  const [index, plans, pages, siteCover, video, person, imports, uploadedAt] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), lpSiteCoverage(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db)]);
+  const [index, plans, pages, siteCover, video, person, imports, uploadedAt, periodPoints] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), lpSiteCoverage(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db), getPeriodMetrics(db)]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
   const days = new Set(ws.daily.map((p) => p.day));
@@ -77,8 +78,10 @@ async function Content({ flag }: { flag?: string }) {
   const platformOf = new Map(ws.ads.map((a) => [a.name, a.platform] as const));
   const latestByPlatform = new Map<string, string>();
   for (const p of ws.daily) { const pl = platformOf.get(p.adName); if (pl && p.day > (latestByPlatform.get(pl) ?? "")) latestByPlatform.set(pl, p.day); }
+  // Weekly, monthly and quarterly uploads count too: a period's last day is how far its data goes.
+  for (const p of periodPoints) { const end = [periodEnd(p.day, p.period), ws.today].sort()[0]; if (end > (latestByPlatform.get(p.platform) ?? "")) latestByPlatform.set(p.platform, end); }
   const platformFreshness = [...latestByPlatform].map(([platform, day]) => ({ platform, day, age: daysBetween(day, ws.today), uploaded: uploadedAt[platform] })).sort((a, b) => b.age - a.age);
-  const named = new Set(ws.daily.map((p) => p.adName));
+  const named = new Set([...ws.daily.map((p) => p.adName), ...periodPoints.map((p) => p.adName)]);
   const adsWithData = ads.filter((a) => named.has(a.name)).length;
   const coverage = new Map<string, { total: number; have: number }>();
   for (const a of ads) { const c = coverage.get(a.platform) ?? coverage.set(a.platform, { total: 0, have: 0 }).get(a.platform)!; c.total += 1; if (named.has(a.name)) c.have += 1; }

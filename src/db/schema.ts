@@ -194,6 +194,28 @@ export const adAliases = pgTable(
   (t) => [primaryKey({ columns: [t.platform, t.externalKey] })],
 );
 
+// Ads in an uploaded report that couldn't be placed. Their rows are kept, so matching one by hand brings its numbers in without another upload.
+export const unmatchedAds = pgTable(
+  "unmatched_ads",
+  {
+    id: serial("id").primaryKey(),
+    platform: text("platform").notNull(),
+    externalKey: text("external_key").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind").default("performance").notNull(),
+    period: text("period").default("daily").notNull(),
+    reason: text("reason").default("").notNull(),
+    impressions: bigint("impressions", { mode: "number" }).default(0).notNull(),
+    spend: real("spend").default(0).notNull(),
+    asOf: date("as_of"),
+    batchId: text("batch_id"),
+    fileName: text("file_name"),
+    rows: jsonb("rows").$type<Record<string, unknown>[]>().default([]).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("unmatched_ads_key").on(t.platform, t.externalKey, t.kind, t.period)],
+);
+
 export const benchmarks = pgTable("benchmarks", {
   id: serial("id").primaryKey(),
   platform: text("platform").notNull(),

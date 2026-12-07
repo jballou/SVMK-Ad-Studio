@@ -8,6 +8,7 @@ import type { Db } from "@/db";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
 import { deleteImportData, listImports, previewImportDelete } from "./import-log";
+import { listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
 import { createBatch, getDailyMetrics, listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -219,5 +220,29 @@ describe("Meta reports", () => {
     const sq = "FB_Carousel_MetaConcept092026_Design_Static_4:5_Oct_";
     const sized = await runPerformanceImport(db, { platform: "meta", period: "monthly", ads: [src({ key: "m2", externalId: "m2", name: sq })], rows: [row(sq, "m2", "2026-10-01", 400)] });
     expect(sized).toMatchObject({ status: "done", summary: { matched: 1 } });
+  });
+});
+
+describe("the unmatched queue", () => {
+  it("keeps ads it can't place with their numbers, and a hand match brings the numbers in and clears the queue", async () => {
+    const name = "LI_In-Feed_NoSizeHere_Design_Static";
+    const res = await runPerformanceImport(db, { platform: "linkedin", rows: [row(name, "q1", "2026-11-02", 700), row(name, "q1", "2026-11-03", 300)], ads: [src({ key: "q1", name, externalId: "q1", impressions: 1000 })], batchId: "unmatched-1", fileName: "x.csv" });
+    expect(res.status).toBe("done");
+    const before = await countUnmatched(db);
+    const mine = (await listUnmatched(db)).items.find((i) => i.name === name)!;
+    expect(mine).toMatchObject({ platform: "linkedin", name, impressions: 1000, days: 2 });
+    const m = await matchUnmatched(db, mine.id, "Existing062026_1200x628");
+    expect(m).toEqual({ ok: true, days: 2 });
+    expect(await countUnmatched(db)).toBe(before - 1);
+    const daily = (await getDailyMetrics(db)).filter((d) => d.adName === "Existing062026_1200x628");
+    expect(daily.reduce((a, d) => a + d.impressions, 0)).toBeGreaterThanOrEqual(1000);
+    // The link is saved: the same ad in a later file places itself.
+    const again = await runPerformanceImport(db, { platform: "linkedin", rows: [row(name, "q1", "2026-11-04", 50)], ads: [src({ key: "q1", name, externalId: "q1", impressions: 50 })], batchId: "unmatched-2" });
+    expect(again.status === "done" && again.summary.skippedTotal).toBe(0);
+  });
+  it("won't match an ad to another platform's ad", async () => {
+    await runPerformanceImport(db, { platform: "linkedin", rows: [row("LI_In-Feed_Other_Design_Static", "q2", "2026-11-02", 10)], ads: [src({ key: "q2", name: "LI_In-Feed_Other_Design_Static", externalId: "q2", impressions: 10 })], batchId: "unmatched-3" });
+    const mine = (await listUnmatched(db)).items.find((i) => i.name === "LI_In-Feed_Other_Design_Static")!;
+    expect((await matchUnmatched(db, mine.id, "NoSuchAd")).ok).toBe(false);
   });
 });

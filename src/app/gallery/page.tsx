@@ -6,6 +6,7 @@ import { Gallery, type AdStat } from "@/components/gallery/Gallery";
 import { PageHeader } from "@/components/ui/primitives";
 import { rates, totalsByAd } from "@/lib/analytics/aggregate";
 import { loadWorkspace } from "@/lib/db/workspace";
+import { getPeriodMetrics, periodTotalsByAd } from "@/lib/db/periods";
 import { getDb } from "@/db";
 import { groupByCampaign, listCampaignIndex } from "@/lib/db/dam";
 import { CampaignGallery } from "@/components/gallery/CampaignGallery";
@@ -42,6 +43,8 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   }
   const stats: Record<string, AdStat> = {};
   for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+  // Ads with only weekly, monthly or quarterly numbers (a Meta export, say) still have data.
+  for (const [name, t] of Object.entries(periodTotalsByAd(await getPeriodMetrics(ws.db ?? (await getDb()))))) if (!stats[name]) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
   return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
