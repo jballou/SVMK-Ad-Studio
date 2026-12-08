@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { LogOut, PanelLeft, Search } from "lucide-react";
+import { FileText, LogOut, PanelLeft, Search } from "lucide-react";
 import { initials } from "@/lib/auth/session";
 import { tint } from "./PresenceBubbles";
 import { PresenceBubbles } from "./PresenceBubbles";
@@ -80,7 +80,7 @@ function Sidebar() {
   };
 
   return (
-    <nav aria-label="Main" className={`sticky top-0 z-40 flex h-screen shrink-0 flex-col px-4 py-2 motion-safe:transition-[width] ${collapsed ? "w-16" : "w-64"}`}>
+    <nav aria-label="Main" className={`print:hidden sticky top-0 z-40 flex h-screen shrink-0 flex-col px-4 py-2 motion-safe:transition-[width] ${collapsed ? "w-16" : "w-64"}`}>
       <div className={`mb-2 flex ${collapsed ? "flex-col items-center gap-2" : "items-center gap-2"}`}>
         <Link href="/" title="Ad Studio" className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-ink ${collapsed ? "justify-center" : ""}`}>
           <Logo size={32} />
@@ -103,6 +103,7 @@ function Sidebar() {
       </div>
 
       <div className="border-t border-line pt-2">
+        <Link href="/report" title="Generate report" className={`btn btn-md btn-primary mb-2 ${collapsed ? "btn-icon" : "w-full justify-center"}`}><FileText aria-hidden className="size-4" />{!collapsed && "Generate report"}</Link>
         <NavLink item={SETTINGS_ITEM} pathname={pathname} collapsed={collapsed} />
       </div>
       <div className={`mt-2 flex gap-2 border-t border-line pt-2 ${collapsed ? "flex-col items-center" : "items-center"}`}>
@@ -117,7 +118,7 @@ function Sidebar() {
 /** The slim bar above each page: the page's title (drawn here by PageTitle) and the primary action. Same bar as the Hub. */
 function TopBar() {
   return (
-    <header className="shrink-0 border-b border-line text-sm text-muted">
+    <header className="shrink-0 border-b border-line text-sm text-muted print:hidden">
       <div className="column flex h-16 items-center gap-4">
         <div id="page-title" className="min-w-0 flex-1 truncate text-xl font-bold text-ink empty:hidden" />
         <div className="ml-auto"><PresenceBubbles /></div>
@@ -138,7 +139,7 @@ function Shell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-tight focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
       {/* usePathname is request-time data, so the sidebar sits behind Suspense; the fallback is the same width. */}
       <Suspense fallback={<div className="w-64 shrink-0" />}><Sidebar /></Suspense>
-      <div className="shell my-2 mr-2 flex min-h-[calc(100vh-16px)] min-w-0 flex-1 flex-col overflow-clip rounded-loose border border-line bg-paper shadow-sm first:ml-2">
+      <div className="shell my-2 mr-2 print:m-0 print:border-0 print:shadow-none flex min-h-[calc(100vh-16px)] min-w-0 flex-1 flex-col overflow-clip rounded-loose border border-line bg-paper shadow-sm first:ml-2">
         <TopBar />
         <Suspense fallback={null}><SegIndicator /></Suspense>
         <main id="main" className="paper flex min-w-0 flex-1 flex-col">

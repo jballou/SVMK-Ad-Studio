@@ -119,7 +119,7 @@ function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; on
                   </ul>
                 ))}
               </div>
-              <p className="text-xs text-muted">Ad Studio makes the ad from the file (concept, month and size come from its name), uses the file as its picture, and brings the numbers in.</p>
+              <p className="text-xs text-muted">Ad Studio makes the ad from the file (concept, month and dimensions come from its name), uses the file as its picture, and brings the numbers in.</p>
             </div>
           )}
           {error && <p role="alert" className="text-xs text-brand-red-500">{error}</p>}

@@ -181,7 +181,7 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
         )}
 
         {step === 2 && (
-          <Card title="Platforms and placements" description="Sizes and platform UI come from the spec table.">
+          <Card title="Platforms and placements" description="Dimensions and platform UI come from the spec table.">
             <div className="space-y-4">
               {platformKeys().map((pf) => (
                 <fieldset key={pf}>

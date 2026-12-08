@@ -132,7 +132,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
   };
 
   for (const src of sources) {
-    if (src.kind && /messaging/i.test(src.kind)) { skipped.push({ name: src.name, reason: "Message ad (no image size)" }); continue; }
+    if (src.kind && /messaging/i.test(src.kind)) { skipped.push({ name: src.name, reason: "Message ad (no image dimensions)" }); continue; }
     const linked = linkOf.get(src.key) ?? (src.externalId ? linkOf.get(src.externalId) : undefined) ?? linkOf.get(src.name);
     if (linked !== undefined && nameOfId.has(linked)) { resolved.set(src.key, { adId: linked, name: nameOfId.get(linked)! }); continue; }
     const exact = byName.get(src.name);
@@ -168,7 +168,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         addOne(src, made);
         continue;
       }
-      skipped.push({ name: src.name, reason: `"${base}" isn't a ${platform} ad in Ad Studio yet.${made ? " It can be added from its name." : " Its name isn't `{Concept}{MMYYYY}_{size or length}`, so add it in Asset management."}`, impressions: src.impressions, addable: !!made });
+      skipped.push({ name: src.name, reason: `"${base}" isn't a ${platform} ad in Ad Studio yet.${made ? " It can be added from its name." : " Its name isn't `{Concept}{MMYYYY}_{dimensions or duration}`, so add it in Asset management."}`, impressions: src.impressions, addable: !!made });
       continue;
     }
     const parsed = parseLinkedInAdName(src.name);
@@ -190,12 +190,12 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
 
     if (!parsed) {
       const unnamed = src.name === src.externalId;
-      const entry: SkippedAd = { name: src.name, reason: unnamed ? "No name in the platform, so its format and size can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape", impressions: src.impressions };
+      const entry: SkippedAd = { name: src.name, reason: unnamed ? "No name in the platform, so its format and dimensions can't be read. Name it there and upload again." : "Name isn't in the LI_Format_Concept_Design_Type_WxH shape", impressions: src.impressions };
       skipped.push(entry);
       if (!unnamed) aiQueue.push({ src, entry });
       continue;
     }
-    if (!parsed.width || !parsed.height) { const entry: SkippedAd = { name: src.name, reason: "No size in the name", impressions: src.impressions }; skipped.push(entry); aiQueue.push({ src, entry }); continue; }
+    if (!parsed.width || !parsed.height) { const entry: SkippedAd = { name: src.name, reason: "No dimensions in the name", impressions: src.impressions }; skipped.push(entry); aiQueue.push({ src, entry }); continue; }
     if (exact) { skipped.push({ name: src.name, reason: `Name is already used by a ${exact.platform} ad`, impressions: src.impressions }); continue; }
     const cur = creates.get(src.name);
     const live = /^active$/i.test(src.status ?? "");

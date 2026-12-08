@@ -5,7 +5,7 @@ import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { baseAdName, driveFile, driveThumb, type DamAd, type DamIndexRow, type DamLandingPage, type DamPlan } from "@/lib/import/dam";
 import { driveIdOf } from "@/lib/ads/media";
-import { closeMatches, damMatches } from "@/lib/import/dam-match";
+import { closeMatches, damMatches, nameKey } from "@/lib/import/dam-match";
 import { parseLinkedInAdName, parseStudioName } from "@/lib/import/linkedin";
 import { placementKeyFor } from "@/lib/specs/platforms";
 
@@ -284,7 +284,7 @@ export async function detectFileTypes(db: Db, lookup: (ids: string[]) => Promise
   return { checked, remaining: checked ? n : 0 };
 }
 
-const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, seconds: sql<number | null>`nullif(${t.ads.tags}->>'seconds', '')::int`, lengths: sql<number[] | null>`${t.ads.tags}->'lengths'`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, linked: sql<string | null>`${t.ads.tags}->>'damLinked'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
+const damCols = { id: t.ads.id, name: t.ads.name, platform: t.ads.platform, source: sql<string | null>`${t.ads.tags}->>'source'`, seconds: sql<number | null>`nullif(${t.ads.tags}->>'seconds', '')::int`, lengths: sql<number[] | null>`${t.ads.tags}->'lengths'`, alsoOn: sql<string[] | null>`${t.ads.tags}->'alsoOn'`, match: sql<string | null>`${t.ads.tags}->>'damMatch'`, linked: sql<string | null>`${t.ads.tags}->>'damLinked'`, fileUrl: t.ads.fileUrl, driveFileId: t.ads.driveFileId, campaign: t.ads.campaign, contentTag: t.ads.contentTag, slides: t.ads.slides, adType: t.ads.adType, w: t.creatives.width, h: t.creatives.height };
 
 async function loadForMatching(db: Db) {
   return db.select(damCols).from(t.ads).innerJoin(t.creatives, eq(t.creatives.id, t.ads.creativeId)).where(and(eq(t.ads.isSample, false), notDeleted));
@@ -330,7 +330,7 @@ export async function linkImportedAds(db: Db): Promise<{ matched: number; missin
 }
 
 export interface DamChoice { name: string; platform: string; size: string; lengths: number[]; campaign: string | null; hasFile: boolean; reason?: string }
-const choice = (r: MatchRow, reason?: string): DamChoice => ({ name: r.name, platform: r.platform, size: `${r.w}×${r.h}`, lengths: r.lengths?.length ? r.lengths : r.seconds ? [r.seconds] : [], campaign: r.campaign, hasFile: !!(r.fileUrl || r.slides?.length), reason });
+const choice = (r: MatchRow, reason?: string): DamChoice => ({ name: r.name, platform: [r.platform, ...(r.alsoOn ?? [])].join(" + "), size: `${r.w}×${r.h}`, lengths: r.lengths?.length ? r.lengths : r.seconds ? [r.seconds] : [], campaign: r.campaign, hasFile: !!(r.fileUrl || r.slides?.length), reason });
 
 /** The DAM ads a report-created ad could be, best first, for the "choose its DAM ad" dialog. */
 export async function damSuggestions(db: Db, adName: string): Promise<DamChoice[]> {
@@ -338,7 +338,10 @@ export async function damSuggestions(db: Db, adName: string): Promise<DamChoice[
   const ad = rows.find((r) => r.name === adName);
   if (!ad) return [];
   const dam = rows.filter((r) => r.source === "dam-sheet");
-  const exact = damMatches(ad, dam).map((d) => choice(d, "Same length and size"));
+  const key = nameKey(ad.name);
+  // A report name that gives only a duration says nothing about dimensions, so every cut of that duration fits equally well: say so.
+  const why = key && key.seconds !== undefined && key.width === undefined ? "Same concept, month and duration. The report gives no dimensions, so check this is the right cut." : "Same concept, month and dimensions";
+  const exact = damMatches(ad, dam).map((d) => choice(d, why));
   const seen = new Set(exact.map((e) => e.name));
   return [...exact, ...closeMatches(ad, dam, 12).filter((s) => !seen.has(s.ad.name)).map((s) => choice(s.ad, s.reason))];
 }

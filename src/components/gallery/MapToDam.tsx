@@ -15,7 +15,7 @@ function reportFacts(name: string): string {
   const len = /_(\d{1,3})s(?:_|$)/.exec(name)?.[1];
   const size = /_(\d{2,5}x\d{2,5})/i.exec(name)?.[1];
   if (!len && !size) return "";
-  return ` (${[len ? `${len}s video` : "", size ?? (len ? "the report doesn't give its size" : "")].filter(Boolean).join(", ")})`;
+  return ` (${[len ? `${len}s video` : "", size ?? (len ? "the report doesn't give its dimensions" : "")].filter(Boolean).join(", ")})`;
 }
 
 export function MapToDam({ adName, review, linkOnly = false, campaigns = [], campaign = "" }: { adName: string; review: boolean; linkOnly?: boolean; campaigns?: string[]; campaign?: string }) {

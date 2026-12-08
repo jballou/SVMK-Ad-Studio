@@ -18,7 +18,7 @@ function Card({ w, platform, maxCpa }: { w: Winner; platform: string; maxCpa: nu
         <span className="min-w-0 text-sm font-semibold leading-6 text-ink [overflow-wrap:anywhere]">{w.name}{w.month && <span className="font-normal text-muted"> ({w.month})</span>}</span>
         <span className="shrink-0 rounded-round bg-n-100 px-2 text-xs font-medium text-n-800">{w.format}{w.length ? ` · ${w.length}` : ""}</span>
       </div>
-      <p className="text-xs text-muted tabular-nums">{fmtMoney(t.spend)} spend · {w.sizes > 1 ? `${w.sizes} sizes combined` : "1 size"} · {fmtCompact(t.impressions)} impressions</p>
+      <p className="text-xs text-muted tabular-nums">{fmtMoney(t.spend)} spend · {w.sizes > 1 ? `${w.sizes} dimensions combined` : "1 dimension"} · {fmtCompact(t.impressions)} impressions</p>
       {w.badges.length > 0 && <div className="flex flex-wrap gap-2">{w.badges.map((b) => <span key={b} className={`rounded-tight px-2 text-xs font-medium ${b === "Volume leader" ? "bg-n-150 text-ink" : "bg-brand-green-100 text-brand-green-600"}`}>{b}</span>)}</div>}
       <dl className="grid grid-cols-2 gap-4 tabular-nums">
         <div><dt className="text-xs uppercase tracking-wide text-muted">CTR</dt><dd className="text-xl font-semibold text-ink">{fmtPct(derive(t, "ctr"))}</dd><dd className="text-xs text-muted">{cpc !== undefined ? `${fmtMoney(cpc, 2)} per click` : "no clicks"}</dd></div>

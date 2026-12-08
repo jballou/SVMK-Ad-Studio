@@ -94,7 +94,7 @@ async function Content() {
       <header className="pb-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Last 90 days through {fmtDate(asOf, { month: "short", day: "numeric", year: "numeric" })} · {groups.length} {groups.length === 1 ? "platform" : "platforms"} · {fmtMoney(spent)} spend</p>
         <h1 className="mt-2 text-3xl font-bold leading-tight text-ink [text-wrap:balance]">Which creatives are driving results</h1>
-        <p className="mt-2 max-w-2xl text-muted">Winning concepts by platform and funnel stage. Each concept combines all of its sizes and placements. Lower cost per click and per conversion is better.</p>
+        <p className="mt-2 max-w-2xl text-muted">Winning concepts by platform and funnel stage. Each concept combines all of its dimensions and placements. Lower cost per click and per conversion is better.</p>
       </header>
 
       <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(256px,1fr))] gap-4">

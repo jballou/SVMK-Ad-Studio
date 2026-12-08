@@ -5,6 +5,8 @@ import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { Gallery, type AdStat } from "@/components/gallery/Gallery";
 import { PageHeader } from "@/components/ui/primitives";
 import { rates, totalsByAd } from "@/lib/analytics/aggregate";
+import { dateRangeParams, recentQuarters } from "@/lib/analytics/range";
+import { adTotalsInRange } from "@/lib/analytics/range-stats";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getPeriodMetrics, periodTotalsByAd } from "@/lib/db/periods";
 import { getDb } from "@/db";
@@ -43,13 +45,20 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     return <><ViewTabs view="campaigns" /><CampaignGallery groups={groupByCampaign(index, ws.ads)} /></>;
   }
   const stats: Record<string, AdStat> = {};
-  for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+  const db = ws.db ?? (await getDb());
   // Ads with only weekly, monthly or quarterly numbers (a Meta export, say) still have data.
-  const periodPoints = await getPeriodMetrics(ws.db ?? (await getDb()));
+  const periodPoints = await getPeriodMetrics(db);
+  const range = dateRangeParams(params.from, params.to) ?? null;
+  const quarters = recentQuarters(new Date().toISOString().slice(0, 10));
   const dataPlatforms = [...new Set([...ws.daily.map((d) => ws.adsByName.get(d.adName)?.platform), ...periodPoints.map((p) => p.platform)].filter((p): p is string => !!p))];
-  for (const [name, t] of Object.entries(periodTotalsByAd(periodPoints))) if (!stats[name]) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+  if (range) {
+    for (const [name, t] of adTotalsInRange(ws.daily, periodPoints, range.from, range.to)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+  } else {
+    for (const [name, t] of totalsByAd(ws.daily)) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+    for (const [name, t] of Object.entries(periodTotalsByAd(periodPoints))) if (!stats[name]) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
+  }
   const boosted = await boostedAdNames(ws.db ?? (await getDb()));
-  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} boosted={boosted} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
+  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} boosted={boosted} range={range} quarters={quarters} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
 export default function GalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

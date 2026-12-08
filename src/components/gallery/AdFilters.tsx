@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronsDown, ChevronsUp, Search, X } from "lucide-react";
 import { MEDIA, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
+import { DateRangeFilter, type DateRange } from "@/components/ui/DateRangeFilter";
+import type { Quarter } from "@/lib/analytics/range";
 import { distinct, filterAds, sortAds } from "@/lib/ads/query";
 import { STATUSES, type AdRecord, type AdStatus, type SortKey } from "@/lib/ads/types";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
@@ -56,7 +58,7 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
 }
 
 /** The search and filters in one box, with `children` beside it (the Ad gallery's Grid / Gallery / List switch). */
-export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; children?: ReactNode }) {
+export function AdFilterBar({ ads, filters, showMedia = true, range, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; /** A date range filter row; the page re-reads the numbers for the range. */ range?: { value: DateRange | null; quarters: Quarter[]; onChange: (r: DateRange | null) => void }; children?: ReactNode }) {
   const { f, set, active, clear } = filters;
   const label = "block text-xs font-medium text-brand-neutral-650";
   const sel = `${selectCls} mt-2 block w-full`;
@@ -74,6 +76,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, children }: { ads:
           </button>
         </div>
         <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} grid-cols-2 items-end gap-4 sm:grid-cols-4`}>
+          {range && <div className="col-span-full"><DateRangeFilter value={range.value} quarters={range.quarters} onChange={range.onChange} /></div>}
           <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
           {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={sel}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
           <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>

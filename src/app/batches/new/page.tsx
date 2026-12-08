@@ -22,7 +22,7 @@ async function Content() {
 export default function NewBatch() {
   return (
     <>
-      <PageHeader title="New ad or batch" description="Pick one concept for a single ad, or several for a batch. Then add copy, choose platforms, preview and generate every size you need." />
+      <PageHeader title="New ad or batch" description="Pick one concept for a single ad, or several for a batch. Then add copy, choose platforms, preview and generate every dimension you need." />
       <Loadable><Content /></Loadable>
     </>
   );

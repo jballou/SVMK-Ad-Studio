@@ -43,7 +43,7 @@ describe("runPerformanceImport", () => {
     expect(res.status).toBe("done");
     if (res.status !== "done") return;
     expect(res.summary).toMatchObject({ created: 1, matched: 1, days: 3, impressions: 2400 });
-    expect(res.summary.skipped).toEqual([{ name: "Build a data-informed strategy", reason: "Message ad (no image size)" }]);
+    expect(res.summary.skipped).toEqual([{ name: "Build a data-informed strategy", reason: "Message ad (no image dimensions)" }]);
 
     const made = (await listAds(db)).find((a) => a.name === NEW)!;
     expect(made).toMatchObject({ platform: "linkedin", adType: "Carousel", stage: "Interest", geo: "US", width: 1080, height: 1080, status: "live" });

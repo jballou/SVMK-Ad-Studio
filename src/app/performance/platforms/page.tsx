@@ -62,8 +62,8 @@ async function Content({ searchParams }: { searchParams: Promise<{ range?: strin
             {by((a) => a.placement).map(([k, t]) => <Row key={k} label={allPlacements().find((p) => p.key === k)?.label ?? k} t={t} />)}
           </DataTable></div>
         </Card>
-        <Card title="By creative size" description="Top 10 sizes by spend" padded={false}>
-          <div className="px-4 py-4"><DataTable caption="Performance by size" columns={cols("Size")}>
+        <Card title="By creative dimensions" description="Top 10 dimensions by spend" padded={false}>
+          <div className="px-4 py-4"><DataTable caption="Performance by dimensions" columns={cols("Dimensions")}>
             {sizes.map(([k, t]) => <Row key={k} label={k} sub={`${fmtInt(t.impressions)} impressions`} t={t} />)}
           </DataTable></div>
         </Card>

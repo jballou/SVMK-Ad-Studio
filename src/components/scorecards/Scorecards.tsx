@@ -7,10 +7,10 @@ import { rateAdsAction, saveManualChecks } from "@/app/actions";
 import { useRouter } from "next/navigation";
 import { mergeChecks, type Assessments } from "@/lib/scorecard/infer";
 import { useCanEdit } from "@/components/auth/me";
-import { UploadPerformance } from "./UploadPerformance";
 import { AdThumb } from "@/components/ads/AdThumb";
 import { BandChip, PlatformBadge, StatusChip, UnscoredChip } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
+import { Working } from "@/components/ui/working";
 import { EmptyState, Stat } from "@/components/ui/primitives";
 import type { AdRecord } from "@/lib/ads/types";
 import type { Totals } from "@/lib/metrics/csv";
@@ -119,10 +119,6 @@ export function Scorecards({ ads, benchmarks, totals, checks, assess, today, gat
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
-        <p className="text-sm text-brand-neutral-650">Upload a LinkedIn export and Ad Studio matches or adds the ads in it, then updates their numbers.</p>
-        <UploadPerformance />
-      </div>
       {msg && <p className="text-sm" role="status">{msg}</p>}
       {canEdit && (() => {
         const todo = inScope.filter((c) => !tried.has(c.ad.name) && assess[c.ad.name]?.landingPageClear === undefined && assess[c.ad.name]?.ctaMatch === undefined && assess[c.ad.name]?.icpMatch === undefined).map((c) => c.ad.name);
@@ -142,7 +138,7 @@ export function Scorecards({ ads, benchmarks, totals, checks, assess, today, gat
         };
         return (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
-            <p className="text-sm text-brand-neutral-650" role="status">{rating || "Campaign comes from the DAM. The AI rates landing page, CTA and ICP from each ad's copy, landing page and targeting. Anything you tick or untick overrides it."}</p>
+            {rating.endsWith("…") ? <Working text={rating} /> : <p className="text-sm text-brand-neutral-650" role="status">{rating || "Campaign comes from the DAM. The AI rates landing page, CTA and ICP from each ad's copy, landing page and targeting. Anything you tick or untick overrides it."}</p>}
             <Button variant="outline" onClick={run} disabled={!todo.length || (!!rating && rating.endsWith("…"))}>Rate {todo.length || ""} unrated with AI</Button>
           </div>
         );

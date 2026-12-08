@@ -118,7 +118,7 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
         </>
       )}
       {zoomable && (
-        <button type="button" onClick={() => setZoomed(true)} aria-label={`Enlarge ${ad.name}`} className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-round bg-black/60 text-white transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100">
+        <button type="button" onClick={() => setZoomed(true)} aria-label={`Enlarge ${ad.name}`} className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-round bg-black/60 text-white transition-opacity hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:opacity-0 sm:group-focus-within/visual:opacity-100 sm:group-hover/visual:opacity-100 sm:group-hover/well:opacity-100 sm:group-focus-within/well:opacity-100">
           <ZoomIn aria-hidden className="size-4" />
         </button>
       )}

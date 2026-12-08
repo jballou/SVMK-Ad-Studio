@@ -50,7 +50,7 @@ export function BatchCart({ picked, onRemove, onClear, adsToCreate, alreadyExist
 
       <div className="mt-4 border-t border-brand-neutral-150 pt-4">
         {step >= 2 && <p className="mb-0 text-xs text-brand-neutral-650">{placements} placement{placements === 1 ? "" : "s"} selected</p>}
-        <p className="text-xs text-brand-neutral-650">{step >= 2 ? "Ads to create" : "Sizes are chosen in the Platforms step"}</p>
+        <p className="text-xs text-brand-neutral-650">{step >= 2 ? "Ads to create" : "Dimensions are chosen in the Platforms step"}</p>
         {step >= 2 && <p className="text-2xl font-semibold tabular-nums">{adsToCreate}</p>}
         {step >= 2 && alreadyExist > 0 && <p className="text-xs text-brand-orange-600">{alreadyExist} already exist and will be skipped</p>}
         {copyErrors > 0 && <p className="mt-0 text-xs text-brand-red-500">{copyErrors} copy error{copyErrors === 1 ? "" : "s"} to fix</p>}

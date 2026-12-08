@@ -42,12 +42,12 @@ describe("closeMatches", () => {
     const r = closeMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam);
     // A length-named report row is a video: pictures of the same concept are not offered.
     expect(r.map((s) => s.ad.name)).toEqual(["DogWalk042025_6s_16-9", "DogWalk052025_6s_16-9"]);
-    expect(r[0].reason).toMatch(/same concept and month.*15s isn't one of its lengths/);
+    expect(r[0].reason).toMatch(/same concept and month.*15s isn't one of its durations/);
   });
   it("matches a video on its length and keeps the other cuts of the same size", () => {
     const cuts = [{ name: "HP082026_1920x1080", platform: "linkedin", seconds: 15, lengths: [15, 30] }, { name: "HP082026_1080x1920", platform: "linkedin", seconds: 15, lengths: [15] }];
     expect(damMatches({ name: "HP082026_30s", platform: "ttd" }, cuts).map((d) => d.name)).toEqual(["HP082026_1920x1080"]);
-    expect(closeMatches({ name: "HP082026_30s", platform: "ttd" }, cuts)[0].reason).toMatch(/15\/30s 1920x1080: the length matches/);
+    expect(closeMatches({ name: "HP082026_30s", platform: "ttd" }, cuts)[0].reason).toMatch(/15\/30s 1920x1080: the duration matches/);
   });
   it("returns nothing for a name outside the convention", () => {
     expect(closeMatches({ name: "no convention", platform: "youtube" }, dam)).toEqual([]);
@@ -77,5 +77,28 @@ describe("DAM rows that differ only by length", () => {
     const { ads } = parseAdRepository([row("15s Video"), row("30s Video")], new Map());
     expect(ads).toHaveLength(1);
     expect(ads[0].tags).toMatchObject({ seconds: 15, lengths: [15, 30] });
+  });
+  it("lists the other platforms a file runs on instead of dropping them", async () => {
+    const { parseAdRepository } = await import("./dam");
+    const row = (Platform: string) => ({ Platform, Format: "15s Video", CreativeName: "HM", Month: "08", Year: "2026", Size: "1920x1080", "Ad Name": "HM082026", Status: "Live" });
+    const { ads } = parseAdRepository([row("YouTube"), row("CTV"), row("Meta")], new Map());
+    expect(ads).toHaveLength(1);
+    expect(ads[0].platform).toBe("youtube");
+    expect(ads[0].tags.alsoOn).toEqual(["ctv", "meta"]);
+  });
+});
+
+describe("platforms that overlap", () => {
+  it("treats the Trade Desk as one with CTV, audio and OOH, and counts a file's other platforms", async () => {
+    const { sameChannel, runsOn, damMatches } = await import("./dam-match");
+    expect(sameChannel("ttd", "ctv")).toBe(true);
+    expect(sameChannel("ctv", "ttd")).toBe(true);
+    expect(sameChannel("ttd", "audio")).toBe(true);
+    expect(sameChannel("ttd", "linkedin")).toBe(false);
+    expect(sameChannel("ctv", "audio")).toBe(false);
+    expect(runsOn({ platform: "youtube", alsoOn: ["ctv"] }, "ttd")).toBe(true);
+    const dam = [{ name: "Hm082026_15s", platform: "linkedin", seconds: 15 }, { name: "Hm082026_1920x1080", platform: "youtube", alsoOn: ["ctv"], seconds: 15 }];
+    // A Trade Desk row named by length prefers the DAM ads on its channels over the rest.
+    expect(damMatches({ name: "Hm082026_15s", platform: "ttd" }, dam).map((d) => d.name)).toEqual(["Hm082026_1920x1080"]);
   });
 });

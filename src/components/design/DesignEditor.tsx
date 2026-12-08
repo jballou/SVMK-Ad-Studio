@@ -178,7 +178,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
             <QaIssues issues={issues} onFix={fixIssue} onFixAlso={fixAlso} onFixAll={fixAll} sizesWith={sizesWith} />
             {others.length > 0 && (
               <div className="mt-4 border-t border-brand-neutral-150 pt-4">
-                <p className="mb-2 text-xs font-medium text-brand-neutral-650">Other sizes with issues</p>
+                <p className="mb-2 text-xs font-medium text-brand-neutral-650">Other dimensions with issues</p>
                 <ul className="flex flex-wrap gap-2">{others.map(({ s, idx, n }) => <li key={`${s.placementKey}-${s.width}x${s.height}`}><button type="button" onClick={() => setSizeIdx(idx)} className={`rounded-round border px-2 py-0 text-xs font-medium ${n.errors ? "border-brand-red-200 bg-brand-red-100 text-brand-red-700" : "border-brand-yellow-200 bg-brand-yellow-100 text-brand-yellow-800"}`}>{s.width}×{s.height} · {n.errors ? `${n.errors} error${n.errors === 1 ? "" : "s"}` : `${n.warnings} warning${n.warnings === 1 ? "" : "s"}`}</button></li>)}</ul>
               </div>
             )}

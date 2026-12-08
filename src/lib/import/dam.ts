@@ -102,14 +102,14 @@ export interface DamAd {
   srtUrl?: string;
   driveFileId?: string;
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];
-  tags: { persona: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string; /** Length in seconds from the Format cell ("15s Video"), so a report ad named by length can find its file. */ seconds?: number; /** Every length this ad's file runs at in the DAM: the 15s and 30s cuts share one ad name per size, so both are kept here. */ lengths?: number[] };
+  tags: { persona: string[]; /** Other platforms the same file also runs on (the sheet has a row per platform; the first one is `platform`). */ alsoOn?: string[]; funnel?: string; icp?: string[]; geo?: string[]; ssScs?: string; source: string; /** Length in seconds from the Format cell ("15s Video"), so a report ad named by length can find its file. */ seconds?: number; /** Every length this ad's file runs at in the DAM: the 15s and 30s cuts share one ad name per size, so both are kept here. */ lengths?: number[] };
 }
 
 export interface Skipped { name: string; reason: string }
 
 const GEOS = new Set(DEFAULT_TAXONOMY.geos.map((g) => g.toUpperCase()));
 
-/** Ad Repository rows -> ads. Carousel slides (one row each) become one ad; the same ad on two platforms keeps its first row. */
+/** Ad Repository rows -> ads. Carousel slides (one row each) become one ad; the same ad on two platforms keeps its first row as the ad and lists the others in `alsoOn`. */
 export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ads: DamAd[]; skipped: Skipped[] } {
   const byName = new Map<string, DamAd>();
   const skipped: Skipped[] = [];
@@ -147,6 +147,7 @@ export function parseAdRepository(rows: Obj[], files: Map<string, string>): { ad
     if (existing) {
       // The same carousel can run on two platforms (same ad name and size); each slide counts once, from the first platform.
       if (slideNo && existing.platform === platform) (existing.slides ??= []).push({ n: slideNo, fileId: id, label: slideRaw });
+      if (platform && platform !== existing.platform) existing.tags.alsoOn = [...new Set([...(existing.tags.alsoOn ?? []), platform])];
       if (len) existing.tags.lengths = [...new Set([...(existing.tags.lengths ?? (existing.tags.seconds ? [existing.tags.seconds] : [])), Number(len)])].sort((a, b) => a - b);
       continue;
     }

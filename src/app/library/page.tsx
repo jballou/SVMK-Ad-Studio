@@ -79,9 +79,9 @@ export default function Library() {
             </dd></div>
           </dl>
         </Card>
-        <Card title="Placement specs" description="Sizes and safe zones used for previews and generation" padded={false}>
+        <Card title="Placement specs" description="Dimensions and safe zones used for previews and generation" padded={false}>
           <div className="px-4 py-4">
-            <DataTable caption="Placement specs" columns={[{ label: "Placement" }, { label: "Sizes" }, { label: "Verified" }]}>
+            <DataTable caption="Placement specs" columns={[{ label: "Placement" }, { label: "Dimensions" }, { label: "Verified" }]}>
               {allPlacements().map((p) => (
                 <tr key={p.key}><td className="py-2 pr-4"><span className="font-medium">{p.label}</span><span className="block text-xs text-brand-neutral-650">{PLATFORM_LABEL[p.platform]}</span></td><td className="px-4 text-xs text-brand-neutral-750">{p.sizes.map((s) => `${s.w}×${s.h}`).join(", ")}</td><td className="py-2 pl-4 text-xs">{p.verifiedOn ? <span className="text-brand-green-600">{fmtDate(p.verifiedOn)}</span> : <span className="text-brand-orange-600">Not yet</span>}</td></tr>
               ))}

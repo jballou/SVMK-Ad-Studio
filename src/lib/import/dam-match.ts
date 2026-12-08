@@ -4,9 +4,19 @@ import { parseLinkedInAdName } from "./linkedin";
 
 export interface NameKey { concept: string; month: string; width?: number; height?: number; seconds?: number }
 
+/**
+ * The Trade Desk is an omnichannel partner: its reports cover CTV, podcast (audio) and out-of-home ads too, so a report ad on `ttd`
+ * can be a DAM ad filed under any of those channels, and the other way round.
+ */
+const TTD_CHANNELS = new Set(["ctv", "audio", "podcast", "ooh"]);
+export const sameChannel = (a: string, b: string) => a === b || (a === "ttd" && TTD_CHANNELS.has(b)) || (b === "ttd" && TTD_CHANNELS.has(a));
+type Placed = { platform: string; alsoOn?: string[] | null };
+/** Whether a DAM ad runs on a platform's channel: its own platform, or another it is also listed under. */
+export const runsOn = (d: Placed, platform: string) => sameChannel(d.platform, platform) || (d.alsoOn ?? []).some((p) => sameChannel(p, platform));
+
 const PLATFORM_SUFFIX = /_(youtube|ttd|linkedin|meta|reddit|ctv|native|pmax)$/i;
 
-/** Concept, month and size or length from an ad name in either platform's or the DAM's shape. Null when it doesn't follow the convention. */
+/** Concept, month and dimensions or duration from an ad name in either platform's or the DAM's shape. Null when it doesn't follow the convention. */
 export function nameKey(raw: string): NameKey | null {
   const name = raw.replace(/%20|\s+/g, "").replace(PLATFORM_SUFFIX, "");
   const li = parseLinkedInAdName(name);
@@ -25,16 +35,16 @@ const sameShape = (a: NameKey, b: NameKey) =>
 
 /**
  * The DAM ads that are this ad: same concept and month, and the same size or length. A name with a size matches on the
- * same platform. A name with a length (`..._15s`) matches DAM ads of that length (from their name or their Format cell), on
+ * same platform (or the same channel: see `sameChannel`). A name with a length (`..._15s`) matches DAM ads of that length (from their name or their Format cell), on
  * the same platform when there is one, else on any platform, because one video file runs on several.
  */
-export function damMatches<T extends { name: string; platform: string; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[]): T[] {
+export function damMatches<T extends { name: string; platform: string; alsoOn?: string[] | null; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[]): T[] {
   const key = nameKey(imported.name);
   if (!key) return [];
   const sorted = (xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
-  if (key.seconds === undefined) return sorted(dam.filter((d) => d.platform === imported.platform && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()));
+  if (key.seconds === undefined) return sorted(dam.filter((d) => runsOn(d, imported.platform) && (() => { const k = nameKey(d.name); return !!k && sameShape(key, k); })()));
   const ofLength = dam.filter((d) => { const k = nameKey(d.name); return !!k && k.concept === key.concept && k.month === key.month && lensOf(d, k).includes(key.seconds as number); });
-  const here = ofLength.filter((d) => d.platform === imported.platform);
+  const here = ofLength.filter((d) => runsOn(d, imported.platform));
   return sorted(here.length ? here : ofLength);
 }
 
@@ -46,7 +56,7 @@ const shape = (k: NameKey) => (k.seconds !== undefined ? `${k.seconds}s` : `${k.
  * DAM ads that look like this ad without being a clean match: the same concept and month but another size or length, an
  * exact shape that several DAM ads share, or the same concept in another month. Best first.
  */
-export function closeMatches<T extends { name: string; platform: string; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
+export function closeMatches<T extends { name: string; platform: string; alsoOn?: string[] | null; seconds?: number | null; lengths?: number[] | null }>(imported: { name: string; platform: string }, dam: T[], limit = 8): Suggestion<T>[] {
   const key = nameKey(imported.name);
   if (!key) return [];
   const out: (Suggestion<T> & { score: number })[] = [];
@@ -56,12 +66,12 @@ export function closeMatches<T extends { name: string; platform: string; seconds
     const lens = lensOf(d, k);
     // A report row named by length is a video: a picture that happens to share its concept is never a candidate.
     if (key.seconds !== undefined && !lens.length) continue;
-    const samePlatform = d.platform === imported.platform;
+    const samePlatform = runsOn(d, imported.platform);
     const what = `${lens.length ? `${lens.join("/")}s ` : ""}${k.width ? `${k.width}x${k.height}` : ""}`.trim();
     if (k.month === key.month) {
       const lenOk = key.seconds === undefined || lens.includes(key.seconds);
       const exact = key.seconds !== undefined ? lenOk : sameShape(key, k);
-      out.push({ ad: d, score: (samePlatform ? 20 : 10) + (exact ? 5 : 0), reason: `${samePlatform ? "Same platform" : `On ${d.platform}`}, same concept and month. ${what}${key.seconds !== undefined ? (lenOk ? ": the length matches" : `: ${key.seconds}s isn't one of its lengths`) : exact ? ": same size" : `, not ${shape(key)}`}` });
+      out.push({ ad: d, score: (samePlatform ? 20 : 10) + (exact ? 5 : 0), reason: `${samePlatform ? "Same platform" : `On ${d.platform}`}, same concept and month. ${what}${key.seconds !== undefined ? (lenOk ? ": the duration matches" : `: ${key.seconds}s isn't one of its durations`) : exact ? ": same dimensions" : `, not ${shape(key)}`}` });
     } else if (samePlatform) {
       out.push({ ad: d, score: 1, reason: `Same concept on this platform, but ${k.month.slice(0, 2)}/${k.month.slice(2)} instead of ${key.month.slice(0, 2)}/${key.month.slice(2)}` });
     }

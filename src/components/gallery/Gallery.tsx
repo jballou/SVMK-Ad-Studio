@@ -3,6 +3,9 @@
 import { creativeName } from "@/lib/ads/names";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import type { DateRange } from "@/components/ui/DateRangeFilter";
+import type { Quarter } from "@/lib/analytics/range";
 import { Banknote, Eye, Form, Funnel, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, ThumbsUp } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
@@ -25,7 +28,7 @@ function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
   const sizes = resizes + 1;
   const line = [
     { Icon: Banknote, label: "Spend", value: stat?.spend === undefined ? "—" : fmtMoney(stat.spend) },
-    { Icon: ImageUpscale, label: resizes === 1 ? "1 other size of this ad" : `${resizes} other sizes of this ad`, value: `${sizes} ${sizes === 1 ? "size" : "sizes"}` },
+    { Icon: ImageUpscale, label: resizes === 1 ? "1 other set of dimensions for this ad" : `${resizes} other sets of dimensions for this ad`, value: `${sizes} ${sizes === 1 ? "dimension" : "dimensions"}` },
     { Icon: Eye, label: "Impressions", value: stat ? `${fmtCompact(stat.impressions)} impr.` : "—" },
   ];
   return (
@@ -39,12 +42,12 @@ function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
         <div>
           <dt className="flex items-center gap-2 text-xs uppercase text-brand-neutral-650"><MousePointerClick aria-hidden className="size-4" />CTR</dt>
           <dd className="m-0 text-2xl font-semibold tabular-nums text-brand-neutral-900">{fmtPct(stat?.ctr)}</dd>
-          <dd className="m-0 text-xs text-brand-neutral-650">{cpc === undefined ? "No clicks yet" : `${fmtMoney(cpc, 2)} per click`}</dd>
+          {cpc !== undefined && <dd className="m-0 text-xs text-brand-neutral-650">{fmtMoney(cpc, 2)} per click</dd>}
         </div>
         <div>
           <dt className="flex items-center gap-2 text-xs uppercase text-brand-neutral-650"><Form aria-hidden className="size-4" />Conversions</dt>
           <dd className="m-0 text-2xl font-semibold tabular-nums text-brand-neutral-900">{stat?.conversions === undefined ? "—" : fmtCompact(stat.conversions)}</dd>
-          <dd className="m-0 text-xs text-brand-neutral-650">{cpa === undefined ? "No conversions yet" : `${fmtMoney(cpa)} each`}</dd>
+          {cpa !== undefined && <dd className="m-0 text-xs text-brand-neutral-650">{fmtMoney(cpa)} each</dd>}
         </div>
       </dl>
     </div>
@@ -81,13 +84,23 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 
 const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";
 
-export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = [], initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; /** Names of ads that are boosted posts, not paid creative. */ boosted?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
+export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = [], range = null, quarters = [], initialFilters = {} }: { /** The date range the numbers cover (from the URL), or none for all time. */ range?: DateRange | null; /** Quick buttons for recent quarters. */ quarters?: Quarter[]; /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; /** Names of ads that are boosted posts, not paid creative. */ boosted?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>(initialFilters.layout === "gallery" || initialFilters.layout === "list" ? initialFilters.layout : "grid");
   const [limit, setLimit] = useState(PAGE);
-  const filters = useAdFilters(ads, stats, initialFilters, () => setLimit(PAGE), { layout: view === "grid" ? "" : view });
+  const filters = useAdFilters(ads, stats, initialFilters, () => setLimit(PAGE), { layout: view === "grid" ? "" : view, from: range?.from ?? "", to: range?.to ?? "" });
   const href = (name: string) => adPath({ kind: "gallery" }, name, filters.qs);
-  const { shown, clear } = filters;
+  const { clear } = filters;
+  // With a date range, only ads that ran in it are listed.
+  const shown = useMemo(() => (range ? filters.shown.filter((a) => stats[a.name]) : filters.shown), [filters.shown, range, stats]);
+  const router = useRouter();
+  const pathname = usePathname();
+  const setRange = (r: DateRange | null) => {
+    const p = new URLSearchParams(filters.qs);
+    p.delete("from"); p.delete("to");
+    if (r) { p.set("from", r.from); p.set("to", r.to); }
+    router.replace(`${pathname}${p.size ? `?${p}` : ""}`, { scroll: false });
+  };
 
   const resizes = useMemo(() => {
     const sizes = new Map<string, Set<string>>();
@@ -109,7 +122,7 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
           ))}
         </div>
       </div>
-      <AdFilterBar ads={ads} filters={filters} />
+      <AdFilterBar ads={ads} filters={filters} range={quarters.length ? { value: range, quarters, onChange: setRange } : undefined} />
 
       <div className="flex min-h-9 flex-wrap items-center gap-4">
         <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length} of {ads.length} ads</p>
@@ -122,7 +135,8 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((ad) => (
             <li key={ad.id} className={`group relative flex flex-col gap-4 p-4 ${card()}`}>
-              <div className="relative flex h-56 items-center justify-center rounded-loose bg-brand-neutral-100 p-4">
+              <div className="group/well relative z-10 flex h-56 items-center justify-center rounded-loose bg-brand-neutral-100 p-4">
+                <Link href={href(ad.name)} aria-hidden tabIndex={-1} className="absolute inset-0 rounded-loose" />
                 <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={href(ad.name)} height={192} zoomable anchored /></div>
               </div>
               <div className="min-w-0 space-y-2">

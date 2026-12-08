@@ -62,8 +62,8 @@ function SizeFields({ size, onChange }: { size: string; onChange: (size: string)
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 5);
   return (
     <fieldset className={row}>
-      <legend className="sr-only">Size in pixels</legend>
-      <span aria-hidden className={`${labelBox} text-sm font-medium text-ink`}>Size<span className="text-xs font-normal text-muted">Pixels</span></span>
+      <legend className="sr-only">Dimensions in pixels</legend>
+      <span aria-hidden className={`${labelBox} text-sm font-medium text-ink`}>Dimensions<span className="text-xs font-normal text-muted">Pixels</span></span>
       <div className="grid max-w-sm grid-cols-2 items-start gap-4">
         {([["W", "Width", wId, w, (v: string) => join(digits(v), h)], ["H", "Height", hId, h, (v: string) => join(w, digits(v))]] as const).map(([abbr, name, id, value, set]) => (
           <label key={id} htmlFor={id} className="relative flex h-10">
@@ -264,7 +264,7 @@ export function AssetForm({ campaigns, tags = [] }: { campaigns: ComboOption[]; 
       </Section>
 
       <Section title="Files">
-        <p className="text-sm text-muted">Drop the files here and they upload to the right Drive folder when you add them. Or paste Drive links, one entry per size{carousel ? ", with a link for each slide" : ""}.</p>
+        <p className="text-sm text-muted">Drop the files here and they upload to the right Drive folder when you add them. Or paste Drive links, one entry per set of dimensions{carousel ? ", with a link for each slide" : ""}.</p>
         <div
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); void addLocal([...e.dataTransfer.files]); }}

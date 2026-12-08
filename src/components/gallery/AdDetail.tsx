@@ -173,7 +173,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
       {ad.tags.damMissing && (
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
           <ImageOff aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
-          <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
+          <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and dimensions or duration. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
           <CanEdit><MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>
         </div>
       )}
@@ -186,7 +186,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
           )}
           <Card title="Preview" description="The creative inside the platform UI. Platform text comes from the copy deck."><PreviewSwitcher ad={previewAd} /></Card>
           {siblings.length > 0 && (
-            <Card title={`Other sizes of ${ad.conceptKey}`} description="Same concept, other platforms and sizes">
+            <Card title={`Other dimensions of ${ad.conceptKey}`} description="Same concept, other platforms and dimensions">
               <ul className="flex flex-wrap items-end gap-4">
                 {siblings.map((s) => (
                   <li key={s.id} className="w-24"><Link href={adPath(origin, s.name, qs)} className="block space-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
