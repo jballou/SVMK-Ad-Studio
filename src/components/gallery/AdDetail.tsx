@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Calendar, ChartNoAxesColumn, ChevronLeft, TriangleAlert, CircleCheck, CircleX } from "lucide-react";
+import { Calendar, ChevronLeft, CircleCheck, CircleX, ImageOff, TrendingDown } from "lucide-react";
 import { AdArt } from "@/components/ads/AdArt";
 import { BandChip, NoDataChip, PlatformBadge, StatusChip, TooEarlyChip } from "@/components/ads/badges";
 import { LineChart } from "@/components/charts/LineChart";
@@ -164,7 +164,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
 
       {dataMissing && (
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
-          <ChartNoAxesColumn aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
+          <TrendingDown aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">Data missing.</strong> Other {platformLabel(ad.platform)} ads have performance numbers, but none are linked to this one. Its numbers may be filed under a different name in the report: use Link data to pick the report ad that is this ad.</p>
           <CanEdit><LinkData adName={ad.name} /></CanEdit>
         </div>
@@ -172,7 +172,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
 
       {ad.tags.damMissing && (
         <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
-          <TriangleAlert aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
+          <ImageOff aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and size or length. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
           <CanEdit><MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>
         </div>

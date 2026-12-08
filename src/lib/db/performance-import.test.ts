@@ -8,7 +8,7 @@ import type { Db } from "@/db";
 import type { MetricRow, SourceAd } from "@/lib/metrics/csv";
 import { runPerformanceImport } from "./performance-import";
 import { deleteImportData, listImports, previewImportDelete } from "./import-log";
-import { adFromDriveFile, listQueue, unmatchedForAd, listUnmatched, matchUnmatched, countUnmatched } from "./unmatched";
+import { adFromDriveFile, listQueue, unmatchedForAd, listUnmatched, matchUnmatched, countUnmatched, dismissUnmatched, restoreUnmatched, listIgnored } from "./unmatched";
 import { createBatch, getDailyMetrics, listAds } from "./repo";
 
 vi.mock("server-only", () => ({}));
@@ -224,6 +224,19 @@ describe("Meta reports", () => {
 });
 
 describe("the unmatched queue", () => {
+  it("dismissing keeps the line under Ignored, and restoring puts it back in the queue", async () => {
+    const name = "NoShapeEither";
+    await runPerformanceImport(db, { platform: "youtube", asOf: iso(0), ads: [{ key: name, name, impressions: 500 }], rows: [{ adName: name, day: "2026-03-02", spend: 2, impressions: 500, clicks: 1, conversions: 0 }] });
+    const before = await countUnmatched(db);
+    const mine = (await listUnmatched(db)).items.find((i) => i.name === name)!;
+    await dismissUnmatched(db, mine.id);
+    expect(await countUnmatched(db)).toBe(before - 1);
+    expect((await listUnmatched(db)).items.some((i) => i.name === name)).toBe(false);
+    expect((await listIgnored(db)).some((i) => i.type === "report" && i.name === name)).toBe(true);
+    await restoreUnmatched(db, mine.id);
+    expect(await countUnmatched(db)).toBe(before);
+    expect((await listIgnored(db)).some((i) => i.name === name)).toBe(false);
+  });
   it("keeps ads it can't place with their numbers, and a hand match brings the numbers in and clears the queue", async () => {
     const name = "LI_In-Feed_NoSizeHere_Design_Static";
     const res = await runPerformanceImport(db, { platform: "linkedin", rows: [row(name, "q1", "2026-11-02", 700), row(name, "q1", "2026-11-03", 300)], ads: [src({ key: "q1", name, externalId: "q1", impressions: 1000 })], batchId: "unmatched-1", fileName: "x.csv" });

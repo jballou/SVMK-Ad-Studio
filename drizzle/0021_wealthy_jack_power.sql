@@ -1,0 +1,1 @@
+ALTER TABLE "unmatched_ads" ADD COLUMN "dismissed_at" timestamp;

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChartNoAxesColumn, LoaderCircle, X } from "lucide-react";
+import { TrendingDown, LoaderCircle, X } from "lucide-react";
 import { matchUnmatchedAction, unmatchedForAdAction } from "@/app/actions";
 import { refreshUnmatched } from "@/components/shell/unmatched";
 import { fmtCompact, fmtMoney } from "@/lib/format";
@@ -41,7 +41,7 @@ export function LinkData({ adName }: { adName: string }) {
 
   return (
     <>
-      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0"><ChartNoAxesColumn aria-hidden className="size-4" />Link data</button>
+      <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0"><TrendingDown aria-hidden className="size-4" />Link data</button>
       <dialog ref={dialog} aria-labelledby={`link-data-${adName}`} className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
         <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
           <h2 id={`link-data-${adName}`} className="text-base font-semibold">Link performance data</h2>

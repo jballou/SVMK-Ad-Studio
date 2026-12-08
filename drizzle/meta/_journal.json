@@ -148,6 +148,13 @@
       "when": 1796675981740,
       "tag": "0020_concerned_starjammers",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796689039956,
+      "tag": "0021_wealthy_jack_power",
+      "breakpoints": true
     }
   ]
 }

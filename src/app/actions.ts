@@ -14,7 +14,7 @@ import { removeAsset } from "@/lib/assets/ingest";
 import { hasErrors, qaComposition } from "@/lib/composition/qa";
 import type { Design } from "@/lib/composition/types";
 import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-import";
-import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive, matchUnmatchedToDriveLink, unmatchedForAd } from "@/lib/db/unmatched";
+import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive, matchUnmatchedToDriveLink, restoreDeletedAd, restoreUnmatched, unmatchedForAd } from "@/lib/db/unmatched";
 import { parseCampaignIndex } from "@/lib/import/dam";
 import { damSuggestions, detectFileTypes, linkAdToDriveFile, setAdCampaign, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
 import { cookies } from "next/headers";
@@ -508,6 +508,21 @@ export async function matchUnmatchedToDriveLinkAction(id: unknown, link: unknown
 export async function unmatchedForAdAction(adName: unknown) {
   await guard("contributor", "Looked for missing data");
   return unmatchedForAd(await getDb(), z.string().min(1).parse(adName));
+}
+
+/** Puts a dismissed report ad back in the queue. */
+export async function restoreUnmatchedAction(id: unknown): Promise<void> {
+  await guard("contributor", "Restored a dismissed ad");
+  await restoreUnmatched(await getDb(), z.number().int().parse(id));
+  revalidatePath("/", "layout");
+}
+
+/** Brings a deleted ad back. */
+export async function restoreDeletedAdAction(name: unknown): Promise<{ ok: boolean }> {
+  await guard("contributor", "Restored a deleted ad", typeof name === "string" ? name : undefined);
+  await restoreDeletedAd(await getDb(), z.string().min(1).parse(name));
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Removes an ad from the unmatched queue without importing its numbers. */

@@ -211,6 +211,8 @@ export const unmatchedAds = pgTable(
     batchId: text("batch_id"),
     fileName: text("file_name"),
     rows: jsonb("rows").$type<Record<string, unknown>[]>().default([]).notNull(),
+    /** Set when someone dismisses it from the queue; it stays here (listed under Ignored) until restored or the file is uploaded again. */
+    dismissedAt: timestamp("dismissed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [uniqueIndex("unmatched_ads_key").on(t.platform, t.externalKey, t.kind, t.period)],

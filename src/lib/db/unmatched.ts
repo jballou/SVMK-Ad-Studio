@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { driveIdOf } from "@/lib/ads/media";
@@ -16,14 +16,14 @@ const damMissingWhere = and(notDeleted, sql`${t.ads.tags}->>'damMissing' = 'true
 
 /** What needs attention: report ads Ad Studio couldn't place, and ads made from a report that have no DAM entry (the badge in the sidebar). */
 export async function countUnmatched(db: Db): Promise<number> {
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.unmatchedAds);
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(t.unmatchedAds).where(isNull(t.unmatchedAds.dismissedAt));
   const [d] = await db.select({ n: sql<number>`count(*)::int` }).from(t.ads).where(damMissingWhere);
   return (r?.n ?? 0) + (d?.n ?? 0);
 }
 
 /** The queue, heaviest first, each with Ad Studio ads on its platform that could be it. */
 export async function listUnmatched(db: Db): Promise<{ items: UnmatchedAd[]; adsByPlatform: Record<string, string[]> }> {
-  const rows = await db.select().from(t.unmatchedAds).orderBy(sql`${t.unmatchedAds.impressions} desc`, t.unmatchedAds.id);
+  const rows = await db.select().from(t.unmatchedAds).where(isNull(t.unmatchedAds.dismissedAt)).orderBy(sql`${t.unmatchedAds.impressions} desc`, t.unmatchedAds.id);
   const ads = await db.select({ name: t.ads.name, platform: t.ads.platform }).from(t.ads).where(notDeleted);
   const adsByPlatform: Record<string, string[]> = {};
   for (const a of ads) (adsByPlatform[a.platform] ??= []).push(a.name);
@@ -32,7 +32,25 @@ export async function listUnmatched(db: Db): Promise<{ items: UnmatchedAd[]; ads
   return { items, adsByPlatform: Object.fromEntries(Object.entries(adsByPlatform).filter(([p]) => items.some((i) => i.platform === p))) };
 }
 
-export const dismissUnmatched = (db: Db, id: number) => db.delete(t.unmatchedAds).where(eq(t.unmatchedAds.id, id));
+/** Takes a report ad out of the queue without importing it. It is kept (see listIgnored), so it can be put back. */
+export const dismissUnmatched = (db: Db, id: number) => db.update(t.unmatchedAds).set({ dismissedAt: new Date() }).where(eq(t.unmatchedAds.id, id));
+export const restoreUnmatched = (db: Db, id: number) => db.update(t.unmatchedAds).set({ dismissedAt: null }).where(eq(t.unmatchedAds.id, id));
+
+export interface IgnoredItem { type: "report" | "deleted"; /** unmatched_ads id for a report line; the ad's name for a deleted ad. */ key: string; name: string; platform: string; at: string | null; by?: string; impressions?: number; spend?: number }
+
+/** Everything set aside by hand: report lines dismissed from the queue, and ads deleted in Ad Studio. Newest first. */
+export async function listIgnored(db: Db): Promise<IgnoredItem[]> {
+  const dismissed = await db.select({ id: t.unmatchedAds.id, name: t.unmatchedAds.name, platform: t.unmatchedAds.platform, at: t.unmatchedAds.dismissedAt, impressions: t.unmatchedAds.impressions, spend: t.unmatchedAds.spend }).from(t.unmatchedAds).where(isNotNull(t.unmatchedAds.dismissedAt));
+  const deleted = await db.select({ name: t.ads.name, platform: t.ads.platform, tags: t.ads.tags }).from(t.ads).where(sql`${t.ads.tags}->>'deleted' = 'true'`);
+  const items: IgnoredItem[] = [
+    ...dismissed.map((d) => ({ type: "report" as const, key: String(d.id), name: d.name, platform: d.platform, at: d.at?.toISOString() ?? null, impressions: d.impressions, spend: d.spend })),
+    ...deleted.map((d) => ({ type: "deleted" as const, key: d.name, name: d.name, platform: d.platform, at: typeof d.tags?.deletedAt === "string" ? d.tags.deletedAt : null, by: typeof d.tags?.deletedBy === "string" ? d.tags.deletedBy : undefined })),
+  ];
+  return items.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+}
+
+/** Brings a deleted ad back into the gallery and reports. (A "Deleted" Status in the DAM sheet is left as it is.) */
+export const restoreDeletedAd = (db: Db, name: string) => db.update(t.ads).set({ tags: sql`${t.ads.tags} - 'deleted' - 'deletedAt' - 'deletedBy'` }).where(eq(t.ads.name, name));
 
 /** Matches an unplaced ad to an Ad Studio ad by hand: saves the link (so later files match it too) and brings in its stored numbers. */
 export async function matchUnmatched(db: Db, id: number, adName: string): Promise<{ ok: true; days: number } | { ok: false; error: string }> {
@@ -128,7 +146,7 @@ export async function unmatchedForAd(db: Db, adName: string): Promise<UnmatchedC
   const [ad] = await db.select({ platform: t.ads.platform, conceptKey: t.concepts.conceptKey }).from(t.ads).innerJoin(t.creatives, eq(t.ads.creativeId, t.creatives.id)).innerJoin(t.concepts, eq(t.creatives.conceptId, t.concepts.id)).where(eq(t.ads.name, adName));
   if (!ad) return [];
   const key = ad.conceptKey.toLowerCase();
-  const rows = await db.select().from(t.unmatchedAds).where(eq(t.unmatchedAds.platform, ad.platform)).orderBy(sql`${t.unmatchedAds.impressions} desc`);
+  const rows = await db.select().from(t.unmatchedAds).where(and(eq(t.unmatchedAds.platform, ad.platform), isNull(t.unmatchedAds.dismissedAt))).orderBy(sql`${t.unmatchedAds.impressions} desc`);
   const choices = rows.map((u) => ({ id: u.id, name: u.name, impressions: u.impressions, spend: u.spend, days: u.rows.length, period: u.period, kind: u.kind, likely: conceptWords(u.name.replace(/^(FB|IG|RD|LI)_/i, "")).some((w) => key.includes(w.toLowerCase())) }));
   return [...choices.filter((c) => c.likely), ...choices.filter((c) => !c.likely)].slice(0, 60);
 }

@@ -431,7 +431,7 @@ export async function runPerformanceImport(db: Db, input: ImportInput): Promise<
         const all = (prev && prev.batchId === batch ? [...prev.rows, ...mine] : mine) as unknown as MetricRow[];
         queue.push({ platform, externalKey: s.key, name: s.name, kind, period, reason: skippedBy.get(s.name)!.reason, impressions: Math.round(all.reduce((a, r) => a + r.impressions, 0)), spend: all.reduce((a, r) => a + r.spend, 0), asOf, batchId: batch, fileName: input.fileName ?? null, rows: all as unknown as Record<string, unknown>[] });
       }
-      for (const part of chunk(queue, 100)) await tx.insert(t.unmatchedAds).values(part).onConflictDoUpdate({ target: [t.unmatchedAds.platform, t.unmatchedAds.externalKey, t.unmatchedAds.kind, t.unmatchedAds.period], set: { name: sql`excluded.name`, reason: sql`excluded.reason`, impressions: sql`excluded.impressions`, spend: sql`excluded.spend`, asOf: sql`excluded.as_of`, batchId: sql`excluded.batch_id`, fileName: sql`excluded.file_name`, rows: sql`excluded.rows`, createdAt: sql`now()` } });
+      for (const part of chunk(queue, 100)) await tx.insert(t.unmatchedAds).values(part).onConflictDoUpdate({ target: [t.unmatchedAds.platform, t.unmatchedAds.externalKey, t.unmatchedAds.kind, t.unmatchedAds.period], set: { name: sql`excluded.name`, reason: sql`excluded.reason`, impressions: sql`excluded.impressions`, spend: sql`excluded.spend`, asOf: sql`excluded.as_of`, batchId: sql`excluded.batch_id`, fileName: sql`excluded.file_name`, rows: sql`excluded.rows`, dismissedAt: sql`null`, createdAt: sql`now()` } });
     }
     // The import log: one line per file, added to as each chunk of it arrives.
     await tx.insert(t.importLog).values({

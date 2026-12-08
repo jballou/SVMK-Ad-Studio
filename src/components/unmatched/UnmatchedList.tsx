@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChartNoAxesColumn, Check, LoaderCircle, Search, TriangleAlert, X } from "lucide-react";
-import { dismissUnmatchedAction, driveFilesForUnmatchedAction, matchUnmatchedAction, matchUnmatchedToDriveAction, matchUnmatchedToDriveLinkAction } from "@/app/actions";
+import { Check, ImageOff, LoaderCircle, Search, TrendingDown, Undo2, X } from "lucide-react";
+import { dismissUnmatchedAction, driveFilesForUnmatchedAction, matchUnmatchedAction, restoreUnmatchedAction, matchUnmatchedToDriveAction, matchUnmatchedToDriveLinkAction } from "@/app/actions";
 import { DriveIcon } from "@/components/ads/DriveIcon";
 import { PlatformLogo } from "@/components/ads/PlatformLogo";
 import { selectCls } from "@/components/gallery/AdFilters";
@@ -26,7 +26,7 @@ function plain(reason: string): string {
 
 const control = "h-8 min-w-0 rounded-tight border border-control bg-card px-4 text-sm placeholder:text-muted";
 
-function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
+function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; onDismissed: (i: UnmatchedAd) => void }) {
   const router = useRouter();
   const canEdit = useCanEdit();
   const [pending, start] = useTransition();
@@ -61,7 +61,7 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
           {item.kind === "performance" && <div><dt className="text-xs text-muted">Spend</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtMoney(item.spend)}</dd></div>}
           <div><dt className="text-xs text-muted">{item.period === "daily" ? "Days" : "Periods"}</dt><dd className="text-sm font-semibold tabular-nums text-ink">{item.days}</dd></div>
         </dl>
-        {canEdit && <button type="button" disabled={pending} onClick={() => run(async () => { await dismissUnmatchedAction(item.id); return { ok: true }; })} aria-label={`Dismiss ${item.name}`} title="Dismiss. Its numbers stay out; uploading the file again brings it back." className="btn btn-ghost btn-icon shrink-0 text-muted"><X className="size-4" aria-hidden /></button>}
+        {canEdit && <button type="button" disabled={pending} onClick={() => { onDismissed(item); run(async () => { await dismissUnmatchedAction(item.id); return { ok: true }; }); }} aria-label={`Dismiss ${item.name}`} title="Dismiss. Its numbers stay out. Undo it right after, or find it under Settings → Ignored ads." className="btn btn-ghost btn-icon shrink-0 text-muted"><X className="size-4" aria-hidden /></button>}
       </div>
 
       {canEdit && (
@@ -129,7 +129,7 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
   );
 }
 
-const FLAGS = { asset: { Icon: TriangleAlert, label: "Missing asset" }, data: { Icon: ChartNoAxesColumn, label: "Missing data" } } as const;
+const FLAGS = { asset: { Icon: ImageOff, label: "Missing asset" }, data: { Icon: TrendingDown, label: "Missing data" } } as const;
 
 /** Which kind of problem a card is about. */
 function Flag({ type }: { type: "asset" | "data" }) {
@@ -164,6 +164,10 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
   const [type, setType] = useState<"" | "data" | "asset">(initial.type === "data" || initial.type === "asset" ? initial.type : "");
   const [platform, setPlatform] = useState(initial.platform ?? "");
   const [limit, setLimit] = useState(PAGE);
+  const router = useRouter();
+  const [undo, setUndo] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 10_000); return () => clearTimeout(t); }, [undo]);
+  const restore = async () => { if (!undo) return; const { id } = undo; setUndo(null); await restoreUnmatchedAction(id); refreshUnmatched(); router.refresh(); };
   // The view is kept in the URL, like the galleries, so reloads and bookmarks return to it.
   const qs = useMemo(() => { const p = new URLSearchParams(); if (q) p.set("q", q); if (type) p.set("type", type); if (platform) p.set("platform", platform); return p.toString(); }, [q, type, platform]);
   useEffect(() => {
@@ -188,7 +192,7 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
           <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Ad name or campaign" className={`${selectCls} w-64 pl-8`} /></span>
         </label>
         <div className={label}>Show
-          <div role="group" aria-label="Show" className="seg mt-0 flex w-fit">
+          <div role="group" aria-label="Show" className="seg mt-0 flex w-fit !h-9">
             {TYPES.map(([v, l]) => <button key={v} type="button" aria-pressed={type === v} onClick={() => reset(() => setType(v))} className="seg-item">{l} {counts[v]}</button>)}
           </div>
         </div>
@@ -198,10 +202,16 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
       <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length.toLocaleString("en-US")} of {items.length.toLocaleString("en-US")} ads{impressions > 0 ? ` · ${fmtCompact(impressions)} impressions not counted yet` : ""}</p>
       {shown.length === 0 ? <EmptyState title={items.length ? "No ads match" : "Nothing to match"} body={items.length ? "Try removing a filter or a different search." : "Ads that Ad Studio can't place, or that are missing a DAM entry or their numbers, show up here."} /> : (
         <ul className="space-y-4">
-          {shown.slice(0, limit).map((i) => i.type === "report" ? <Item key={`r${i.id}`} item={i} ads={adsByPlatform[i.platform] ?? []} /> : <AdIssueItem key={`${i.type}${i.id}`} item={i} type={i.type} campaigns={campaigns} />)}
+          {shown.slice(0, limit).map((i) => i.type === "report" ? <Item key={`r${i.id}`} item={i} ads={adsByPlatform[i.platform] ?? []} onDismissed={(u) => setUndo({ id: u.id, name: u.name })} /> : <AdIssueItem key={`${i.type}${i.id}`} item={i} type={i.type} campaigns={campaigns} />)}
         </ul>
       )}
       {shown.length > limit && <div className="flex justify-center"><button type="button" onClick={() => setLimit((n) => n + PAGE)} className="btn btn-md btn-secondary">Show {Math.min(PAGE, shown.length - limit)} more</button></div>}
+      {undo && (
+        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-48px)] -translate-x-1/2 items-center gap-4 rounded-loose bg-ink px-4 py-2 text-sm text-white shadow-lg">
+          <span className="min-w-0 truncate">Dismissed {undo.name}</span>
+          <button type="button" onClick={restore} className="inline-flex shrink-0 items-center gap-2 font-semibold underline underline-offset-4"><Undo2 aria-hidden className="size-4" />Undo</button>
+        </div>
+      )}
       {!canEdit && items.length > 0 && <p className="text-xs text-muted">Matching needs an editor or admin role.</p>}
     </div>
   );

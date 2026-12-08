@@ -30,9 +30,9 @@ function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
   ];
   return (
     <div className="space-y-4">
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-0 text-xs text-brand-neutral-750">
+      <ul className="pointer-events-none flex flex-wrap items-center gap-x-4 gap-y-0 text-xs text-brand-neutral-750">
         {line.map(({ Icon, label, value }) => (
-          <li key={label}><Tip label={label}><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 text-brand-neutral-650" /><span className="tabular-nums"><span className="sr-only">{label}: </span>{value}</span></span></Tip></li>
+          <li key={label} className="pointer-events-auto relative z-10"><Tip label={label}><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 text-brand-neutral-650" /><span className="tabular-nums"><span className="sr-only">{label}: </span>{value}</span></span></Tip></li>
         ))}
       </ul>
       <dl className="grid grid-cols-2 gap-4">
@@ -121,19 +121,19 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
       {view === "grid" && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((ad) => (
-            <li key={ad.id} className={`group flex flex-col gap-4 p-4 ${card()}`}>
-              <div className="relative flex h-56 items-center justify-center p-4">
+            <li key={ad.id} className={`group relative flex flex-col gap-4 p-4 ${card()}`}>
+              <div className="relative flex h-56 items-center justify-center rounded-loose bg-brand-neutral-100 p-4">
                 <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={href(ad.name)} height={192} zoomable anchored /></div>
               </div>
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2">
-                  <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold hover:underline" title={ad.name}>{creativeName(ad)}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
+                  <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold after:absolute after:inset-0 after:z-0 after:rounded-loose after:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500" title={ad.name}>{creativeName(ad)}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
                   <span className="ml-auto inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-brand-neutral-750">{boostedSet.has(ad.name) && <Tip label="Boosted post"><ThumbsUp aria-label="Boosted post" className="size-4 text-brand-neutral-650" /></Tip>}<FormatIcon ad={ad} />{formatKind(ad)}</span>
                 </div>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ratioOf(ad.width, ad.height)} ({ad.width}×{ad.height})</span>{ad.tags.funnel && <><span aria-hidden>·</span><Tip label="Funnel stage"><span className="inline-flex items-center gap-2"><Funnel aria-hidden className="size-4" /><span className="sr-only">Funnel stage: </span>{ad.tags.funnel}</span></Tip></>}</p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
-              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><span className="relative z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
             </li>
           ))}
         </ul>

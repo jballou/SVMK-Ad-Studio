@@ -13,6 +13,8 @@ import { getPeriodMetrics, periodEnd } from "@/lib/db/periods";
 import { daysBetween, freshness, lastUploadByPlatform, listImports } from "@/lib/db/import-log";
 import { platformLabel } from "@/lib/specs/platforms";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
+import { IgnoredAds } from "@/components/settings/IgnoredAds";
+import { listIgnored } from "@/lib/db/unmatched";
 import { RecentUploads } from "@/components/settings/RecentUploads";
 import { Reload } from "@/components/gallery/FindPictures";
 import { listDams } from "@/lib/dams/repo";
@@ -69,6 +71,7 @@ async function Content({ flag }: { flag?: string }) {
   await connection();
   const ws = await loadWorkspace();
   const db = ws.db ?? (await getDb());
+  const ignored = await listIgnored(db);
   const [index, plans, pages, siteCover, video, person, imports, uploadedAt, periodPoints] = await Promise.all([listCampaignIndex(db), listCampaignPlans(db), listLandingPages(db), lpSiteCoverage(db), getVideoLibrary(db), oauthConfigured() ? getDriveConnection() : null, listImports(db), lastUploadByPlatform(db), getPeriodMetrics(db)]);
   const ads = ws.ads.filter((a) => !a.isSample);
   const withPicture = ads.filter((a) => a.imageUrl).length;
@@ -171,6 +174,8 @@ async function Content({ flag }: { flag?: string }) {
         <VideoFolder saved={video?.folderId ? `https://drive.google.com/drive/folders/${video.folderId}` : ""} />
         {video && <p className="mt-4 text-xs text-muted">{fmtInt(video.files.length)} videos in {video.folderName}{video.syncedAt ? `, last read ${fmtDate(video.syncedAt.slice(0, 10), { month: "short", day: "numeric" })}` : ""}. Subfolders are included, three levels deep.</p>}
       </Card>
+
+      <Card title="Ignored ads" description="Report lines dismissed from Unmatched ads, and ads deleted in Ad Studio. Restore one to bring it back."><IgnoredAds items={ignored} /></Card>
 
       <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} icon={connected ? LinkInterlocked : LinkBroken} chevron={false}>{connected ? "Connected" : "Not connected"}</Chip>}>
         <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
