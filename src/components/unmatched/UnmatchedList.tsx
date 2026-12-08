@@ -49,14 +49,14 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
 
   return (
     <li className="card overflow-hidden">
-      <div className="flex flex-wrap items-start gap-4 p-4">
+      <div className="flex flex-wrap items-start gap-4 p-4 sm:flex-nowrap">
         <span className="grid size-8 shrink-0 place-items-center rounded-tight bg-n-150" title={platformLabel(item.platform)}><PlatformLogo platform={item.platform} /></span>
         <div className="min-w-0 flex-1 basis-80">
           <Flag type="asset" />
-          <p className="break-words text-sm font-semibold text-ink" title={item.fileName ? `From ${item.fileName}` : undefined}>{item.name}</p>
-          <p className="mt-0 text-xs text-muted">{plain(item.reason)}</p>
+          <p className="mt-2 break-words text-sm font-semibold text-ink" title={item.fileName ? `From ${item.fileName}` : undefined}>{item.name}</p>
+          <p className="mt-2 text-sm text-muted">{plain(item.reason)}</p>
         </div>
-        <dl className="flex shrink-0 items-start gap-6 text-right">
+        <dl className="flex shrink-0 items-start gap-6 border-l border-line pl-6 text-right max-sm:hidden">
           {item.kind === "performance" && <div><dt className="text-xs text-muted">Impressions</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtCompact(item.impressions)}</dd></div>}
           {item.kind === "performance" && <div><dt className="text-xs text-muted">Spend</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtMoney(item.spend)}</dd></div>}
           <div><dt className="text-xs text-muted">{item.period === "daily" ? "Days" : "Periods"}</dt><dd className="text-sm font-semibold tabular-nums text-ink">{item.days}</dd></div>
@@ -66,9 +66,12 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
 
       {canEdit && (
         <div className="space-y-4 border-t border-line bg-n-50 p-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="text-sm font-medium text-ink">Fix it by matching to</p>
           <div role="group" aria-label="Match with" className="seg">
             <button type="button" aria-pressed={mode === "ad"} onClick={() => setMode("ad")} className="seg-item">Ad Studio ad</button>
             <button type="button" aria-pressed={mode === "drive"} onClick={() => setMode("drive")} className="seg-item"><DriveIcon className="size-4" /> Google Drive</button>
+          </div>
           </div>
 
           {mode === "ad" ? (
@@ -85,7 +88,7 @@ function Item({ item, ads }: { item: UnmatchedAd; ads: string[] }) {
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor={`pick-${item.id}`}>Search Ad Studio ads</label>
-                <input id={`pick-${item.id}`} list={listId} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Or search all Ad Studio ads…" className={`${control} w-96 max-w-full`} />
+                <input id={`pick-${item.id}`} list={listId} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Search all Ad Studio ads…" className={`${control} w-96 max-w-full flex-1`} />
                 <button type="button" disabled={pending || !known} onClick={() => matchAd(pick)} className="btn btn-sm btn-primary">{pending && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />} Match</button>
               </div>
             </div>
@@ -131,19 +134,19 @@ const FLAGS = { asset: { Icon: TriangleAlert, label: "Missing asset" }, data: { 
 /** Which kind of problem a card is about. */
 function Flag({ type }: { type: "asset" | "data" }) {
   const { Icon, label } = FLAGS[type];
-  return <span className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-brand-orange-600"><Icon aria-hidden className="size-3.5" />{label}</span>;
+  return <span className="inline-flex h-6 items-center gap-2 rounded-round bg-brand-orange-100 px-2 text-xs font-medium text-brand-orange-1000"><Icon aria-hidden className="size-3.5" />{label}</span>;
 }
 
 /** An ad that is in Ad Studio but has a gap: no DAM entry (missing asset) or no numbers (missing data). */
 function AdIssueItem({ item, type, campaigns }: { item: AdIssue; type: "dam" | "nodata"; campaigns: string[] }) {
   const asset = type === "dam";
   return (
-    <li className="card flex flex-wrap items-start gap-4 p-4">
+    <li className="card flex flex-wrap items-center gap-4 p-4 sm:flex-nowrap">
       <span className="grid size-8 shrink-0 place-items-center rounded-tight bg-n-150" title={platformLabel(item.platform)}><PlatformLogo platform={item.platform} /></span>
       <div className="min-w-0 flex-1 basis-80">
         <Flag type={asset ? "asset" : "data"} />
-        <p className="break-all text-sm font-semibold text-ink"><Link href={`/gallery/${encodeURIComponent(item.name)}`} className="hover:underline">{item.name}</Link></p>
-        <p className="mt-0 text-xs text-muted">{asset ? `Made from an uploaded report; no DAM ad matches its name.${item.review ? " Some DAM ads look close." : ""}` : `No performance numbers, while other ${platformLabel(item.platform)} ads have some. They may be filed under another name in the report.`}{item.campaign ? ` · ${item.campaign}` : ""}</p>
+        <p className="mt-2 break-all text-sm font-semibold text-ink"><Link href={`/gallery/${encodeURIComponent(item.name)}`} className="hover:underline">{item.name}</Link></p>
+        <p className="mt-2 text-sm text-muted">{asset ? `Made from an uploaded report; no DAM ad matches its name.${item.review ? " Some DAM ads look close." : ""}` : `No performance numbers, while other ${platformLabel(item.platform)} ads have some. They may be filed under another name in the report.`}{item.campaign ? ` · ${item.campaign}` : ""}</p>
       </div>
       <div className="shrink-0">{asset ? <MapToDam adName={item.name} review={false} campaigns={campaigns} campaign={item.campaign ?? ""} /> : <LinkData adName={item.name} />}</div>
     </li>
@@ -185,7 +188,7 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
           <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Ad name or campaign" className={`${selectCls} w-64 pl-8`} /></span>
         </label>
         <div className={label}>Show
-          <div role="group" aria-label="Show" className="seg mt-0 block w-fit">
+          <div role="group" aria-label="Show" className="seg mt-0 flex w-fit">
             {TYPES.map(([v, l]) => <button key={v} type="button" aria-pressed={type === v} onClick={() => reset(() => setType(v))} className="seg-item">{l} {counts[v]}</button>)}
           </div>
         </div>

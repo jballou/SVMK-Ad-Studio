@@ -177,11 +177,11 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
           <CanEdit><MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>
         </div>
       )}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           {(playable || slideCount > 1) && (
             <Card title={playable ? (kind === "Audio" || playable.kind === "audio" ? "Audio" : "Video") : "Carousel"} description={playable ? `Play the finished ${kind === "Audio" || playable.kind === "audio" ? "audio" : "video"}.` : `Step through all ${slideCount} slides.`}>
-              <div className="flex justify-center rounded-loose bg-brand-neutral-100 p-4"><AdVisual ad={ad} max={420} /></div>
+              <div className="flex justify-center rounded-loose bg-brand-neutral-100 p-4 [&>*]:max-w-full"><AdVisual ad={ad} max={630} /></div>
             </Card>
           )}
           <Card title="Preview" description="The creative inside the platform UI. Platform text comes from the copy deck."><PreviewSwitcher ad={previewAd} /></Card>

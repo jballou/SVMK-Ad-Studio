@@ -3,7 +3,7 @@
 import { creativeName } from "@/lib/ads/names";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { Banknote, Eye, Form, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3 } from "lucide-react";
+import { Banknote, Eye, Form, Funnel, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, ThumbsUp } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
 import { AdArt } from "@/components/ads/AdArt";
@@ -52,6 +52,15 @@ function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
 }
 
 const PAGE = 48;
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** `1200×1200` as `1:1`: the exact ratio, or the nearest common one when the size is a few pixels off. */
+function ratioOf(w: number, h: number): string {
+  const common: [number, number][] = [[1, 1], [4, 5], [5, 4], [4, 3], [3, 4], [16, 9], [9, 16], [2, 3], [3, 2], [191, 100], [1, 4], [4, 1]];
+  const near = common.find(([a, b]) => Math.abs(w / h - a / b) < 0.02);
+  if (near) return near[0] === 191 ? "1.91:1" : `${near[0]}:${near[1]}`;
+  const g = gcd(w, h);
+  return w / g > 30 || h / g > 30 ? `${(w / h).toFixed(2)}:1` : `${w / g}:${h / g}`;
+}
 /** `2026-08-14` as `Aug '26`. */
 const shortMonth = (iso: string) => `${fmtDate(iso, { month: "short" })} '${iso.slice(2, 4)}`;
 function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
@@ -72,7 +81,7 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
 
 const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";
 
-export function Gallery({ tabs, initial, stats, dataPlatforms = [], initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
+export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = [], initialFilters = {} }: { /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; /** Names of ads that are boosted posts, not paid creative. */ boosted?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
   const [view, setView] = useState<ViewMode>(initialFilters.layout === "gallery" || initialFilters.layout === "list" ? initialFilters.layout : "grid");
   const [limit, setLimit] = useState(PAGE);
@@ -86,6 +95,7 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], initialFilte
     return (a: AdRecord) => Math.max(0, (sizes.get(`${a.conceptKey}|${a.platform}`)?.size ?? 1) - 1);
   }, [ads]);
 
+  const boostedSet = useMemo(() => new Set(boosted), [boosted]);
   const visible = shown.slice(0, limit);
   const dataGap = (a: AdRecord) => !stats[a.name] && a.status !== "draft" && dataPlatforms.includes(a.platform);
 
@@ -118,9 +128,9 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], initialFilte
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2">
                   <Link href={href(ad.name)} className="min-w-32 flex-1 truncate text-base font-semibold hover:underline" title={ad.name}>{creativeName(ad)}{ad.launchedAt && <span className="ml-2 text-sm font-normal text-brand-neutral-650">({shortMonth(ad.launchedAt)})</span>}</Link>
-                  <span className="inline-flex shrink-0 items-center gap-2 rounded-round bg-brand-neutral-100 px-4 py-0 text-xs font-semibold text-brand-neutral-750"><FormatIcon ad={ad} />{formatKind(ad)}</span>
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-brand-neutral-750">{boostedSet.has(ad.name) && <Tip label="Boosted post"><ThumbsUp aria-label="Boosted post" className="size-4 text-brand-neutral-650" /></Tip>}<FormatIcon ad={ad} />{formatKind(ad)}</span>
                 </div>
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ad.width}×{ad.height}</span></p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ratioOf(ad.width, ad.height)} ({ad.width}×{ad.height})</span>{ad.tags.funnel && <><span aria-hidden>·</span><Tip label="Funnel stage"><span className="inline-flex items-center gap-2"><Funnel aria-hidden className="size-4" /><span className="sr-only">Funnel stage: </span>{ad.tags.funnel}</span></Tip></>}</p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
               <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>

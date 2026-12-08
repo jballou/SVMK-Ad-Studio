@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { PlacementPreview } from "@/components/ads/PlacementPreview";
 import type { AdRecord } from "@/lib/ads/types";
 import { slideList } from "@/lib/ads/media";
 import { checkFit } from "@/lib/specs/fit";
+import { Tip } from "@/components/ui/tip";
 import { allPlacements } from "@/lib/specs/platforms";
 
 /** Shows the creative in its platform UI; Meta creatives can be previewed in every Meta placement they fit. */
@@ -19,6 +20,8 @@ export function PreviewSwitcher({ ad }: { ad: Pick<AdRecord, "art" | "copy" | "w
   const shown = slides.length ? { ...ad, imageUrl: slides[i].src } : ad;
   const current = allPlacements().find((p) => p.key === placement);
   const fit = current ? checkFit(ad.width, ad.height, current) : { status: "ok" as const };
+  const introMax = current?.copyLimits?.find((l) => l.field === "intro")?.max;
+  const over = introMax && ad.platform === "linkedin" ? (ad.copy?.intro?.length ?? 0) - introMax : 0;
   return (
     <div className="space-y-4">
       {options.length > 1 && (
@@ -28,7 +31,14 @@ export function PreviewSwitcher({ ad }: { ad: Pick<AdRecord, "art" | "copy" | "w
           ))}
         </div>
       )}
-      <div className="flex justify-center rounded-loose bg-brand-neutral-100 p-4">
+      <div className="relative flex justify-center rounded-loose bg-brand-neutral-100 p-4">
+        {over > 0 && (
+          <span className="absolute right-2 top-2 z-10">
+            <Tip label={`${over} characters over LinkedIn's ${introMax}-character intro limit. The red part is cut off in the feed.`} className="[&>span:last-child]:!left-auto [&>span:last-child]:right-0 [&>span:last-child]:!translate-x-0 [&>span:last-child]:whitespace-normal [&>span:last-child]:w-64">
+              <span role="img" aria-label={`Intro is ${over} characters over the ${introMax}-character limit`} tabIndex={0} className="flex size-8 items-center justify-center rounded-round bg-white text-brand-orange-600 shadow-sm"><TriangleAlert aria-hidden className="size-4" /></span>
+            </Tip>
+          </span>
+        )}
         <PlacementPreview ad={shown} placement={placement} />
       </div>
       {slides.length > 1 && (

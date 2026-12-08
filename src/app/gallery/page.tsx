@@ -8,6 +8,7 @@ import { rates, totalsByAd } from "@/lib/analytics/aggregate";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getPeriodMetrics, periodTotalsByAd } from "@/lib/db/periods";
 import { getDb } from "@/db";
+import { boostedAdNames } from "@/lib/db/boosted";
 import { groupByCampaign, listCampaignIndex } from "@/lib/db/dam";
 import { CampaignGallery } from "@/components/gallery/CampaignGallery";
 import { EmptyState } from "@/components/ui/primitives";
@@ -47,7 +48,8 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const periodPoints = await getPeriodMetrics(ws.db ?? (await getDb()));
   const dataPlatforms = [...new Set([...ws.daily.map((d) => ws.adsByName.get(d.adName)?.platform), ...periodPoints.map((p) => p.platform)].filter((p): p is string => !!p))];
   for (const [name, t] of Object.entries(periodTotalsByAd(periodPoints))) if (!stats[name]) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
-  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
+  const boosted = await boostedAdNames(ws.db ?? (await getDb()));
+  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} boosted={boosted} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
 export default function GalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
