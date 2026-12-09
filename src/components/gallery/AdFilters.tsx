@@ -1,5 +1,6 @@
 "use client";
 
+import { MultiSelect } from "@/components/ui/multi-select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronsDown, ChevronsUp, Search, X } from "lucide-react";
 import { MEDIA, mediaOf } from "@/components/ads/badges";
@@ -78,7 +79,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
         </div>
         <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} grid-cols-2 items-end gap-4 sm:grid-cols-4`}>
           {range && <div className="col-span-full"><DateRangeFilter value={range.value} quarters={range.quarters} onChange={range.onChange} /></div>}
-          <label className={label}>Platform<select value={f.platform} onChange={(e) => set({ platform: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => [a.platform]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}</select></label>
+          <div className={label}>Platform<MultiSelect label="Platform" value={f.platform} onChange={(v) => set({ platform: v })} options={distinct(ads, (a) => [a.platform]).map((p) => ({ value: p, label: PLATFORM_LABEL[p] ?? p }))} /></div>
           {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={sel}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
           <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
           <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>

@@ -4,6 +4,7 @@ export interface AdFilters {
   q?: string;
   topic?: string;
   type?: string;
+  /** One platform, or several joined by commas. */
   platform?: string;
   status?: AdStatus;
   persona?: string;
@@ -17,7 +18,7 @@ export function filterAds(ads: AdRecord[], f: AdFilters): AdRecord[] {
       (!q || a.name.toLowerCase().includes(q) || a.conceptKey.toLowerCase().includes(q) || !!a.content?.keywords.toLowerCase().includes(q) || !!a.content?.topic.toLowerCase().includes(q)) &&
       (!f.topic || a.content?.topic === f.topic) &&
       (!f.type || a.content?.type === f.type) &&
-      (!f.platform || a.platform === f.platform) &&
+      (!f.platform || f.platform.split(",").includes(a.platform)) &&
       (!f.status || a.status === f.status) &&
       (!f.persona || a.tags.persona.includes(f.persona)) &&
       (!f.funnel || a.tags.funnel === f.funnel),
