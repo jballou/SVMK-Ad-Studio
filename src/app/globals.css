@@ -266,6 +266,9 @@ textarea:focus-visible,
 @media (prefers-reduced-motion: reduce) { .pill-move { transition: none; } }
 
 /* Stat tiles: bars grow, the arc draws itself. Each is a from-only keyframe, so the resting state is the real value. */
+@keyframes chart-pulse { 0% { transform: scale(0.6); opacity: 0.35; } 100% { transform: scale(2); opacity: 0; } }
+.chart-pulse { transform-box: fill-box; transform-origin: center; animation: chart-pulse 2s var(--motion-ease, ease-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; opacity: 0.18; } }
 @keyframes grow-x { from { transform: scaleX(0); } }
 @keyframes grow-y { from { transform: scaleY(0); } }
 @keyframes arc-fill { from { stroke-dasharray: 0 100; } }

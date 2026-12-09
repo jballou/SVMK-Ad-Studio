@@ -64,7 +64,7 @@ export function LineChart({ series, unit = "int", label, height = H, area = fals
   return (
     <figure className="m-0">
       <div ref={box} className="relative">
-        <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-labelledby={id} className="block touch-none select-none" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-labelledby={id} className="block touch-none select-none cursor-crosshair" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           <title id={id}>{label}</title>
           {ticks.map((t) => (
             <g key={t}>
@@ -81,6 +81,18 @@ export function LineChart({ series, unit = "int", label, height = H, area = fals
               <g key={s.name}>
                 {area && pts.length > 1 && <polygon points={`${pts[0].split(",")[0]},${y(0)} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${y(0)}`} fill={s.color} opacity={0.1} />}
                 <polyline points={pts.join(" ")} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                {/* Few points: a line alone draws nothing (or reads as empty), so mark each one. A lone point gets a stem to the axis, a pulsing ring and its value. */}
+                {s.points.length <= 14 && s.points.map((p) => {
+                  const cx = x(xIndex.get(p.x)!), cy = y(p.y), lone = s.points.length === 1;
+                  return (
+                    <g key={p.x}>
+                      {lone && <line x1={cx} x2={cx} y1={cy} y2={y(0)} stroke={s.color} strokeWidth={2} strokeLinecap="round" opacity={0.35} />}
+                      {lone && <circle cx={cx} cy={cy} r={8} fill={s.color} className="chart-pulse" />}
+                      <circle cx={cx} cy={cy} r={lone ? 5 : 3.5} fill={s.color} stroke="#fff" strokeWidth={2} />
+                      {lone && hover === null && <text x={cx} y={cy - 16} textAnchor="middle" fontSize={FONT + 2} fontWeight={600} fill="#2b2a28">{format(p.y)}</text>}
+                    </g>
+                  );
+                })}
               </g>
             );
           })}
