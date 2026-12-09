@@ -27,7 +27,7 @@ export function StatusControl({ name, status }: { name: string; status: AdStatus
     <div className="flex flex-wrap items-center gap-2">
       <label className="text-xs text-brand-neutral-650">
         <span className="sr-only">Set status</span>
-        <select value={status} disabled={pending} onChange={(e) => set(e.target.value as AdStatus)} className="h-8.5 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm capitalize">
+        <select value={status} disabled={pending} onChange={(e) => set(e.target.value as AdStatus)} className="field field-sm !w-auto capitalize">
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </label>
@@ -84,7 +84,7 @@ export function TagEditor({ name, tags, taxonomy }: { name: string; tags: Tags; 
               {addable.length > 0 && (
                 <label className="inline-flex items-center">
                   <span className="sr-only">Add {g.label}</span>
-                  <select value="" onChange={(e) => e.target.value && save({ ...current, [g.key]: [...values, e.target.value] })} className="h-7 rounded-round border border-dashed border-brand-neutral-300 bg-white px-2 text-xs text-brand-neutral-750">
+                  <select value="" onChange={(e) => e.target.value && save({ ...current, [g.key]: [...values, e.target.value] })} className="field field-sm !w-auto !rounded-round border-dashed text-brand-neutral-750">
                     <option value="">+ Add</option>
                     {addable.map((o) => <option key={o} value={o}>{o}</option>)}
                   </select>
@@ -96,12 +96,12 @@ export function TagEditor({ name, tags, taxonomy }: { name: string; tags: Tags; 
       })}
       <div className="grid grid-cols-2 gap-4">
         <label className="text-xs font-medium text-brand-neutral-650">Funnel stage
-          <select value={current.funnel ?? ""} onChange={(e) => save({ ...current, funnel: e.target.value || undefined })} className="mt-0 h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm">
+          <select value={current.funnel ?? ""} onChange={(e) => save({ ...current, funnel: e.target.value || undefined })} className="field mt-0">
             <option value="">None</option>{taxonomy.funnels.map((f) => <option key={f}>{f}</option>)}
           </select>
         </label>
         <label className="text-xs font-medium text-brand-neutral-650">Offer
-          <select value={current.offer ?? ""} onChange={(e) => save({ ...current, offer: e.target.value || undefined })} className="mt-0 h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm">
+          <select value={current.offer ?? ""} onChange={(e) => save({ ...current, offer: e.target.value || undefined })} className="field mt-0">
             <option value="">None</option>{taxonomy.offers.map((f) => <option key={f}>{f}</option>)}
           </select>
         </label>

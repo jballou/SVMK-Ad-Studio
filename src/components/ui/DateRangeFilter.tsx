@@ -30,10 +30,10 @@ export function DateRangeFilter({ value, quarters, onChange, label = "Date range
         {custom && (
           <span className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="range-from">From</label>
-            <input id="range-from" type="date" value={draft.from} max={draft.to || undefined} onChange={(e) => edit({ from: e.target.value })} className={`${selectCls} w-40`} />
+            <input id="range-from" type="date" value={draft.from} max={draft.to || undefined} onChange={(e) => edit({ from: e.target.value })} className={`${selectCls} !w-40`} />
             <span aria-hidden className="text-sm text-muted">to</span>
             <label className="sr-only" htmlFor="range-to">To</label>
-            <input id="range-to" type="date" value={draft.to} min={draft.from || undefined} onChange={(e) => edit({ to: e.target.value })} className={`${selectCls} w-40`} />
+            <input id="range-to" type="date" value={draft.to} min={draft.from || undefined} onChange={(e) => edit({ to: e.target.value })} className={`${selectCls} !w-40`} />
           </span>
         )}
       </div>

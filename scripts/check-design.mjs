@@ -15,6 +15,9 @@ const COLOR_WORDS = /^(ink|muted|brand|brand-dark|brand-soft|brand-fill|n-\d+|wh
 const RADIUS = /(?<![\w-])rounded(?:-(?:t|r|b|l|tl|tr|bl|br|s|e))?(?:-(none|xs|sm|md|lg|xl|2xl|3xl|4xl|full))?(?![\w-])/g;
 
 const bad = [];
+// Consistency rules (heights, outlines, surfaces). They only warn until the screens are migrated; run with --strict to fail on them.
+const STRICT = process.argv.includes("--strict");
+const warn = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -30,6 +33,11 @@ function check(file) {
       const n = Number(v);
       if (n !== 0 && n % 2 !== 0) bad.push(`${file}:${i + 1}  ${m[0]}  (${n * 4}px is not a multiple of 8)`);
     }
+    if (!/mockups/.test(file)) {
+      if (/\bh-(8|9|10|12)\b/.test(line) && (/<(input|select|textarea|button)\b/.test(line) || (/rounded-tight/.test(line) && /\bborder\b/.test(line)))) warn.push(`${file}:${i + 1}  raw control height (use .field, .field-sm, .btn-sm/md or .chip)`);
+      if (/border-brand-neutral-(150|250|300)\b/.test(line)) warn.push(`${file}:${i + 1}  off-token outline (use border-line for dividers, border-control for controls)`);
+      if (/\bbg-white\b/.test(line) && !/<(input|select|textarea|button)\b|\bbtn\b|\bfield\b|\bchip\b|seg|sr-only/.test(line)) warn.push(`${file}:${i + 1}  bg-white on a surface (use .card, .well, or .field)`);
+    }
     for (const m of line.matchAll(RADIUS)) bad.push(`${file}:${i + 1}  ${m[0]}  (use rounded-tight, rounded-round or rounded-loose)`);
     for (const m of line.matchAll(TEXT)) {
       const v = m[1];
@@ -40,5 +48,9 @@ function check(file) {
   });
 }
 for (const r of ROOTS) walk(r);
+if (warn.length) {
+  const out = `${warn.length} consistency warning(s):\n` + warn.join("\n");
+  if (STRICT) bad.push(...warn); else console.warn(process.argv.includes("--list") ? out : `${warn.length} consistency warning(s) (run npm run check:design -- --list to see them).`);
+}
 if (bad.length) { console.error(`${bad.length} design guardrail problem(s):\n` + bad.join("\n")); process.exit(1); }
 console.log("Design check passed: spacing is on the 8px grid and type uses the scale.");

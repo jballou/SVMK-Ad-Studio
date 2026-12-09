@@ -65,7 +65,9 @@
   transition: background-color var(--motion-dur) var(--motion-ease), border-color var(--motion-dur) var(--motion-ease), transform var(--motion-dur) var(--motion-ease);
 }
 
-/* The gray picture well inside gallery and detail cards recesses a step further. */
+/* Wells recess a step further than their tile. */
+:root[data-skin="tile"] .well { background-color: var(--tile-well); }
+/* Legacy: the gray picture well inside gallery and detail cards. */
 :root[data-skin="tile"] .group\/well { background-color: var(--tile-well); }
 
 /* Sidebar: rows fade their hover wash in and out; the selected row is Neutral 50 (drawn by the sliding highlight). */

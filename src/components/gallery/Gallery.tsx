@@ -81,7 +81,7 @@ function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
   return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} placeholder={placeholderFor(ad)} /></div>;
 }
 
-const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";
+const card = () => "card transition-colors hover:border-brand-green-500";
 
 export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = [], range = null, quarters = [], initialFilters = {} }: { /** The date range the numbers cover (from the URL), or none for all time. */ range?: DateRange | null; /** Quick buttons for recent quarters. */ quarters?: Quarter[]; /** The page's All ads / By campaign switch, shown on the left of the same row as the Grid / Gallery / List switch. */ tabs?: ReactNode; initial: AdRecord[]; stats: Record<string, AdStat>; /** Platforms that have performance numbers, so an ad without any on one of them is flagged. */ dataPlatforms?: string[]; /** Names of ads that are boosted posts, not paid creative. */ boosted?: string[]; initialFilters?: Partial<AdFilterState> & { layout?: string } }) {
   const ads = initial;
@@ -134,8 +134,8 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((ad) => (
             <li key={ad.id} className={`group relative flex flex-col gap-4 p-4 ${card()}`}>
-              <div className="group/well relative z-10 flex h-56 items-center justify-center rounded-loose bg-brand-neutral-100 p-4">
-                <Link href={href(ad.name)} aria-hidden tabIndex={-1} className="absolute inset-0 rounded-loose" />
+              <div className="group/well relative z-10 flex h-56 items-center justify-center well p-4">
+                <Link href={href(ad.name)} aria-hidden tabIndex={-1} className="absolute inset-0 rounded-tight" />
                 <div className="flex h-full w-full items-center justify-center"><AdVisual ad={ad} href={href(ad.name)} height={192} zoomable anchored /></div>
               </div>
               <div className="min-w-0 space-y-2">
@@ -146,7 +146,7 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs text-brand-neutral-650"><PlatformBadge platform={ad.platform} /><span aria-hidden>·</span><span className="tabular-nums">{ratioOf(ad.width, ad.height)} ({ad.width}×{ad.height})</span>{ad.tags.funnel && <><span aria-hidden>·</span><Tip label="Funnel stage"><span className="inline-flex items-center gap-2"><Funnel aria-hidden className="size-4" /><span className="sr-only">Funnel stage: </span>{ad.tags.funnel}</span></Tip></>}</p>
               </div>
               <Metrics stat={stats[ad.name]} resizes={resizes(ad)} />
-              <div className="mt-auto flex items-center justify-between gap-2 border-t border-brand-neutral-150 pt-4"><StatusChip status={ad.status} /><span className="relative z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-4"><StatusChip status={ad.status} /><span className="relative z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2"><DataMissing show={dataGap(ad)} /><DamMissing ad={ad} /></span></div>
             </li>
           ))}
         </ul>
@@ -172,7 +172,7 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
       )}
 
       {view === "list" && (
-        <div className="overflow-x-auto rounded-loose border border-brand-neutral-200 bg-white">
+        <div className="overflow-x-auto card">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">Ads</caption>
             <thead className="border-b border-brand-neutral-200 text-xs text-brand-neutral-650">
