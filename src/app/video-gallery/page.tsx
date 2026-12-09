@@ -59,7 +59,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   }
   return (
     <div className="space-y-8">
-      <VideoAds ads={ads} stats={stats} initial={{ q: params.q, platform: params.platform, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort }} />
+      <VideoAds ads={ads} stats={stats} initial={{ q: params.q, platform: params.platform, status: params.status, persona: params.persona, funnel: params.funnel, geo: params.geo, data: params.data, sort: params.sort }} />
       {lib && (
         <section aria-labelledby="video-other">
           <h2 id="video-other" className="mb-4 text-sm font-medium">Other video <span className="font-normal text-muted">· {lib.files.length} from {lib.folderName}</span></h2>

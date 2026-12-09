@@ -658,7 +658,7 @@ export async function detectFileTypesAction() {
   await guard("contributor", "Detect file types");
   try {
     const { fileMimeTypes } = await import("@/lib/import/drive");
-    const res = await detectFileTypes(await getDb(), fileMimeTypes);
+    const res = await detectFileTypes(await getDb(), fileMimeTypes, 200);
     if (res.checked) revalidatePath("/", "layout");
     return { ok: true as const, ...res };
   } catch {

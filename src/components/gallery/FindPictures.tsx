@@ -3,7 +3,8 @@ import { useCanEdit } from "@/components/auth/me";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 import { detectFileTypesAction, findDrivePicturesAction, indexAdTextAction, syncDamSheetAction } from "@/app/actions";
 
 /** Re-reads the DAM sheet (ads, file links, Campaign Index), then looks in Drive for any creative still without a picture. Safe to repeat. */
@@ -27,6 +28,7 @@ function ReloadInner() {
         setState({ working: true, text: "Checking each linked file's type in Drive…" });
         const r = await detectFileTypesAction();
         if (!r.ok || !r.checked || !r.remaining) break;
+        setState({ working: true, text: `Checking each linked file's type in Drive (${r.remaining} to go)…` });
       }
       let failed = 0;
       for (let i = 0; i < 600 && failed < 3; i += 1) {
@@ -44,7 +46,7 @@ function ReloadInner() {
   return (
     <div className="flex items-center gap-4">
       {state.text && <span className="text-sm text-muted" role="status">{state.text}</span>}
-      <button type="button" onClick={run} disabled={state.working} className="btn btn-sm btn-ghost">{state.working ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />} Reload</button>
+      <button type="button" onClick={run} disabled={state.working} className="btn btn-sm btn-ghost">{state.working ? <LogoLoader height={16} label="" /> : <RefreshCw className="size-3.5" aria-hidden />} Reload</button>
     </div>
   );
 }

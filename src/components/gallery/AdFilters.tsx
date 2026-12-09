@@ -25,10 +25,10 @@ export const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] 
 /** Select and date inputs: the shared 40px field. */
 export const selectCls = "field";
 
-export interface AdFilterState { q: string; /** A content tag topic from the messaging library. */ topic: string; /** A content tag type (Brand/Scale, Product, Feature). */ type: string; platform: string; media: string; status: string; persona: string; funnel: string; /** "with" or "none": ads that do / don't have any performance data. */ data: string; sort: string }
-const EMPTY: AdFilterState = { q: "", topic: "", type: "", platform: "", media: "", status: "", persona: "", funnel: "", data: "", sort: "launched" };
+export interface AdFilterState { q: string; /** A content tag topic from the messaging library. */ topic: string; /** A content tag type (Brand/Scale, Product, Feature). */ type: string; platform: string; media: string; status: string; persona: string; funnel: string; geo: string; /** "with" or "none": ads that do / don't have any performance data. */ data: string; sort: string }
+const EMPTY: AdFilterState = { q: "", topic: "", type: "", platform: "", media: "", status: "", persona: "", funnel: "", geo: "", data: "", sort: "launched" };
 
-const FILTER_KEYS = ["q", "topic", "type", "platform", "media", "status", "persona", "funnel", "data", "sort"] as const;
+const FILTER_KEYS = ["q", "topic", "type", "platform", "media", "status", "persona", "funnel", "geo", "data", "sort"] as const;
 /** The filters as a query string: only what differs from the defaults, plus any `extra` values (like the layout). */
 export function filtersQuery(f: AdFilterState, extra: Record<string, string> = {}): string {
   const p = new URLSearchParams();
@@ -47,14 +47,14 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
   }, [qs]);
   const set = (patch: Partial<AdFilterState>) => { setF((s) => ({ ...s, ...patch })); if (!("sort" in patch)) onChange?.(); };
   const shown = useMemo(() => {
-    const byMedia = f.media ? ads.filter((a) => mediaOf(a) === f.media) : ads;
+    const byMedia = f.media ? ads.filter((a) => f.media.split(",").includes(mediaOf(a))) : ads;
     const base = f.data === "with" ? byMedia.filter((a) => stats[a.name]) : f.data === "none" ? byMedia.filter((a) => !stats[a.name]) : byMedia;
-    const filtered = filterAds(base, { q: f.q, topic: f.topic || undefined, type: f.type || undefined, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined });
+    const filtered = filterAds(base, { q: f.q, topic: f.topic || undefined, type: f.type || undefined, platform: f.platform || undefined, status: (f.status || undefined) as AdStatus | undefined, persona: f.persona || undefined, funnel: f.funnel || undefined, geo: f.geo || undefined });
     if (f.sort === "ctr") return [...filtered].sort((a, b) => (stats[b.name]?.ctr ?? -1) - (stats[a.name]?.ctr ?? -1));
     if (f.sort === "impressions") return [...filtered].sort((a, b) => (stats[b.name]?.impressions ?? -1) - (stats[a.name]?.impressions ?? -1));
     return sortAds(filtered, f.sort as SortKey);
   }, [ads, f, stats]);
-  const active = !!(f.q || f.topic || f.type || f.platform || f.media || f.status || f.persona || f.funnel || f.data);
+  const active = !!(f.q || f.topic || f.type || f.platform || f.media || f.status || f.persona || f.funnel || f.geo || f.data);
   const clear = () => { setF({ ...EMPTY, sort: f.sort }); onChange?.(); };
   return { f, set, shown, active, clear, qs };
 }
@@ -66,6 +66,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
   const sel = `${selectCls} mt-2`;
   const [open, setOpen] = useState(true);
   const topics = useMemo(() => distinct(ads, (a) => (a.content ? [a.content.topic] : [])), [ads]);
+  const geos = useMemo(() => distinct(ads, (a) => a.tags.geo ?? []), [ads]);
   const types = useMemo(() => distinct(ads, (a) => (a.content?.type ? [a.content.type] : [])), [ads]);
   return (
     <div className="sticky top-0 z-30 flex flex-wrap items-start gap-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[calc(100%+32px)] before:bg-gradient-to-b before:from-(--panel-bg) before:from-[calc(100%-32px)] before:to-transparent">
@@ -80,10 +81,11 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
         <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} grid-cols-2 items-end gap-4 sm:grid-cols-4`}>
           {range && <div className="col-span-full"><DateRangeFilter value={range.value} quarters={range.quarters} onChange={range.onChange} /></div>}
           <div className={label}>Platform<MultiSelect label="Platform" value={f.platform} onChange={(v) => set({ platform: v })} options={distinct(ads, (a) => [a.platform]).map((p) => ({ value: p, label: PLATFORM_LABEL[p] ?? p }))} /></div>
-          {showMedia && <label className={label}>Media<select value={f.media} onChange={(e) => set({ media: e.target.value })} className={sel}><option value="">All</option>{MEDIA.map((m) => <option key={m}>{m}</option>)}</select></label>}
+          {showMedia && <div className={label}>Media<MultiSelect label="Media" value={f.media} onChange={(v) => set({ media: v })} options={MEDIA.map((m) => ({ value: m, label: m }))} /></div>}
           <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
           <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
-          <label className={label}>Funnel<select value={f.funnel} onChange={(e) => set({ funnel: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => <option key={p}>{p}</option>)}</select></label>
+          <div className={label}>Funnel<MultiSelect label="Funnel" value={f.funnel} onChange={(v) => set({ funnel: v })} options={distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => ({ value: p, label: p }))} /></div>
+          {geos.length > 0 && <div className={label}>Geo<MultiSelect label="Geo" value={f.geo} onChange={(v) => set({ geo: v })} options={geos.map((g) => ({ value: g, label: g }))} /></div>}
           {topics.length > 0 && <label className={label}>Topic<select value={f.topic} onChange={(e) => set({ topic: e.target.value })} className={sel}><option value="">All</option>{topics.map((p) => <option key={p}>{p}</option>)}</select></label>}
           {types.length > 0 && <label className={label}>Type<select value={f.type} onChange={(e) => set({ type: e.target.value })} className={sel}><option value="">All</option>{types.map((p) => <option key={p}>{p}</option>)}</select></label>}
           <label className={label}>Performance data<select value={f.data} onChange={(e) => set({ data: e.target.value })} className={sel}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></select></label>

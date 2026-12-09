@@ -125,7 +125,7 @@ export async function fileMimeTypes(ids: string[]): Promise<Map<string, string>>
   const c = await client();
   const out = new Map<string, string>();
   const queue = [...new Set(ids)];
-  await Promise.all(Array.from({ length: 8 }, async () => {
+  await Promise.all(Array.from({ length: 16 }, async () => {
     for (let id = queue.pop(); id; id = queue.pop()) {
       try {
         const r = await c.request<{ mimeType?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=mimeType&${COMMON}` });

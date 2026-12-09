@@ -8,7 +8,10 @@ export interface AdFilters {
   platform?: string;
   status?: AdStatus;
   persona?: string;
+  /** One funnel stage, or several joined by commas. */
   funnel?: string;
+  /** One geo, or several joined by commas. */
+  geo?: string;
 }
 
 export function filterAds(ads: AdRecord[], f: AdFilters): AdRecord[] {
@@ -21,7 +24,8 @@ export function filterAds(ads: AdRecord[], f: AdFilters): AdRecord[] {
       (!f.platform || f.platform.split(",").includes(a.platform)) &&
       (!f.status || a.status === f.status) &&
       (!f.persona || a.tags.persona.includes(f.persona)) &&
-      (!f.funnel || a.tags.funnel === f.funnel),
+      (!f.funnel || f.funnel.split(",").includes(a.tags.funnel ?? "")) &&
+      (!f.geo || f.geo.split(",").some((g) => a.tags.geo?.includes(g))),
   );
 }
 

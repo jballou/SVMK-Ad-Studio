@@ -59,7 +59,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     for (const [name, t] of Object.entries(periodTotalsByAd(periodPoints))) if (!stats[name]) stats[name] = { impressions: t.impressions, ctr: rates(t).ctr, spend: t.spend, clicks: t.clicks, conversions: t.conversions };
   }
   const boosted = await boostedAdNames(ws.db ?? (await getDb()));
-  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} boosted={boosted} range={range} quarters={quarters} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, data: params.data, sort: params.sort, layout: params.layout }} /></>;
+  return <><PlatformRegistry platforms={customPlatforms()} overrides={specOverrides()} /><Gallery tabs={<ViewNav view="all" />} initial={ws.ads} stats={stats} dataPlatforms={dataPlatforms} boosted={boosted} range={range} quarters={quarters} initialFilters={{ q: params.q, topic: params.topic, type: params.type, platform: params.platform, media: params.media, status: params.status, persona: params.persona, funnel: params.funnel, geo: params.geo, data: params.data, sort: params.sort, layout: params.layout }} /></>;
 }
 
 export default function GalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
