@@ -11,9 +11,10 @@
    without !important. Controls keep their outlines (WCAG): only cards and panels lose theirs. */
 
 :root[data-skin="tile"] {
-  --tile: #efede9;          /* card fill on the paper panel */
-  --tile-hi: #e8e5e0;       /* hover */
-  --tile-well: #e4e1db;     /* a recessed area inside a tile */
+  --tile: #f7f5f3;          /* card fill: Neutral 100 on the Neutral 50 panel */
+  --tile-hi: #edebe8;       /* hover: Neutral 150 */
+  --tile-well: #edebe8;     /* a recessed area inside a tile */
+  --panel: #fefdfb;         /* Neutral 50: the dominant background */
   --frame-gap: 16px;
   --stagger: 40ms;
 }
@@ -21,7 +22,12 @@
   --tile: #1d2622;
   --tile-hi: #232d28;
   --tile-well: #161d1a;
+  --panel: var(--color-paper);
 }
+
+/* The content panel is Neutral 50, so the page reads bright instead of washed out. */
+:root[data-skin="tile"] .shell,
+:root[data-skin="tile"] .paper { background-color: var(--panel); }
 
 /* Frame: the content panel floats on the shell with a wider margin and no outline. */
 :root[data-skin="tile"] .shell {

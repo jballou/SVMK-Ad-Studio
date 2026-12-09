@@ -159,6 +159,15 @@ html { scrollbar-gutter: stable; }
   .seg-md .seg-item { font-size: 14px; line-height: 24px; }
 
   /* Chip: a filter or option pill. Selected via aria-pressed / aria-selected / data-on. chip-lg is the roomier wizard answer. */
+  /* ---- Underline tabs (UnderlineTabs): a line under the row, one bar under the current tab ---- */
+  .utabs { position: relative; display: flex; align-items: stretch; gap: 32px; max-width: 100%; overflow-x: auto; border-bottom: 1px solid var(--color-line); scrollbar-width: none; }
+  .utabs::-webkit-scrollbar { display: none; }
+  .utabs-item { display: flex; align-items: center; flex-shrink: 0; height: 48px; font-size: 14px; line-height: 24px; font-weight: 500; white-space: nowrap; color: var(--color-muted); transition: color var(--motion-dur) var(--motion-ease); }
+  .utabs-item:hover, .utabs-item[aria-current="page"] { color: var(--color-ink); }
+  .utabs-item[aria-current="page"] { font-weight: 600; }
+  .utabs-label { display: inline-flex; align-items: center; gap: 8px; }
+  .utabs-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: var(--u-w, 0); transform: translateX(var(--u-x, 0)); background: var(--color-brand); border-radius: 2px 2px 0 0; opacity: var(--u-on, 0); pointer-events: none; }
+  .utabs[data-ready] .utabs-bar { transition: transform 320ms var(--motion-ease), width 320ms var(--motion-ease); will-change: transform, width; }
   .chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 1px solid var(--color-control); border-radius: var(--radius-round); background: var(--card); font-size: 14px; line-height: 24px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--motion-dur) var(--motion-ease), border-color var(--motion-dur) var(--motion-ease); }
   .chip:hover { background: var(--color-n-150); }
   .chip[aria-pressed="true"], .chip[aria-selected="true"], .chip[data-on="true"] { border-color: var(--color-brand); background: var(--color-brand-soft); }
@@ -235,7 +244,7 @@ textarea:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .rise { animation: none; }
   /* Motion that only decorates a change of state: the state still changes, it just doesn't travel. */
-  .seg[data-ready]::before { transition: none; }
+  .seg[data-ready]::before, .utabs[data-ready] .utabs-bar { transition: none; }
   .seg-item, .btn, .card-hover { transition: none; }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { UnderlineTabs } from "./underline-tabs";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
@@ -15,20 +15,7 @@ function Tabs({ items, label }: { items: TabItem[]; label: string }) {
 }
 
 function TabList({ items, label, pathname }: { items: TabItem[]; label: string; pathname: string }) {
-  return (
-    <nav aria-label={label} className="mb-6 max-w-full overflow-x-auto pb-0">
-      <ul suppressHydrationWarning className="seg seg-md min-w-max">
-        {items.map((t, i) => {
-          const active = i === 0 ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`);
-          return (
-            <li key={t.href} className="flex">
-              <Link href={t.href} aria-current={active ? "page" : undefined} className="seg-item">{t.label}</Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
+  return <div className="mb-6"><UnderlineTabs items={items} label={label} pathname={pathname} /></div>;
 }
 
 /** Link-based tabs. usePathname is request-time data, so it sits behind Suspense. */
