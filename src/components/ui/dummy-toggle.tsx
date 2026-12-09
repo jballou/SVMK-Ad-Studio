@@ -20,10 +20,10 @@ function DummyToggleInner() {
   return (
     <button
       type="button" role="switch" aria-checked={on} onClick={flip} disabled={pending}
-      className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-round border border-brand-neutral-250 bg-card px-4 py-2 text-sm font-medium text-ink shadow-lg [body:has(#page-footer>*)_&]:bottom-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 disabled:opacity-70"
+      className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-round border border-control bg-card px-4 py-2 text-sm font-medium text-ink shadow-lg [body:has(#page-footer>*)_&]:bottom-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 disabled:opacity-70"
     >
       <span aria-hidden className={`relative h-4 w-8 rounded-round transition-colors ${on ? "bg-brand-green-600" : "bg-brand-neutral-350"}`}>
-        <span className={`absolute top-0 size-4 rounded-round bg-white shadow transition-[left] ${on ? "left-4" : "left-0"}`} />
+        <span className={`absolute top-0 size-4 rounded-round bg-n-50 shadow transition-[left] ${on ? "left-4" : "left-0"}`} />
       </span>
       Dummy data {on ? "on" : "off"}
     </button>

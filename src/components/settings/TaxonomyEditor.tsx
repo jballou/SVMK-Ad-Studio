@@ -49,7 +49,7 @@ export function TaxonomyEditor({ taxonomy }: { taxonomy: Taxonomy }) {
               {tax[g.key].length === 0 && <li className="text-xs text-brand-neutral-650">None yet</li>}
             </ul>
             <div className="flex gap-2">
-              <label className="flex-1"><span className="sr-only">Add to {g.label}</span><input value={draft[g.key] ?? ""} onChange={(e) => setDraft({ ...draft, [g.key]: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(g.key); } }} maxLength={40} placeholder="Add a tag" className="h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm" /></label>
+              <label className="flex-1"><span className="sr-only">Add to {g.label}</span><input value={draft[g.key] ?? ""} onChange={(e) => setDraft({ ...draft, [g.key]: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(g.key); } }} maxLength={40} placeholder="Add a tag" className="field" /></label>
               <Button variant="outline" size="md" onClick={() => add(g.key)}><Plus /> Add</Button>
             </div>
           </Card>

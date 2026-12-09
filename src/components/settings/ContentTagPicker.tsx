@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { keywordList, searchTags, type ContentTag } from "@/lib/content-tags/parse";
 
-const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 
 /**
  * Picks a content tag by searching the messaging library as you type (by number, topic, description or keyword).
@@ -45,7 +45,7 @@ export function ContentTagPicker({ id, value, onChange, tags }: { id?: string; v
         {chosen.description && <p className="mt-2 text-xs text-muted">{chosen.description}</p>}
         {keywordList(chosen).length > 0 && (
           <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">Keywords the ad must use:
-            {keywordList(chosen).map((k) => <span key={k} className="rounded-round bg-white px-2 font-medium text-ink">{k}</span>)}
+            {keywordList(chosen).map((k) => <span key={k} className="rounded-round bg-card px-2 font-medium text-ink">{k}</span>)}
           </p>
         )}
       </div>
@@ -57,7 +57,7 @@ export function ContentTagPicker({ id, value, onChange, tags }: { id?: string; v
       <input id={id} role="combobox" aria-expanded={open} aria-controls={list} aria-autocomplete="list" autoComplete="off" value={query} placeholder="Search by topic, keyword or number" className={control}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); setAt(0); }} onFocus={() => setOpen(true)} onKeyDown={key} />
       {open && (
-        <ul id={list} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-0 max-h-80 overflow-y-auto rounded-tight border border-line bg-white py-2 shadow-lg">
+        <ul id={list} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-0 max-h-80 overflow-y-auto rounded-tight border border-line bg-card py-2 shadow-lg">
           {results.map((t, i) => (
             <li key={t.id} role="option" aria-selected={i === at} onMouseDown={(e) => { e.preventDefault(); pick(t); }} onMouseEnter={() => setAt(i)} className={`cursor-pointer px-4 py-2 text-sm ${i === at ? "bg-n-150" : ""}`}>
               <span className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate text-ink"><b className="tabular-nums">{t.id}</b> · {t.topic}</span><span className="shrink-0 text-xs text-muted">{t.type}</span></span>

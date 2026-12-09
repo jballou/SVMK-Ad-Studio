@@ -12,7 +12,7 @@ import { createAssetsAction, listDriveFolderAction, prepareUploadsAction, previe
 import { extOf, probe, putToDrive } from "@/lib/assets/probe";
 import { OPTIONS, PLATFORM_LABELS, adName, checkFields, checkFile, expandSlides, fileName, hasLength, slideCount, isCarousel, isVideo, joinFormat, splitFormat, type AssetFields, type AssetFile } from "@/lib/assets/naming";
 
-const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 const blank: AssetFields = { ssScs: "", icp: "", geo: "", platform: "", funnel: "", format: "", contentTag: "", creativeName: "", month: "", year: String(new Date().getFullYear()), campaign: "", status: "Live" };
 /** A file row in the form. `blob` / `blobs` are files from this computer that upload to Drive on submit (one per slide for a carousel). */
 type Row = AssetFile & { blob?: File; blobs?: File[] };
@@ -119,7 +119,7 @@ function Choice({ label, value, onChange, options }: { label: string; value: str
     <Field label={label}>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(o)} className={`h-10 rounded-tight border px-4 text-sm ${value === o ? "border-brand bg-brand/10 font-medium text-brand" : "border-line bg-white text-n-700 hover:bg-n-150"}`}>{o}</button>
+          <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(o)} className="chip chip-lg" data-on={value === o}>{o}</button>
         ))}
       </div>
     </Field>

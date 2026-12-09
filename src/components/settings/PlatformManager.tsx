@@ -17,7 +17,7 @@ export interface PlatformRow {
   placements: { label: string; sizes: string; verified: boolean }[];
 }
 
-const field = "h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm";
+const field = "field";
 
 export function PlatformManager({ platforms }: { platforms: PlatformRow[] }) {
   const router = useRouter();
@@ -68,7 +68,7 @@ export function PlatformManager({ platforms }: { platforms: PlatformRow[] }) {
             </div>
           </fieldset>
           <label className="text-xs font-medium text-brand-neutral-650 lg:col-span-2">Placements and sizes
-            <textarea value={placements} onChange={(e) => setPlacements(e.target.value)} required rows={4} placeholder={"One placement per line:\nFeed: 1200x628, 1200x1200\nStory: 1080x1920"} className="mt-0 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 py-2 font-mono text-sm" />
+            <textarea value={placements} onChange={(e) => setPlacements(e.target.value)} required rows={4} placeholder={"One placement per line:\nFeed: 1200x628, 1200x1200\nStory: 1080x1920"} className="field mt-0 font-mono" />
             <span className="mt-0 block font-normal">Name, a colon, then sizes as width x height. With no colon the platform name is used.</span>
           </label>
           <label className="flex items-start gap-2 text-sm lg:col-span-2">

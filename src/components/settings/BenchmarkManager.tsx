@@ -13,7 +13,7 @@ import { fmtDate } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/ui/colors";
 import { platformKeys, type PlatformKey } from "@/lib/specs/platforms";
 
-const field = "h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+const field = "field";
 const unit = (m: string) => (m === "cpc" ? "$" : "%");
 
 export function BenchmarkManager({ rows }: { rows: BenchmarkRow[] }) {

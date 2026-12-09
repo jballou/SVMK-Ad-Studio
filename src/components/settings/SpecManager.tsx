@@ -13,7 +13,7 @@ import type { SpecOverride } from "@/lib/specs/overrides";
 export interface SpecRow { key: string; label: string; sizes: string; copy: string; ratio: string; safe: string; verifiedOn: string | null; sourceHost: string; overridden: boolean }
 export interface SpecPlatformView { key: string; label: string; links: string; rows: SpecRow[] }
 
-const control = "w-full rounded-tight border border-line bg-white px-4 py-2 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 const sizeText = (s: { w: number; h: number }[]) => s.map((x) => `${x.w}×${x.h}`).join(", ");
 const limitText = (l: { field: string; max: number }[]) => l.map((c) => `${c.field} ${c.max}`).join(", ");
 const pct = (n: number) => `${Math.round(n * 100)}%`;

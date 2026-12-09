@@ -21,7 +21,7 @@ export function TemplateGrid({ templates }: { templates: TemplateFile[] }) {
         const last = synced[t.id] ?? t.lastSynced;
         const stale = t.status === "stale" && !synced[t.id];
         return (
-          <li key={t.id} className="flex flex-col gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+          <li key={t.id} className="flex flex-col gap-4 card p-4">
             <div className="flex gap-2">
               {t.concepts.slice(0, 3).map((k) => { const c = conceptByKey(k)!; return <span key={k} className="w-1/3 overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={artFor(c)} copy={c} width={1200} height={1200} showCta={false} /></span>; })}
             </div>

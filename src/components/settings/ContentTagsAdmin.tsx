@@ -8,7 +8,7 @@ import { useCanEdit, useIsAdmin } from "@/components/auth/me";
 import { Card } from "@/components/ui/primitives";
 import { keywordList, searchTags, type ContentTag } from "@/lib/content-tags/parse";
 
-const control = "h-10 rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 
 export function ContentTagsAdmin({ tags, sheetId, syncedAt }: { tags: ContentTag[]; sheetId: string; syncedAt?: string }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function ContentTagsAdmin({ tags, sheetId, syncedAt }: { tags: ContentTag
         {shown.length === 0 ? <p className="p-4 text-sm text-muted">{tags.length ? "No content tags match." : "No content tags yet. Sync from the sheet."}</p> : (
           <div className="max-h-[32rem] overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs text-muted"><tr><th className="px-4 py-2 font-medium">Tag</th><th className="px-4 py-2 font-medium">Topic</th><th className="px-4 py-2 font-medium">Type</th><th className="px-4 py-2 font-medium">Keywords (must use)</th><th className="px-4 py-2 font-medium">Category</th></tr></thead>
+              <thead className="sticky top-0 bg-card text-xs text-muted"><tr><th className="px-4 py-2 font-medium">Tag</th><th className="px-4 py-2 font-medium">Topic</th><th className="px-4 py-2 font-medium">Type</th><th className="px-4 py-2 font-medium">Keywords (must use)</th><th className="px-4 py-2 font-medium">Category</th></tr></thead>
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id} className="border-t border-line align-top">

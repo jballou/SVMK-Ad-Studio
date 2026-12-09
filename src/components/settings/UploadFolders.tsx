@@ -6,7 +6,7 @@ import { saveUploadRootsAction } from "@/app/actions";
 import { useIsAdmin } from "@/components/auth/me";
 import { Card } from "@/components/ui/primitives";
 
-const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 
 /** The Drive folders that Self Serve and SCS uploads are filed under (ICP / platform / funnel folders sit inside). */
 export function UploadFolders({ roots }: { roots: { SS?: string; SCS?: string } }) {

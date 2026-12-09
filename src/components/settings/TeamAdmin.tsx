@@ -7,7 +7,7 @@ import { addUser, setUserRole } from "@/app/settings/team/actions";
 import { useIsAdmin } from "@/components/auth/me";
 import { ChessQueen, ChevronDown, Glasses, HandHelping } from "lucide-react";
 
-const control = "h-10 rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 // Each role has its own colour and icon, so a list of people reads at a glance.
 const LOOK: Record<Role, { icon: typeof Glasses; tone: string }> = {
   admin: { icon: ChessQueen, tone: "bg-brand-green-100 text-brand-green-600" },

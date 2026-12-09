@@ -41,7 +41,7 @@ export function TemplateChecker() {
     <Card title="Check a Figma template" description="Paste a link to the page or section that holds your concept frames. Needs FIGMA_TOKEN on the server (or run npm run figma:check locally).">
       <form onSubmit={run} className="space-y-4">
         <div className="flex gap-2">
-          <label className="flex-1"><span className="sr-only">Figma link</span><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.figma.com/design/…?node-id=…" className="h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></label>
+          <label className="flex-1"><span className="sr-only">Figma link</span><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.figma.com/design/…?node-id=…" className="field" /></label>
           <Button type="submit" disabled={busy || !url.trim()}>{busy ? "Checking…" : "Check"}</Button>
         </div>
         <label className="flex items-center gap-2 text-xs text-brand-neutral-650"><input type="checkbox" checked={legacy} onChange={(e) => setLegacy(e.target.checked)} className="accent-brand-green-600" />Also accept old names like “LI Marketing Ad #1_1200x1200”</label>
@@ -58,7 +58,7 @@ export function TemplateChecker() {
           {report.concepts.map((c) => (
             <details key={c.conceptKey} open={c.sizes.some((s) => s.issues.some((i) => i.severity !== "info")) || c.issues.some((i) => i.severity !== "info")} className="rounded-tight border border-brand-neutral-200">
               <summary className="cursor-pointer px-4 py-2 text-sm font-medium">{c.conceptKey} <span className="font-normal text-brand-neutral-650">· {c.sizes.length} size{c.sizes.length === 1 ? "" : "s"}</span></summary>
-              <div className="space-y-4 border-t border-brand-neutral-150 p-4">
+              <div className="space-y-4 border-t border-line p-4">
                 {c.issues.length > 0 && <ul className="space-y-2">{c.issues.map((i, k) => <Issue key={k} i={i} />)}</ul>}
                 {c.sizes.map((s) => (
                   <div key={s.nodeId}>

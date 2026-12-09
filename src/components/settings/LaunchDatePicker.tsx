@@ -41,16 +41,16 @@ export function LaunchDatePicker({ label, value, onChange }: { label: string; va
     <div ref={root} className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-4">
       <label htmlFor={id} className="flex flex-col justify-center text-sm font-medium text-ink sm:min-h-10">{label}<span className="text-xs font-normal text-muted">Day is optional</span></label>
       <div className="relative min-w-0">
-      <button id={id} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => { if (!open && !value.month) setView({ y: now.getFullYear(), m: now.getMonth() }); setOpen((o) => !o); }} className="flex h-10 w-full items-center justify-between rounded-tight border border-line bg-white px-4 text-left text-sm text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand/30">
+      <button id={id} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => { if (!open && !value.month) setView({ y: now.getFullYear(), m: now.getMonth() }); setOpen((o) => !o); }} className="field flex items-center justify-between text-left">
         <span className={value.month ? "" : "text-n-500"}>{text}</span>
         <Calendar aria-hidden className="size-4 text-n-500" />
       </button>
       {open && (
-        <div role="dialog" aria-label={`${label} calendar`} className="absolute left-0 top-full z-20 mt-0 w-[22rem] max-w-[calc(100vw-2rem)] space-y-4 rounded-loose border border-line bg-white p-4 shadow-lg">
+        <div role="dialog" aria-label={`${label} calendar`} className="absolute left-0 top-full z-20 mt-0 w-[22rem] max-w-[calc(100vw-2rem)] space-y-4 rounded-loose border border-line bg-card p-4 shadow-lg">
           <div className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_2rem] items-center gap-2">
             <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="grid size-8 place-items-center rounded-tight hover:bg-n-150"><ChevronLeft aria-hidden className="size-4" /></button>
-            <select aria-label="Month" value={view.m} onChange={(e) => go(view.y, Number(e.target.value))} className="h-8 w-full min-w-0 rounded-tight border border-line bg-white px-2 text-sm">{MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
-            <select aria-label="Year" value={view.y} onChange={(e) => go(Number(e.target.value), view.m)} className="h-8 w-full min-w-0 rounded-tight border border-line bg-white px-2 text-sm">{YEARS.map((y) => <option key={y}>{y}</option>)}</select>
+            <select aria-label="Month" value={view.m} onChange={(e) => go(view.y, Number(e.target.value))} className="field field-sm min-w-0">{MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
+            <select aria-label="Year" value={view.y} onChange={(e) => go(Number(e.target.value), view.m)} className="field field-sm min-w-0">{YEARS.map((y) => <option key={y}>{y}</option>)}</select>
             <button type="button" onClick={() => shift(1)} aria-label="Next month" className="grid size-8 place-items-center rounded-tight hover:bg-n-150"><ChevronRight aria-hidden className="size-4" /></button>
           </div>
           <div role="grid" aria-label={`${MONTHS[view.m]} ${view.y}`} className="grid grid-cols-7 gap-0 text-center text-sm">

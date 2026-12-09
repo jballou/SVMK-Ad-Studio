@@ -7,7 +7,7 @@ import { addDam, removeDam, setDamTarget } from "@/app/settings/dams/actions";
 import { useIsAdmin } from "@/components/auth/me";
 import { Card } from "@/components/ui/primitives";
 
-const control = "h-10 rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 
 export function DamSources({ dams }: { dams: { id: string; name: string; target: boolean }[] }) {
   const admin = useIsAdmin();
