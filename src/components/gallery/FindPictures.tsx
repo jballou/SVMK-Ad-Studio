@@ -4,7 +4,7 @@ import { useCanEdit } from "@/components/auth/me";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, RefreshCw } from "lucide-react";
-import { detectFileTypesAction, findDrivePicturesAction, syncDamSheetAction } from "@/app/actions";
+import { detectFileTypesAction, findDrivePicturesAction, indexAdTextAction, syncDamSheetAction } from "@/app/actions";
 
 /** Re-reads the DAM sheet (ads, file links, Campaign Index), then looks in Drive for any creative still without a picture. Safe to repeat. */
 function ReloadInner() {
@@ -27,6 +27,13 @@ function ReloadInner() {
         setState({ working: true, text: "Checking each linked file's type in Drive…" });
         const r = await detectFileTypesAction();
         if (!r.ok || !r.checked || !r.remaining) break;
+      }
+      let failed = 0;
+      for (let i = 0; i < 600 && failed < 3; i += 1) {
+        const r = await indexAdTextAction();
+        if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
+        if (!r.ok || !r.remaining) break;
+        setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go)…` });
       }
       setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}.` });
       router.refresh();

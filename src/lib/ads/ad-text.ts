@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, like, not, sql } from "drizzle-orm";
+import { and, eq, isNotNull, like, not, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
 import { generateText } from "ai";
@@ -64,4 +64,14 @@ export async function warmAdText(limit = 20): Promise<number> {
     } catch (e) { console.error("ad text failed", id, e); } finally { inFlight.delete(id); }
   }
   return done;
+}
+
+/** How many ads still have no words read (picture text) or transcript (audio and video). */
+export async function pendingIndex(): Promise<number> {
+  const db = await getDb();
+  const [{ n: pics }] = await db.select({ n: sql<number>`count(distinct ${t.ads.driveFileId})::int` }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), not(like(t.ads.fileMime, "audio/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = ${PREFIX} || ${t.ads.driveFileId})`));
+  const [{ n: speech }] = await db.select({ n: sql<number>`count(distinct ${t.ads.driveFileId})::int` }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), or(like(t.ads.fileMime, "audio/%"), like(t.ads.fileMime, "video/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId})`));
+  return pics + speech;
 }

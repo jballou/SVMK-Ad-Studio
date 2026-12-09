@@ -666,6 +666,21 @@ export async function detectFileTypesAction() {
   }
 }
 
+/** One slice of "read the words in every ad" (picture text, plus audio and video transcripts); the page calls it again until `remaining` is 0. */
+export async function indexAdTextAction() {
+  await guard("contributor", "Index ad text");
+  try {
+    const { warmAdText, pendingIndex } = await import("@/lib/ads/ad-text");
+    const { warmTranscripts } = await import("@/lib/ads/transcript");
+    const [a, b] = await Promise.all([warmAdText(4), warmTranscripts(2)]);
+    const remaining = await pendingIndex();
+    if (a + b) revalidatePath("/", "layout");
+    return { ok: true as const, done: a + b, remaining };
+  } catch {
+    return { ok: false as const, done: 0, remaining: 0 };
+  }
+}
+
 /** One slice of "find the pictures in Drive"; the page calls it again with `nextAfter` until `done`. */
 export async function findDrivePicturesAction(afterId: number) {
   await guard("contributor", "Find drive pictures");
