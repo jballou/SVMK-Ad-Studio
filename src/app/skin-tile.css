@@ -40,6 +40,12 @@
 :root[data-skin="tile"] .shell > header { border-bottom-color: transparent; }
 :root[data-skin="tile"] .paper { background-image: none; }
 
+/* Paper texture: the dot grid stays on the frame (the sidebar and the edges around the panel), not inside the panel. */
+:root[data-skin="tile"] body {
+  background-image: radial-gradient(circle at 1px 1px, var(--paper-dot) 0.5px, transparent 1px);
+  background-size: 16px 16px;
+}
+
 /* Tiles: any rounded-loose card with a solid border (not drop zones, not the frame) becomes a borderless tint. */
 :root[data-skin="tile"] .card,
 :root[data-skin="tile"] .rounded-loose.border:not(.border-dashed, .shell) {

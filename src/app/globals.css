@@ -248,6 +248,15 @@ textarea:focus-visible,
   .seg-item, .btn, .card-hover { transition: none; }
 }
 
+/* Stat tiles: bars grow, the arc draws itself. Each is a from-only keyframe, so the resting state is the real value. */
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes arc-fill { from { stroke-dasharray: 0 100; } }
+.grow-x { transform-origin: left; animation: grow-x 900ms var(--motion-ease) both; }
+.grow-y { transform-origin: bottom; animation: grow-y 600ms var(--motion-ease) both; animation-delay: calc(var(--i, 0) * 16ms); }
+.arc-fill { animation: arc-fill 1100ms var(--motion-ease) both; }
+@media (prefers-reduced-motion: reduce) { .grow-x, .grow-y, .arc-fill { animation: none; } }
+
 /* ---- Light values for the pieces that aren't palette tokens ---- */
 :root { --shell: #ebe8e3; --paper-dot: #e4e2dd; --card: #ffffff; --surface: #fefdfb; --link: #08794a; }
 

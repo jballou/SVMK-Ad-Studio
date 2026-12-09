@@ -29,26 +29,77 @@ import { AmplitudePrompts } from "@/components/landing/AmplitudePrompts";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 import { driveConfigured } from "@/lib/import/drive";
-import { fmtCompact, fmtDate, fmtInt } from "@/lib/format";
+import { fmtDate, fmtInt } from "@/lib/format";
+import { CountUp } from "@/components/ui/count-up";
 
 export const metadata = { title: "Data sources · Ad Studio" };
+
+/** One of the four stat tiles: Neutral 50 on the card, label on top, the number big, a visual along the bottom. */
+function Tile({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-48 flex-col rounded-tight bg-brand-neutral-50 p-4">
+      <dt className="text-xs text-muted">{label}</dt>
+      {children}
+    </div>
+  );
+}
+
+/** A thin track with a bar that grows to `pct`. */
+function Track({ pct, tone = "bg-brand" }: { pct: number; tone?: string }) {
+  return <div role="img" aria-label={`${Math.round(pct)}%`} className="h-2 w-full overflow-hidden rounded-round bg-line"><div className={`grow-x h-full rounded-round ${tone}`} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+}
 
 /** Semicircle: how many of the ads have performance data. Green from 80%, amber from 50%, red below. */
 function Coverage({ have, total }: { have: number; total: number }) {
   const ratio = total ? Math.min(1, have / total) : 0;
   const tone = ratio >= 0.8 ? "ok" : ratio >= 0.5 ? "warn" : "bad";
   return (
-    <div className="rounded-tight bg-brand-neutral-100 p-4">
-      <dt className="text-xs text-muted">Ads with data</dt>
-      <dd className="relative mx-auto mt-2 w-full max-w-48">
+    <Tile label="Ads with data">
+      <dd className="relative mx-auto mt-auto w-full max-w-48">
         <svg viewBox="0 0 120 68" className="w-full" role="img" aria-label={`${have} of ${total} ads have performance data`}>
           <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke="var(--color-line)" strokeWidth="10" strokeLinecap="round" />
-          {ratio > 0 && <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke={`var(--color-${tone}-fg)`} strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />}
+          {ratio > 0 && <path className="arc-fill" d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke={`var(--color-${tone}-fg)`} strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />}
         </svg>
-        <span className="absolute inset-x-0 bottom-0 text-center text-2xl font-semibold tabular-nums text-ink">{Math.round(ratio * 100)}%</span>
+        <span className="absolute inset-x-0 bottom-0 text-center text-2xl font-semibold tabular-nums text-ink"><CountUp to={ratio * 100} format="percent" /></span>
       </dd>
       <dd className="mt-2 text-center text-xs text-muted">{fmtInt(have)} of {fmtInt(total)} ads</dd>
-    </div>
+    </Tile>
+  );
+}
+
+/** The three number tiles that sit beside the coverage arc. Each fills its tile: big number, then a bar or a 30-day strip. */
+function PerfTiles({ asOf, ageDays, first, days, rows, perDay, adsWithData, adsTotal }: { asOf: string; ageDays: number; first?: string; days: number; rows: number; perDay: number[]; adsWithData: number; adsTotal: number }) {
+  const has = asOf !== "0000-00-00";
+  const span = has && first ? Math.max(1, daysBetween(first, asOf) + 1) : 0;
+  const fresh = Math.max(0, 100 - (ageDays / 30) * 100);
+  const peak = Math.max(1, ...perDay);
+  const avg = days ? Math.round(rows / days) : 0;
+  return (
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Tile label="Latest day">
+        {has ? <dd className="mt-2 text-5xl font-semibold leading-none tabular-nums text-ink">{fmtDate(asOf, { month: "short" })} <CountUp to={Number(asOf.slice(8, 10))} /></dd> : <dd className="mt-2 text-3xl font-semibold text-ink">None</dd>}
+        <dd className="mt-2 text-xs text-muted">{has ? asOf.slice(0, 4) : "Upload an export to begin"}</dd>
+        {has && <dd className="mt-auto space-y-2 pt-4"><Track pct={fresh} tone={ageDays > 14 ? "bg-bad-fg" : ageDays > 7 ? "bg-warn-fg" : "bg-brand"} /><span className="block text-xs text-muted">{ageDays <= 0 ? "Up to date" : `${fmtInt(ageDays)} ${ageDays === 1 ? "day" : "days"} ago`}</span></dd>}
+      </Tile>
+      <Tile label="Days covered">
+        <dd className="mt-2 text-5xl font-semibold leading-none tabular-nums text-ink"><CountUp to={days} /></dd>
+        <dd className="mt-2 text-xs text-muted">{first ? `Since ${fmtDate(first, { month: "short", day: "numeric", year: "numeric" })}` : "No days yet"}</dd>
+        {span > 0 && <dd className="mt-auto space-y-2 pt-4"><Track pct={(days / span) * 100} /><span className="block text-xs text-muted">{fmtInt(days)} of {fmtInt(span)} days have data</span></dd>}
+      </Tile>
+      <Tile label="Rows">
+        <dd className="mt-2 text-5xl font-semibold leading-none tabular-nums text-ink"><CountUp to={rows} format="compact" /></dd>
+        <dd className="mt-2 text-xs text-muted">{avg ? `About ${fmtInt(avg)} a day` : "One row per ad per day"}</dd>
+        {perDay.some((n) => n > 0) && (
+          <dd className="mt-auto pt-4">
+            <div role="img" aria-label="Rows per day over the last 30 days" className="flex h-8 items-end gap-px">
+              {perDay.map((n, i) => <span key={i} className="grow-y flex-1 rounded-t-tight bg-brand" style={{ height: `${Math.max(4, (n / peak) * 100)}%`, ["--i" as string]: i }} />)}
+            </div>
+            <span className="mt-2 block text-xs text-muted">Last 30 days</span>
+          </dd>
+        )}
+      </Tile>
+      <Coverage have={adsWithData} total={adsTotal} />
+    </dl>
   );
 }
 
@@ -56,7 +107,7 @@ function Facts({ items, children }: { items: { label: string; value: string; not
   return (
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((i) => (
-        <div key={i.label} className="rounded-tight bg-brand-neutral-100 p-4">
+        <div key={i.label} className="rounded-tight bg-brand-neutral-50 p-4">
           <dt className="text-xs text-muted">{i.label}</dt>
           <dd className="text-2xl font-semibold tabular-nums text-ink">{i.value}</dd>
           {i.note && <dd className="text-xs text-muted">{i.note}</dd>}
@@ -78,6 +129,12 @@ async function Content({ flag }: { flag?: string }) {
   const days = new Set(ws.daily.map((p) => p.day));
   const first = [...days].sort()[0];
   const hasData = ws.asOf !== "0000-00-00";
+  const perDay = (() => {
+    const counts = new Map<string, number>();
+    for (const p of ws.daily) counts.set(p.day, (counts.get(p.day) ?? 0) + 1);
+    const end = Date.parse(ws.asOf);
+    return Array.from({ length: 30 }, (_, i) => counts.get(new Date(end - (29 - i) * 86_400_000).toISOString().slice(0, 10)) ?? 0);
+  })();
   const platformOf = new Map(ws.ads.map((a) => [a.name, a.platform] as const));
   const latestByPlatform = new Map<string, string>();
   for (const p of ws.daily) { const pl = platformOf.get(p.adName); if (pl && p.day > (latestByPlatform.get(pl) ?? "")) latestByPlatform.set(pl, p.day); }
@@ -95,13 +152,7 @@ async function Content({ flag }: { flag?: string }) {
   return (
     <div className="space-y-8">
       <Card title="Performance data" description="Platform exports (CSV or xlsx) with one row per ad per day. Ads in the file are matched to Ad Studio ads, or created when there's no match." actions={<UploadPerformance />}>
-        <Facts items={[
-          { label: "Latest day", value: hasData ? fmtDate(ws.asOf, { month: "short", day: "numeric" }) : "None", note: hasData ? ws.asOf.slice(0, 4) : "Upload an export to begin" },
-          { label: "Days covered", value: fmtInt(days.size), note: first ? `Since ${fmtDate(first, { month: "short", day: "numeric", year: "numeric" })}` : undefined },
-          { label: "Rows", value: fmtCompact(ws.daily.length) },
-        ]}>
-          <Coverage have={adsWithData} total={Math.max(ads.length, adsWithData)} />
-        </Facts>
+        <PerfTiles asOf={ws.asOf} ageDays={hasData ? daysBetween(ws.asOf, ws.today) : 0} first={first} days={days.size} rows={ws.daily.length} perDay={perDay} adsWithData={adsWithData} adsTotal={Math.max(ads.length, adsWithData)} />
         {coverageRows.length > 0 && (
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-ink">Data by platform</h3>
