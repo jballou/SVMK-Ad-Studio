@@ -68,18 +68,8 @@
 /* The gray picture well inside gallery and detail cards recesses a step further. */
 :root[data-skin="tile"] .group\/well { background-color: var(--tile-well); }
 
-/* One dark anchor: the current page in the sidebar. */
-:root[data-skin="tile"] nav[aria-label="Main"] a[aria-current="page"] {
-  background-color: var(--color-ink);
-  color: var(--color-n-50);
-  box-shadow: none;
-}
-:root[data-skin="tile"][data-theme="dark"] nav[aria-label="Main"] a[aria-current="page"] {
-  background-color: var(--color-brand);
-  color: #fff;
-}
+/* Sidebar: rows fade their hover wash in and out; the selected row is Neutral 50 (drawn by the sliding highlight). */
 :root[data-skin="tile"] nav[aria-label="Main"] a {
-  border-radius: var(--radius-round);
   transition: background-color var(--motion-dur) var(--motion-ease), color var(--motion-dur) var(--motion-ease);
 }
 :root[data-skin="tile"] nav[aria-label="Main"] .border-t { border-top-color: transparent; }

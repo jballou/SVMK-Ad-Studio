@@ -248,6 +248,10 @@ textarea:focus-visible,
   .seg-item, .btn, .card-hover { transition: none; }
 }
 
+/* The sidebar highlight glides between rows and resizes with the sidebar. */
+.pill-move { transition: transform var(--motion-dur) var(--motion-ease), width var(--motion-dur) var(--motion-ease), height var(--motion-dur) var(--motion-ease), opacity var(--motion-dur) var(--motion-ease); }
+@media (prefers-reduced-motion: reduce) { .pill-move { transition: none; } }
+
 /* Stat tiles: bars grow, the arc draws itself. Each is a from-only keyframe, so the resting state is the real value. */
 @keyframes grow-x { from { transform: scaleX(0); } }
 @keyframes grow-y { from { transform: scaleY(0); } }
