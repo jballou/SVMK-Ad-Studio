@@ -17,6 +17,7 @@
   --panel: #fefdfb;         /* Neutral 50: the dominant background */
   --frame-gap: 16px;
   --stagger: 40ms;
+  --panel-bg: var(--panel); /* the sticky filter bar fades into this, so it matches the page */
 }
 :root[data-skin="tile"][data-theme="dark"] {
   --tile: #1d2622;
@@ -53,16 +54,15 @@
   border-color: transparent;
   box-shadow: none;
 }
-:root[data-skin="tile"] .card-hover:hover,
-:root[data-skin="tile"] a.rounded-loose.border:not(.border-dashed):hover {
+/* Cards that act like links keep their green outline on hover. */
+:root[data-skin="tile"] :is(.card-hover, a.rounded-loose.border, [class*="hover:border"]):not(.border-dashed):hover {
   background-color: var(--tile-hi);
-  border-color: transparent;
+  border-color: var(--color-brand);
   box-shadow: none;
   transform: translateY(-2px);
 }
-:root[data-skin="tile"] .card-hover,
-:root[data-skin="tile"] a.rounded-loose.border {
-  transition: background-color var(--motion-dur) var(--motion-ease), transform var(--motion-dur) var(--motion-ease);
+:root[data-skin="tile"] :is(.card-hover, a.rounded-loose.border, [class*="hover:border"]) {
+  transition: background-color var(--motion-dur) var(--motion-ease), border-color var(--motion-dur) var(--motion-ease), transform var(--motion-dur) var(--motion-ease);
 }
 
 /* The gray picture well inside gallery and detail cards recesses a step further. */
@@ -99,4 +99,12 @@
 @media print {
   :root[data-skin="tile"] .shell { margin: 0; box-shadow: none; border-radius: 0; }
   :root[data-skin="tile"] main .card, :root[data-skin="tile"] main .rounded-loose.border { animation: none; }
+}
+
+/* Form elements: the outline turns green on hover, as it does on focus. Disabled and read-only controls stay put. */
+:root[data-skin="tile"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea, [role="combobox"], .btn-secondary, .chip):hover:not(:disabled, [readonly], [aria-disabled="true"]) {
+  border-color: var(--color-brand);
+}
+:root[data-skin="tile"] :is(input, select, textarea, [role="combobox"], .btn-secondary, .chip) {
+  transition: border-color var(--motion-dur) var(--motion-ease), background-color var(--motion-dur) var(--motion-ease);
 }

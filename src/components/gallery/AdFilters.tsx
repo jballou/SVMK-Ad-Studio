@@ -21,7 +21,7 @@ export const SORTS: { value: SortKey | "ctr" | "impressions"; label: string }[] 
   { value: "status", label: "Status" },
 ];
 
-export const selectCls = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+export const selectCls = "h-10 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
 
 export interface AdFilterState { q: string; /** A content tag topic from the messaging library. */ topic: string; /** A content tag type (Brand/Scale, Product, Feature). */ type: string; platform: string; media: string; status: string; persona: string; funnel: string; /** "with" or "none": ads that do / don't have any performance data. */ data: string; sort: string }
 const EMPTY: AdFilterState = { q: "", topic: "", type: "", platform: "", media: "", status: "", persona: "", funnel: "", data: "", sort: "launched" };
@@ -66,11 +66,11 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
   const topics = useMemo(() => distinct(ads, (a) => (a.content ? [a.content.topic] : [])), [ads]);
   const types = useMemo(() => distinct(ads, (a) => (a.content?.type ? [a.content.type] : [])), [ads]);
   return (
-    <div className="sticky top-0 z-30 flex flex-wrap items-start gap-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[calc(100%+32px)] before:bg-gradient-to-b before:from-paper before:from-[calc(100%-32px)] before:to-transparent">
+    <div className="sticky top-0 z-30 flex flex-wrap items-start gap-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[calc(100%+32px)] before:bg-gradient-to-b before:from-(--panel-bg) before:from-[calc(100%-32px)] before:to-transparent">
       <div className="min-w-0 flex-1 basis-[32rem] space-y-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
         <label className="sr-only" htmlFor="ad-search">Search ads</label>
         <div className="flex items-center gap-2">
-          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept or keyword" className="h-12 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>
+          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept or keyword" className="h-10 w-full rounded-tight border border-brand-neutral-250 bg-white pl-10 pr-4 text-base focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40" /></span>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ad-filter-grid" className="btn btn-md btn-secondary shrink-0">
             {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : active ? "Filters on" : "Filters"}
           </button>

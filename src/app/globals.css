@@ -262,7 +262,7 @@ textarea:focus-visible,
 @media (prefers-reduced-motion: reduce) { .grow-x, .grow-y, .arc-fill { animation: none; } }
 
 /* ---- Light values for the pieces that aren't palette tokens ---- */
-:root { --shell: #ebe8e3; --paper-dot: #e4e2dd; --card: #ffffff; --surface: #fefdfb; --link: #08794a; }
+:root { --panel-bg: var(--color-paper); --shell: #ebe8e3; --paper-dot: #e4e2dd; --card: #ffffff; --surface: #fefdfb; --link: #08794a; }
 
 /* The flip board on My Day is a physical object, so its colors are the same in light and dark mode.
    --flap-0 is a blank tile; the rest are the brand palette steps the board draws with. */

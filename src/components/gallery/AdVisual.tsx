@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Play, X, ZoomIn } from "lucide-react";
-import { AdArt } from "@/components/ads/AdArt";
+import { AdArt, placeholderFor } from "@/components/ads/AdArt";
 import { AdImage } from "@/components/ads/AdImage";
 import { formatKind } from "@/components/ads/badges";
 import { playSource, slideList } from "@/lib/ads/media";
@@ -95,7 +95,7 @@ export function AdVisual({ ad, href, height, max, vh, zoomable = false, anchored
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [vh, count]);
-  const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} audio={kind === "Audio"} />;
+  const generated = <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={ad.composition} placementKey={ad.placement} imageUrl={slides.length ? undefined : ad.imageUrl} placeholder={placeholderFor(ad)} />;
   const art = slides.length ? <AdImage key={slides[i]} src={slides[i]} width={ad.width} height={ad.height} label={`Carousel slide ${list[i].label}, ${i + 1} of ${slides.length}, ${ad.name}`} fallback={generated} /> : generated;
 
   return (

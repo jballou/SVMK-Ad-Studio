@@ -1,6 +1,7 @@
 import type { AdArtSpec, AdCopy } from "@/lib/ads/types";
 import type { Composition } from "@/lib/composition/types";
-import { Headphones } from "lucide-react";
+import { Headphones, ImageOff, TextInitial, type LucideIcon } from "lucide-react";
+import { formatKind } from "./badges";
 import { AdImage } from "./AdImage";
 import { CompositionArt } from "./CompositionArt";
 
@@ -10,10 +11,11 @@ const FALLBACK: AdArtSpec = { bg: "#EDEBE8", fg: "#2F2E2D", accent: "#686764", l
  * Generated stand-in for a Figma creative. Sizes everything from the container (cq units),
  * so it holds up from a 48px thumbnail to a full-size preview.
  */
-export function AdArt({ imageUrl, ...restIn }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string; /** An audio ad with no picture shows a headphones tile instead of generated art. */ audio?: boolean; /** Let a real picture set the box's shape (see AdImage). */ adapt?: boolean }) {
-  const { audio: _audio, adapt, ...rest } = restIn;
-  void _audio;
-  const generated = restIn.audio ? <AudioTile width={restIn.width} height={restIn.height} className={restIn.className} /> : <GeneratedArt {...rest} />;
+export function AdArt({ imageUrl, ...restIn }: { art?: AdArtSpec; copy?: Pick<AdCopy, "headline" | "cta">; width: number; height: number; className?: string; showCta?: boolean; composition?: Composition; placementKey?: string; imageUrl?: string; /** An audio ad with no picture shows a headphones tile instead of generated art. */ audio?: boolean; /** What to show in place of a picture: a tile with an icon (see placeholderFor). */ placeholder?: Placeholder; /** Let a real picture set the box's shape (see AdImage). */ adapt?: boolean }) {
+  const { audio: _audio, placeholder: _ph, adapt, ...rest } = restIn;
+  void _audio; void _ph;
+  const ph = restIn.placeholder ?? (restIn.audio ? "audio" : undefined);
+  const generated = ph ? <PlaceholderTile kind={ph} width={restIn.width} height={restIn.height} className={restIn.className} /> : <GeneratedArt {...rest} />;
   if (!imageUrl) return generated;
   return <AdImage src={imageUrl} width={rest.width} height={rest.height} label={rest.copy ? `Ad creative, ${rest.width} by ${rest.height}: ${rest.copy.headline}` : `Ad creative, ${rest.width} by ${rest.height}`} fallback={generated} className={rest.className} adapt={adapt} />;
 }
@@ -50,11 +52,30 @@ function GeneratedArt({ art = FALLBACK, copy, width, height, className = "", sho
   );
 }
 
-/** What an audio ad shows until it has a picture: a headphones icon on a green tile. */
-function AudioTile({ width, height, className = "" }: { width: number; height: number; className?: string }) {
+export type Placeholder = "audio" | "missing" | "text";
+
+const PLACEHOLDER: Record<Placeholder, { Icon: LucideIcon; label: string }> = {
+  audio: { Icon: Headphones, label: "Audio ad" },
+  missing: { Icon: ImageOff, label: "Picture missing" },
+  text: { Icon: TextInitial, label: "Text-only ad" },
+};
+
+/**
+ * Which stand-in an ad needs when it has no picture: audio ads get headphones, text-only ads a dashed text box,
+ * and any other ad whose creative is missing an image-off icon. Ads drawn from a composition need none.
+ */
+export function placeholderFor(ad: { platform?: string; adType?: string; placement?: string; composition?: unknown; fileMime?: string }): Placeholder | undefined {
+  if (formatKind({ platform: ad.platform ?? "", adType: ad.adType, placement: ad.placement ?? "", fileMime: ad.fileMime }) === "Audio") return "audio";
+  if (/\btext\b/i.test(`${ad.adType ?? ""} ${ad.placement ?? ""}`)) return "text";
+  return ad.composition && ad.placement ? undefined : "missing";
+}
+
+/** What an ad shows until it has a picture: an icon on a green tile (headphones for audio, image-off for a missing picture, dashed text for a text-only ad). */
+function PlaceholderTile({ kind, width, height, className = "" }: { kind: Placeholder; width: number; height: number; className?: string }) {
+  const { Icon, label } = PLACEHOLDER[kind];
   return (
-    <div role="img" aria-label="Audio ad" className={`relative grid w-full place-items-center overflow-hidden rounded-loose bg-brand-green-200 text-brand-green-500 ${className}`} style={{ aspectRatio: `${width} / ${height}`, containerType: "size" }}>
-      <Headphones aria-hidden style={{ width: "40cqmin", height: "40cqmin" }} strokeWidth={1.5} />
+    <div role="img" aria-label={label} className={`relative grid w-full place-items-center overflow-hidden rounded-loose bg-brand-green-200 text-brand-green-500 ${className}`} style={{ aspectRatio: `${width} / ${height}`, containerType: "size" }}>
+      <Icon aria-hidden style={{ width: "40cqmin", height: "40cqmin" }} strokeWidth={1.5} />
     </div>
   );
 }

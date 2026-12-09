@@ -9,7 +9,7 @@ import type { Quarter } from "@/lib/analytics/range";
 import { Banknote, Eye, Form, Funnel, ImageUpscale, LayoutGrid, List, MousePointerClick, Rows3, ThumbsUp } from "lucide-react";
 import { Tip } from "@/components/ui/tip";
 import { Reload } from "@/components/gallery/FindPictures";
-import { AdArt } from "@/components/ads/AdArt";
+import { AdArt, placeholderFor } from "@/components/ads/AdArt";
 import { AdVisual } from "@/components/gallery/AdVisual";
 import { DamMissing, DataMissing, FormatIcon, PlatformBadge, StatusChip, formatKind } from "@/components/ads/badges";
 import { AdFilterBar, useAdFilters, type AdFilterState, type AdStat } from "@/components/gallery/AdFilters";
@@ -25,10 +25,9 @@ export type { AdStat };
 function Metrics({ stat, resizes }: { stat?: AdStat; resizes: number }) {
   const cpc = stat?.spend !== undefined && stat.clicks ? stat.spend / stat.clicks : undefined;
   const cpa = stat?.spend !== undefined && stat.conversions ? stat.spend / stat.conversions : undefined;
-  const sizes = resizes + 1;
   const line = [
     { Icon: Banknote, label: "Spend", value: stat?.spend === undefined ? "—" : fmtMoney(stat.spend) },
-    { Icon: ImageUpscale, label: resizes === 1 ? "1 other set of dimensions for this ad" : `${resizes} other sets of dimensions for this ad`, value: `${sizes} ${sizes === 1 ? "dimension" : "dimensions"}` },
+    { Icon: ImageUpscale, label: resizes === 1 ? "1 resize of this ad" : resizes === 0 ? "No resizes of this ad" : `${resizes} resizes of this ad`, value: resizes === 0 ? "No resizes" : `${resizes} ${resizes === 1 ? "resize" : "resizes"}` },
     { Icon: Eye, label: "Impressions", value: stat ? `${fmtCompact(stat.impressions)} impr.` : "—" },
   ];
   return (
@@ -79,7 +78,7 @@ function Tags({ ad, max = 5 }: { ad: AdRecord; max?: number }) {
 function Thumb({ ad, max }: { ad: AdRecord; max: number }) {
   const r = ad.width / ad.height;
   const w = r >= 1 ? max : Math.round(max * r);
-  return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} audio={formatKind(ad) === "Audio"} /></div>;
+  return <div style={{ width: w }} className="overflow-hidden"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={max > 90} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} placeholder={placeholderFor(ad)} /></div>;
 }
 
 const card = () => "rounded-loose border border-brand-neutral-200 bg-white transition-colors hover:border-brand-green-500";

@@ -18,7 +18,7 @@ export function StatusChip({ status, className }: { status: AdStatus; className?
   const s = STATUS[status];
   const icon = status === "paused" ? Pause : status === "retired" ? Archive : status === "draft" ? FileEdit : undefined;
   return (
-    <Chip variant={s.variant} icon={icon} chevron={false} className={`!px-2 !py-2 !text-xs [&_svg]:!size-3 ${className ?? ""}`}>
+    <Chip variant={s.variant} icon={icon} chevron={false} className={`!px-2 !py-2 !text-xs [&_svg]:!size-3 ${status === "retired" || status === "draft" ? "!bg-brand-neutral-200" : ""} ${className ?? ""}`}>
       {s.label}
     </Chip>
   );

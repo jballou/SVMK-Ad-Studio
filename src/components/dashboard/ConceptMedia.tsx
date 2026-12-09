@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AdArt } from "@/components/ads/AdArt";
+import { AdArt, placeholderFor } from "@/components/ads/AdArt";
 import { formatKind } from "@/components/ads/badges";
 import { playSource } from "@/lib/ads/media";
 import type { AdRecord } from "@/lib/ads/types";
@@ -33,7 +33,7 @@ export function ConceptMedia({ ad }: { ad: ThumbAd }) {
     <div data-thumb className="flex h-40 items-center justify-center overflow-hidden rounded-tight bg-brand-neutral-100 [[data-media=off]_&]:hidden">
       {video ? <MutedLoop src={video} poster={ad.imageUrl} /> : (
         <div style={{ width: `min(100%, ${(10 * ad.width / ad.height).toFixed(3)}rem)` }}>
-          <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={undefined} imageUrl={ad.imageUrl} audio={kind === "Audio"} />
+          <AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta composition={undefined} imageUrl={ad.imageUrl} placeholder={placeholderFor(ad)} />
         </div>
       )}
     </div>
