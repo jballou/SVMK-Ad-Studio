@@ -139,6 +139,23 @@ export async function fileMimeTypes(ids: string[]): Promise<Map<string, string>>
   return out;
 }
 
+/** A fingerprint of each file's current content (its checksum, else its modified time), to tell when a file was replaced. Files that can't be read are left out. */
+export async function fileVersions(ids: string[]): Promise<Map<string, string>> {
+  const c = await client();
+  const out = new Map<string, string>();
+  const queue = [...new Set(ids)];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let id = queue.pop(); id; id = queue.pop()) {
+      try {
+        const r = await c.request<{ md5Checksum?: string; modifiedTime?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=md5Checksum,modifiedTime&${COMMON}` });
+        const v = r.data.md5Checksum ?? r.data.modifiedTime;
+        if (v) out.set(id, v);
+      } catch { /* leave it flagged: only a confirmed change clears the flag */ }
+    }
+  }));
+  return out;
+}
+
 export interface FoundFile { id: string; name: string; mimeType: string; modifiedTime?: string; width?: number; height?: number; seconds?: number }
 
 /** Image and video files whose name contains the concept (every size and month), across the drives the connected account can see. */

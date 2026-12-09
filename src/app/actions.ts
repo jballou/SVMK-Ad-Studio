@@ -667,11 +667,13 @@ export async function detectFileTypesAction() {
 }
 
 /** One slice of "read the words in every ad" (picture text, plus audio and video transcripts); the page calls it again until `remaining` is 0. */
-export async function indexAdTextAction() {
+export async function indexAdTextAction(checkChanged = false) {
   await guard("contributor", "Index ad text");
   try {
     const { warmAdText, pendingIndex } = await import("@/lib/ads/ad-text");
     const { warmTranscripts } = await import("@/lib/ads/transcript");
+    const { unflagChanged } = await import("@/lib/ads/ad-text");
+    if (checkChanged) await unflagChanged();
     const [a, b] = await Promise.all([warmAdText(4), warmTranscripts(2)]);
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");

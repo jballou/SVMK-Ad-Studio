@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import * as t from "@/db/schema";
 import { generateText } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { driveThumbnail } from "@/lib/import/drive";
+import { driveThumbnail, fileVersions } from "@/lib/import/drive";
 
 const PREFIX = "adtext:";
 export const adTextConfigured = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -58,8 +58,10 @@ export async function warmAdText(limit = 20): Promise<number> {
     if (done >= limit) break;
     inFlight.add(id);
     try {
+      const v = (await fileVersions([id])).get(id);
       const text = await readText(id);
-      await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text }, updatedAt: new Date() } });
+      // The flag: this ad's file is indexed, as of version `v`. It stays until the file changes or the ad's file link does (a new file id has no flag).
+      await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text, v } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text, v }, updatedAt: new Date() } });
       done++;
     } catch (e) { console.error("ad text failed", id, e); } finally { inFlight.delete(id); }
   }
@@ -74,4 +76,21 @@ export async function pendingIndex(): Promise<number> {
   const [{ n: speech }] = await db.select({ n: sql<number>`count(distinct ${t.ads.driveFileId})::int` }).from(t.ads)
     .where(and(isNotNull(t.ads.driveFileId), or(like(t.ads.fileMime, "audio/%"), like(t.ads.fileMime, "video/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId})`));
   return pics + speech;
+}
+
+/**
+ * Clears the indexed flag on files whose content changed in Drive since they were read (their words and transcript are read again next).
+ * Flags are otherwise permanent. A file that can't be reached keeps its flag.
+ */
+export async function unflagChanged(): Promise<number> {
+  const db = await getDb();
+  const rows = await db.select().from(t.appSettings).where(like(t.appSettings.key, `${PREFIX}%`));
+  const kept = rows.map((r) => ({ id: r.key.slice(PREFIX.length), v: (r.value as { v?: string })?.v }));
+  const now = await fileVersions(kept.map((k) => k.id));
+  const changed = kept.filter((k) => k.v && now.get(k.id) && now.get(k.id) !== k.v).map((k) => k.id);
+  for (const id of changed) {
+    await db.delete(t.appSettings).where(eq(t.appSettings.key, PREFIX + id));
+    await db.delete(t.appSettings).where(eq(t.appSettings.key, `transcript:${id}`));
+  }
+  return changed.length;
 }

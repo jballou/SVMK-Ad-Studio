@@ -30,7 +30,7 @@ function ReloadInner() {
       }
       let failed = 0;
       for (let i = 0; i < 600 && failed < 3; i += 1) {
-        const r = await indexAdTextAction();
+        const r = await indexAdTextAction(i === 0);
         if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
         if (!r.ok || !r.remaining) break;
         setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go)…` });
