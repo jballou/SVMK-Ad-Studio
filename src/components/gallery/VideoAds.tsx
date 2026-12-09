@@ -11,7 +11,7 @@ import { adPath } from "@/lib/ads/origin";
 import type { AdRecord } from "@/lib/ads/types";
 
 const WELL = 200;
-const tile = "rounded-loose border border-brand-neutral-200 bg-white p-4 transition-colors hover:border-brand-green-500";
+const tile = "card p-4 transition-colors hover:border-brand-green-500";
 const well = "flex items-center justify-center overflow-hidden rounded-tight bg-brand-neutral-100";
 
 /** The Video Gallery's ads, with the same search, filters and sort as the Ad gallery (minus Media, since everything here is video). */

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { signIn } from "./actions";
 
-const control = "h-10 w-full rounded-tight border border-line bg-white px-4 text-sm text-ink placeholder:text-n-500 focus-visible:border-brand";
+const control = "field";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signIn, null);

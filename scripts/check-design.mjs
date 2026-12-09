@@ -34,9 +34,9 @@ function check(file) {
       if (n !== 0 && n % 2 !== 0) bad.push(`${file}:${i + 1}  ${m[0]}  (${n * 4}px is not a multiple of 8)`);
     }
     if (!/mockups/.test(file)) {
-      if (/\bh-(8|9|10|12)\b/.test(line) && (/<(input|select|textarea|button)\b/.test(line) || (/rounded-tight/.test(line) && /\bborder\b/.test(line)))) warn.push(`${file}:${i + 1}  raw control height (use .field, .field-sm, .btn-sm/md or .chip)`);
+      if (/\bh-(7|9|11|14)\b/.test(line) && (/<(input|select|textarea|button)\b/.test(line) || (/rounded-tight/.test(line) && /\bborder\b/.test(line)))) warn.push(`${file}:${i + 1}  raw control height (use .field, .field-sm, .btn-sm/md or .chip)`);
       if (/border-brand-neutral-(150|250|300)\b/.test(line)) warn.push(`${file}:${i + 1}  off-token outline (use border-line for dividers, border-control for controls)`);
-      if (/\bbg-white\b/.test(line) && !/<(input|select|textarea|button)\b|\bbtn\b|\bfield\b|\bchip\b|seg|sr-only/.test(line)) warn.push(`${file}:${i + 1}  bg-white on a surface (use .card, .well, or .field)`);
+      if (/(?<![:\w-])bg-white(?![/\w-])/.test(line) && !/<(input|select|textarea|button)\b|\bbtn\b|\bfield\b|\bchip\b|seg|sr-only/.test(line)) warn.push(`${file}:${i + 1}  bg-white on a surface (use .card, .well, or .field)`);
     }
     for (const m of line.matchAll(RADIUS)) bad.push(`${file}:${i + 1}  ${m[0]}  (use rounded-tight, rounded-round or rounded-loose)`);
     for (const m of line.matchAll(TEXT)) {

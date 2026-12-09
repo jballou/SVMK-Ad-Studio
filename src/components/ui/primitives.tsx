@@ -71,7 +71,7 @@ export function DataTable({ columns, children, caption }: { columns: { label: st
       <table className="w-full text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
-          <tr className="border-b border-brand-neutral-200 text-xs text-brand-neutral-650">
+          <tr className="border-b border-line text-xs text-brand-neutral-650">
             {columns.map((c) => (
               <th key={c.label} scope="col" className={`whitespace-nowrap px-4 py-2 font-medium first:pl-0 last:pr-0 ${c.align === "right" ? "text-right" : ""} ${c.className ?? ""}`}>{c.label}</th>
             ))}

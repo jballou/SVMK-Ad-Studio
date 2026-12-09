@@ -18,9 +18,9 @@ export const metadata = { title: "A/B tests · Ad Studio" };
 
 function Side({ ad, ctr, impressions, win, label }: { ad: AdRecord; ctr: number; impressions: number; win: boolean; label: string }) {
   return (
-    <Link href={`/gallery/${ad.name}`} className={`block rounded-tight border p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${win ? "border-brand-green-400 bg-brand-green-100/40" : "border-brand-neutral-200"}`}>
+    <Link href={`/gallery/${ad.name}`} className={`block rounded-tight border p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500 ${win ? "border-brand-green-400 bg-brand-green-100/40" : "border-line"}`}>
       <div className="flex items-start gap-4">
-        <span className="w-20 shrink-0 overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={false} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} audio={formatKind(ad) === "Audio"} /></span>
+        <span className="w-20 shrink-0 overflow-hidden rounded-tight border border-line"><AdArt art={ad.art} copy={ad.copy} width={ad.width} height={ad.height} showCta={false} composition={ad.composition} placementKey={ad.placement} imageUrl={ad.imageUrl} audio={formatKind(ad) === "Audio"} /></span>
         <div className="min-w-0">
           <p className="text-xs font-semibold text-brand-neutral-650">Variant {label}{win && <span className="ml-2 text-brand-green-600">Winner</span>}</p>
           <p className="truncate text-sm font-medium" title={ad.name}>{ad.conceptKey}</p>
@@ -71,7 +71,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ status?: stri
       </div>
       <nav aria-label="Filter tests" className="flex gap-2">
         {[["", "All"], ["running", "Running"], ["concluded", "Concluded"]].map(([v, l]) => (
-          <Link key={v} href={v ? `/performance/tests?status=${v}` : "/performance/tests"} aria-current={(status ?? "") === v ? "true" : undefined} className={`rounded-round border px-4 py-0 text-xs font-medium ${(status ?? "") === v ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : "border-brand-neutral-250 bg-white hover:bg-brand-neutral-100"}`}>{l}</Link>
+          <Link key={v} href={v ? `/performance/tests?status=${v}` : "/performance/tests"} aria-current={(status ?? "") === v ? "true" : undefined} className={`rounded-round border px-4 py-0 text-xs font-medium ${(status ?? "") === v ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : "border-control bg-card hover:bg-brand-neutral-100"}`}>{l}</Link>
         ))}
       </nav>
       {shown.length === 0 && <EmptyState title="No tests here" body="Tests pair two ads on the same platform and size that differ in one variable." />}

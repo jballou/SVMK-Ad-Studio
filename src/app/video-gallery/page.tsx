@@ -16,7 +16,7 @@ import type { VideoFile } from "@/lib/import/drive";
 export const metadata = { title: "Video Gallery · Ad Studio" };
 
 const WELL = 200;
-const tile = "rounded-loose border border-brand-neutral-200 bg-white p-4 transition-colors hover:border-brand-green-500";
+const tile = "card p-4 transition-colors hover:border-brand-green-500";
 const well = "flex items-center justify-center overflow-hidden rounded-tight bg-brand-neutral-100";
 
 const duration = (ms?: number) => {

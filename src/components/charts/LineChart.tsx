@@ -95,7 +95,7 @@ export function LineChart({ series, unit = "int", label, height = H, area = fals
           )}
         </svg>
         {hover !== null && hoverX && (
-          <div className="pointer-events-none absolute top-1 rounded-tight border border-brand-neutral-200 bg-white px-2 py-2 text-xs shadow-sm" style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > xs.length / 2 ? "-105%" : "5%"})` }}>
+          <div className="pointer-events-none absolute top-1 rounded-tight border border-line bg-card px-2 py-2 text-xs shadow-sm" style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > xs.length / 2 ? "-105%" : "5%"})` }}>
             <p className="font-medium text-brand-neutral-900">{fmtDate(hoverX)}</p>
             {series.map((s) => {
               const p = s.points.find((q) => q.x === hoverX);

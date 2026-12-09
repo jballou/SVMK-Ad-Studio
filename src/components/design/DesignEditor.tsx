@@ -28,7 +28,7 @@ export interface SizeOption {
   label: string;
 }
 
-const field = "h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+const field = "field";
 const STEP = 0.01;
 
 export function qaForDesign(concept: ConceptSeed, design: Design, sizes: SizeOption[]): Map<string, QaIssue[]> {
@@ -177,7 +177,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
           <Card title={`Checks for ${w}×${h}`} description={(() => { const n = counts(issues); return n.errors || n.warnings ? `${n.errors} error${n.errors === 1 ? "" : "s"}, ${n.warnings} warning${n.warnings === 1 ? "" : "s"}` : "All clear"; })()}>
             <QaIssues issues={issues} onFix={fixIssue} onFixAlso={fixAlso} onFixAll={fixAll} sizesWith={sizesWith} />
             {others.length > 0 && (
-              <div className="mt-4 border-t border-brand-neutral-150 pt-4">
+              <div className="mt-4 border-t border-line pt-4">
                 <p className="mb-2 text-xs font-medium text-brand-neutral-650">Other dimensions with issues</p>
                 <ul className="flex flex-wrap gap-2">{others.map(({ s, idx, n }) => <li key={`${s.placementKey}-${s.width}x${s.height}`}><button type="button" onClick={() => setSizeIdx(idx)} className={`rounded-round border px-2 py-0 text-xs font-medium ${n.errors ? "border-brand-red-200 bg-brand-red-100 text-brand-red-700" : "border-brand-yellow-200 bg-brand-yellow-100 text-brand-yellow-800"}`}>{s.width}×{s.height} · {n.errors ? `${n.errors} error${n.errors === 1 ? "" : "s"}` : `${n.warnings} warning${n.warnings === 1 ? "" : "s"}`}</button></li>)}</ul>
               </div>
@@ -216,7 +216,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
                   {BG_PRESETS.map((p) => {
                     const on = (design.content.layers.background.preset ?? "theme") === p.id;
                     const bg = p.id === "theme" ? THEMES[concept.theme].bg : p.css;
-                    return <li key={p.id}><button type="button" aria-pressed={on} onClick={() => onChange(setPreset(design, p.id))} className={`w-full rounded-tight border p-2 text-left ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-brand-neutral-200 hover:border-brand-neutral-300"}`}><span className="block aspect-[4/3] rounded-tight" style={{ background: bg }} /><span className="mt-0 block truncate text-xs">{p.name}</span></button></li>;
+                    return <li key={p.id}><button type="button" aria-pressed={on} onClick={() => onChange(setPreset(design, p.id))} className={`w-full rounded-tight border p-2 text-left ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-line hover:border-control"}`}><span className="block aspect-[4/3] rounded-tight" style={{ background: bg }} /><span className="mt-0 block truncate text-xs">{p.name}</span></button></li>;
                   })}
                 </ul>
                 <p className="text-xs text-brand-neutral-650">Text color adjusts automatically to stay readable.</p>
@@ -227,7 +227,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
               <div className="space-y-4">
                 <ImagePicker kind={layerSel} value={layerInfo(layerSel).image} onPick={(r) => onChange(setImage(design, layerSel, r))} />
                 {layerSel === "photo" && (
-                  <div className="space-y-2 border-t border-brand-neutral-150 pt-4">
+                  <div className="space-y-2 border-t border-line pt-4">
                     <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!!design.content.layers.photo.bleed} onChange={(e) => onChange(setBleed(design, e.target.checked))} className="mt-0 accent-brand-green-600" /><span>Full-bleed background<span className="block text-xs text-brand-neutral-650">The photo fills the whole ad. Drag to reposition it; if it stops covering the ad you can extend the background.</span></span></label>
                     {design.content.layers.photo.bleed && (
                       <div className="rounded-tight bg-brand-neutral-100 p-2 text-xs text-brand-neutral-750">
@@ -240,7 +240,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
                     )}
                   </div>
                 )}
-                <fieldset className="space-y-2 border-t border-brand-neutral-150 pt-4">
+                <fieldset className="space-y-2 border-t border-line pt-4">
                   <legend className="text-xs font-medium text-brand-neutral-650">Position (this size)</legend>
                   <div className="grid grid-cols-[1fr_auto] items-end gap-4">
                     <div className="grid grid-cols-2 gap-2">
@@ -282,7 +282,7 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
                   <label className="text-xs font-medium text-brand-neutral-650">Color<select value={t.color} onChange={(e) => onChange(setText(design, { color: e.target.value as "auto" | "dark" | "light" }))} className={`${field} mt-0`}><option value="auto">Automatic</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
                 </div>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.scrim} onChange={(e) => onChange(setText(design, { scrim: e.target.checked }))} className="accent-brand-green-600" />Add a scrim behind the text</label>
-                <fieldset className="space-y-2 border-t border-brand-neutral-150 pt-4">
+                <fieldset className="space-y-2 border-t border-line pt-4">
                   <legend className="text-xs font-medium text-brand-neutral-650">Move text (this size)</legend>
                   <div className="flex items-center gap-4">
                     <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nudge text">
@@ -308,14 +308,14 @@ export function DesignEditor({ concept, design, onChange, sizes, platformCopy }:
               return (
                 <fieldset className="space-y-2">
                   <legend className="mb-0 text-xs text-brand-neutral-650">The mark&apos;s position is fixed by the template. Choose its color and, within limits, its size.</legend>
-                  <label className="block rounded-tight border border-brand-neutral-200 p-2 text-xs font-medium text-brand-neutral-650">Size <span className="tabular-nums">{Math.round((design.content.logoScale ?? 1) * 100)}%</span> <span className="font-normal">(allowed {Math.round(LOGO_SCALE_MIN * 100)}–{Math.round(LOGO_SCALE_MAX * 100)}%)</span>
+                  <label className="block rounded-tight border border-line p-2 text-xs font-medium text-brand-neutral-650">Size <span className="tabular-nums">{Math.round((design.content.logoScale ?? 1) * 100)}%</span> <span className="font-normal">(allowed {Math.round(LOGO_SCALE_MIN * 100)}–{Math.round(LOGO_SCALE_MAX * 100)}%)</span>
                     <input type="range" min={Math.round(LOGO_SCALE_MIN * 100)} max={Math.round(LOGO_SCALE_MAX * 100)} value={Math.round((design.content.logoScale ?? 1) * 100)} onChange={(e) => onChange(setLogoScale(design, Number(e.target.value) / 100))} className="mt-0 block w-full accent-brand-green-600" />
                   </label>
                   {LOGO_VARIANTS.map((v) => {
                     const ratio = logoContrast(v, bgs);
                     const ok = ratio >= LOGO_MIN_CONTRAST;
                     return (
-                      <label key={v} className={`flex cursor-pointer items-center gap-4 rounded-tight border p-2 ${current === v ? "border-brand-green-600 bg-brand-green-100/40" : "border-brand-neutral-200 hover:bg-brand-neutral-50"}`}>
+                      <label key={v} className={`flex cursor-pointer items-center gap-4 rounded-tight border p-2 ${current === v ? "border-brand-green-600 bg-brand-green-100/40" : "border-line hover:bg-brand-neutral-50"}`}>
                         <input type="radio" name="logo" checked={current === v} onChange={() => onChange(setLogo(design, v))} className="accent-brand-green-600" />
                         <span className="grid h-10 w-24 shrink-0 place-items-center rounded-tight" style={{ background: bgs[0] }}><LogoMark variant={v} compact size="14px" /></span>
                         <span className="min-w-0 text-sm">

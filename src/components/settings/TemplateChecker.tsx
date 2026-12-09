@@ -56,7 +56,7 @@ export function TemplateChecker() {
           </p>
           {report.issues.length > 0 && <ul className="space-y-2">{report.issues.map((i, k) => <Issue key={k} i={i} />)}</ul>}
           {report.concepts.map((c) => (
-            <details key={c.conceptKey} open={c.sizes.some((s) => s.issues.some((i) => i.severity !== "info")) || c.issues.some((i) => i.severity !== "info")} className="rounded-tight border border-brand-neutral-200">
+            <details key={c.conceptKey} open={c.sizes.some((s) => s.issues.some((i) => i.severity !== "info")) || c.issues.some((i) => i.severity !== "info")} className="rounded-tight border border-line">
               <summary className="cursor-pointer px-4 py-2 text-sm font-medium">{c.conceptKey} <span className="font-normal text-brand-neutral-650">· {c.sizes.length} size{c.sizes.length === 1 ? "" : "s"}</span></summary>
               <div className="space-y-4 border-t border-line p-4">
                 {c.issues.length > 0 && <ul className="space-y-2">{c.issues.map((i, k) => <Issue key={k} i={i} />)}</ul>}

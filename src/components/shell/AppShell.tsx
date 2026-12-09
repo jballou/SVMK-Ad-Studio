@@ -46,7 +46,7 @@ function SidebarSearch({ collapsed }: { collapsed: boolean }) {
     <form action="/gallery" role="search" className="relative mb-2">
       <label htmlFor="global-search" className="sr-only">Search ads and concepts</label>
       <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-n-700" />
-      <input id="global-search" name="q" type="search" placeholder="Search" className="h-8 w-full rounded-tight border border-control bg-card pl-10 pr-4 text-sm font-normal text-ink placeholder:text-n-700" />
+      <input id="global-search" name="q" type="search" placeholder="Search" className="field field-sm pl-10" />
     </form>
   );
 }
@@ -174,7 +174,7 @@ function Shell({ children }: { children: ReactNode }) {
   if (usePathname() === "/login") return <>{children}</>;
   return (
     <div className="flex min-h-screen flex-row">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-tight focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-tight focus:bg-card focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
       {/* usePathname is request-time data, so the sidebar sits behind Suspense; the fallback is the same width. */}
       <Suspense fallback={<div className="w-64 shrink-0" />}><Sidebar /></Suspense>
       <div className="shell my-2 mr-2 print:m-0 print:border-0 print:shadow-none flex min-h-[calc(100vh-16px)] min-w-0 flex-1 flex-col overflow-clip rounded-loose border border-line bg-paper shadow-sm first:ml-2">

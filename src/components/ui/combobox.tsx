@@ -46,7 +46,7 @@ export function Combobox({ value, onChange, options, placeholder, className, id 
       <input id={id} role="combobox" aria-expanded={open} aria-controls={list} aria-autocomplete="list" autoComplete="off" value={value} placeholder={placeholder} className={className}
         onChange={(e) => { onChange(e.target.value); setOpen(true); setAt(-1); }} onFocus={() => setOpen(true)} onKeyDown={key} />
       {open && (
-        <div className="absolute left-0 right-0 top-full z-20 mt-0 overflow-hidden rounded-tight border border-line bg-white shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-20 mt-0 overflow-hidden rounded-tight border border-line bg-card shadow-lg">
           {chips.length > 0 && (
             <div role="group" aria-label="Filter campaigns" className="flex flex-wrap gap-2 border-b border-line p-2">
               <button type="button" aria-pressed={!tag} onMouseDown={(e) => { e.preventDefault(); setTag(""); setAt(-1); }} className={`btn btn-sm ${!tag ? "btn-primary" : "btn-ghost"}`}>All {matching.length}</button>

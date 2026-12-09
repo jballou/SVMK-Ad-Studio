@@ -50,8 +50,8 @@ export function RecentUploads({ rows }: { rows: UploadRow[] }) {
         </tbody>
       </table>
 
-      <dialog ref={dialog} aria-labelledby="del-title" className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
-        <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+      <dialog ref={dialog} aria-labelledby="del-title" className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-loose border border-line bg-card p-0 text-ink backdrop:bg-black/40">
+        <div className="flex items-center justify-between border-b border-line p-4">
           <h2 id="del-title" className="text-lg font-semibold">Delete this upload&apos;s data?</h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden /></button>
         </div>

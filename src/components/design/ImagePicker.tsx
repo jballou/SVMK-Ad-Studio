@@ -19,7 +19,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const toRef = (a: AssetDto): ImageRef => ({ source: "asset", id: a.id, name: a.name, naturalW: a.width, naturalH: a.height, approved: a.approved, origin: a.origin });
-const inputCls = "h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+const inputCls = "field";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -47,7 +47,7 @@ function measure(src: string): Promise<{ w: number; h: number } | null> {
 }
 
 function Setup({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-tight border border-dashed border-brand-neutral-300 bg-brand-neutral-50 p-4 text-xs text-brand-neutral-750"><p className="mb-0 text-sm font-medium text-brand-neutral-900">{title}</p>{children}</div>;
+  return <div className="rounded-tight border border-dashed border-control bg-brand-neutral-50 p-4 text-xs text-brand-neutral-750"><p className="mb-0 text-sm font-medium text-brand-neutral-900">{title}</p>{children}</div>;
 }
 
 /** Pick from the approved library, previously stored images, a new upload, Google Drive, or Figma. */
@@ -117,7 +117,7 @@ export function ImagePicker({ kind, value, onPick }: { kind: "photo" | "product"
               const on = value?.source === "gallery" && value.id === a.id;
               return (
                 <li key={a.id}>
-                  <button type="button" aria-pressed={on} onClick={() => onPick({ source: "gallery", id: a.id })} title={`${a.name} · ${a.license}`} className={`relative block w-full overflow-hidden rounded-tight border bg-brand-neutral-100 p-2 ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-brand-neutral-200 hover:border-brand-neutral-300"}`}>
+                  <button type="button" aria-pressed={on} onClick={() => onPick({ source: "gallery", id: a.id })} title={`${a.name} · ${a.license}`} className={`relative block w-full overflow-hidden rounded-tight border bg-brand-neutral-100 p-2 ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-line hover:border-control"}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={assetUrl(a.id)} alt={a.name} loading="lazy" className="aspect-square w-full rounded-tight object-contain" />
                     {on && <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-round bg-brand-green-600 text-white"><Check className="size-3" aria-hidden /></span>}
@@ -133,14 +133,14 @@ export function ImagePicker({ kind, value, onPick }: { kind: "photo" | "product"
 
       {tab === "mine" && (
         mine === null || mineLoad !== "idle" ? <Loading leaving={mineLoad === "leaving"} /> : mine.length === 0 ? (
-          <p className="rounded-tight border border-dashed border-brand-neutral-300 p-4 text-center text-xs text-brand-neutral-650">Nothing here yet. Upload an image, or import one from Drive or Figma, and it will be saved for reuse.</p>
+          <p className="rounded-tight border border-dashed border-control p-4 text-center text-xs text-brand-neutral-650">Nothing here yet. Upload an image, or import one from Drive or Figma, and it will be saved for reuse.</p>
         ) : (
           <ul className="grid grid-cols-3 gap-2" aria-label="Uploaded and imported images">
             {mine.map((a) => {
               const on = value?.source === "asset" && value.id === a.id;
               return (
                 <li key={a.id}>
-                  <button type="button" aria-pressed={on} onClick={() => onPick(toRef(a))} title={a.name} className={`relative block w-full overflow-hidden rounded-tight border bg-brand-neutral-100 p-2 ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-brand-neutral-200 hover:border-brand-neutral-300"}`}>
+                  <button type="button" aria-pressed={on} onClick={() => onPick(toRef(a))} title={a.name} className={`relative block w-full overflow-hidden rounded-tight border bg-brand-neutral-100 p-2 ${on ? "border-brand-green-600 ring-2 ring-brand-green-600/30" : "border-line hover:border-control"}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={a.url} alt={a.name} loading="lazy" className="aspect-square w-full rounded-tight object-contain" />
                     {a.approved && <span title="Approved" className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-round bg-brand-green-600 text-white"><ShieldCheck className="size-3" aria-hidden /></span>}
@@ -157,7 +157,7 @@ export function ImagePicker({ kind, value, onPick }: { kind: "photo" | "product"
       {tab === "upload" && (
         <div className="space-y-2">
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id={`upload-${kind}`} disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
-          <label htmlFor={`upload-${kind}`} className="flex cursor-pointer items-center justify-center gap-2 rounded-tight border border-dashed border-brand-neutral-300 px-4 py-6 text-sm font-medium text-brand-neutral-800 hover:bg-brand-neutral-50 focus-within:outline-2 focus-within:outline-brand-periwinkle-500"><Upload className="size-4" aria-hidden />{busy ? "Uploading…" : "Choose a PNG, JPG or WebP"}</label>
+          <label htmlFor={`upload-${kind}`} className="flex cursor-pointer items-center justify-center gap-2 rounded-tight border border-dashed border-control px-4 py-6 text-sm font-medium text-brand-neutral-800 hover:bg-brand-neutral-50 focus-within:outline-2 focus-within:outline-brand-periwinkle-500"><Upload className="size-4" aria-hidden />{busy ? "Uploading…" : "Choose a PNG, JPG or WebP"}</label>
           <p className="text-xs text-brand-neutral-650">Up to 4 MB. {kind === "product" ? "Product images work best as transparent PNGs. " : ""}Uploads aren&apos;t pre-approved; an admin can approve them in the Library.</p>
           {storage !== "none" && caps?.persistent === false && <Setup title="Demo database">Image records live in the hosted demo&apos;s in-memory database, so saved images disappear when it resets. Connect a real database for them to last.</Setup>}
           {storage === "none" && caps && <Setup title="Image storage isn't connected">Uploads will only exist in this browser session, and generated ads will show a placeholder. Connect a Vercel Blob store to save them (see the README).</Setup>}
@@ -178,7 +178,7 @@ export function ImagePicker({ kind, value, onPick }: { kind: "photo" | "product"
             {drive?.type === "folder" && (
               <div>
                 <p className="mb-0 flex items-center gap-2 text-xs font-medium"><FolderOpen className="size-3.5" aria-hidden />{drive.name} · {drive.files.length} image{drive.files.length === 1 ? "" : "s"}</p>
-                <ul className="max-h-48 divide-y divide-brand-neutral-150 overflow-y-auto rounded-tight border border-brand-neutral-200">{drive.files.map((f) => <li key={f.id}><DriveRow file={f} busy={busy} onUse={importDrive} /></li>)}{drive.files.length === 0 && <li className="p-4 text-xs text-brand-neutral-650">No PNG, JPG or WebP images in this folder.</li>}</ul>
+                <ul className="max-h-48 divide-y divide-brand-neutral-150 overflow-y-auto rounded-tight border border-line">{drive.files.map((f) => <li key={f.id}><DriveRow file={f} busy={busy} onUse={importDrive} /></li>)}{drive.files.length === 0 && <li className="p-4 text-xs text-brand-neutral-650">No PNG, JPG or WebP images in this folder.</li>}</ul>
               </div>
             )}
           </div>
@@ -196,7 +196,7 @@ export function ImagePicker({ kind, value, onPick }: { kind: "photo" | "product"
             </form>
             <p className="text-xs text-brand-neutral-650">In Figma, select the layer, then Copy link to selection. It&apos;s rendered as a PNG at up to 2×.</p>
             {figma && (
-              <div className="flex items-center gap-4 rounded-tight border border-brand-neutral-200 p-2">
+              <div className="flex items-center gap-4 rounded-tight border border-line p-2">
                 {figma.previewUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={figma.previewUrl} alt="" className="size-14 rounded-tight bg-brand-neutral-100 object-contain" />

@@ -53,7 +53,7 @@ async function Content({ searchParams }: { searchParams: Promise<Search> }) {
         <form method="get" action="/performance/periods" className="flex items-end gap-2" aria-label="Filters">
           <input type="hidden" name="period" value={period} />
           <label className="text-xs font-medium text-muted">Platform
-            <select name="platform" defaultValue={platform ?? ""} className="mt-0 block h-10 rounded-tight border border-control bg-card px-4 text-sm text-ink">
+            <select name="platform" defaultValue={platform ?? ""} className="field w-auto">
               <option value="">All platforms</option>
               {platforms.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}
             </select>

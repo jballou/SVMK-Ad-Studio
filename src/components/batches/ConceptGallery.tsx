@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/primitives";
 import { filterGallery, galleryItems, intentCounts } from "@/lib/batches/gallery";
 import { STARTER_TEMPLATES } from "@/lib/templates/intents";
 
-const chip = (on: boolean) => `rounded-round border px-4 py-0 text-xs font-medium ${on ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : "border-brand-neutral-250 bg-white text-brand-neutral-750 hover:bg-brand-neutral-100"}`;
-const select = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+const chip = (on: boolean) => `chip ${on ? "border-brand bg-brand-soft" : ""}`;
+const select = "field w-auto";
 
 export function ConceptGallery({ selected, onToggle, customRequestUrl }: { selected: string[]; onToggle: (key: string) => void; customRequestUrl: string }) {
   const all = useMemo(() => galleryItems(), []);
@@ -61,7 +61,7 @@ export function ConceptGallery({ selected, onToggle, customRequestUrl }: { selec
         </div>
 
         {shown.length === 0 ? (
-          <div className="rounded-loose border border-dashed border-brand-neutral-250 p-8 text-center text-sm text-brand-neutral-650">
+          <div className="rounded-loose border border-dashed border-control p-8 text-center text-sm text-brand-neutral-650">
             <p className="font-medium text-brand-neutral-850">No concepts match.</p>
             <p className="mt-0">Try fewer filters, or request something custom from the Brand Creative Hub.</p>
           </div>
@@ -71,7 +71,7 @@ export function ConceptGallery({ selected, onToggle, customRequestUrl }: { selec
               const on = selected.includes(c.key);
               return (
                 <li key={c.key}>
-                  <label className={`block h-full cursor-pointer rounded-loose border p-2 ${on ? "border-brand-green-600 bg-brand-green-100/40" : "border-brand-neutral-200 hover:bg-brand-neutral-50"}`}>
+                  <label className={`block h-full cursor-pointer rounded-loose border p-2 ${on ? "border-brand-green-600 bg-brand-green-100/40" : "border-line hover:bg-brand-neutral-50"}`}>
                     <span className="mb-2 block overflow-hidden rounded-tight"><ConceptThumb concept={c} /></span>
                     <span className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={() => onToggle(c.key)} aria-label={`Select ${c.key}`} className="accent-brand-green-600" /><span className="truncate font-medium">{c.key}</span></span>
                     <span className="ml-6 block text-xs font-medium text-brand-green-700">{intentName}</span>

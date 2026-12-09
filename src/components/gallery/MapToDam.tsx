@@ -72,7 +72,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
   };
 
   const list = (items: DamChoice[]) => (
-    <ul className="divide-y divide-brand-neutral-200 rounded-tight border border-brand-neutral-200">
+    <ul className="divide-y divide-brand-neutral-200 rounded-tight border border-line">
       {items.map((c) => (
         <li key={`${c.platform}:${c.name}`}>
           <label className="flex cursor-pointer items-start gap-4 p-4 hover:bg-brand-neutral-100">
@@ -91,8 +91,8 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
   return (
     <>
       <button type="button" onClick={open} className="btn btn-sm btn-secondary shrink-0"><CloudDownload aria-hidden className="size-4" />Sync ad</button>
-      <dialog ref={dialog} onClose={() => window.localStorage.setItem(seen, "1")} aria-labelledby="map-dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
-        <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+      <dialog ref={dialog} onClose={() => window.localStorage.setItem(seen, "1")} aria-labelledby="map-dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-line bg-card p-0 text-ink backdrop:bg-black/40">
+        <div className="flex items-center justify-between border-b border-line p-4">
           <h2 id="map-dam-title" className="text-base font-semibold">Sync this ad</h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden className="size-4" /></button>
         </div>
@@ -109,7 +109,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
             </>
           )}
           {campaigns.length > 0 && (
-            <div className="space-y-2 border-t border-brand-neutral-200 pt-4">
+            <div className="space-y-2 border-t border-line pt-4">
               <label className="block text-xs font-medium text-brand-neutral-650">Campaign (from the DAM&apos;s Campaign Index)
                 <select value={camp} onChange={(e) => void saveCampaign(e.target.value)} className="field field-sm mt-0 font-normal">
                   <option value="">{campaign ? "Choose another campaign…" : "No campaign"}</option>
@@ -120,7 +120,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
               {campState === "error" && <p role="alert" className="text-sm text-brand-red-500">Couldn&apos;t save that. Try again.</p>}
             </div>
           )}
-          <form onSubmit={saveLink} className="space-y-2 border-t border-brand-neutral-200 pt-4">
+          <form onSubmit={saveLink} className="space-y-2 border-t border-line pt-4">
             <label className="block text-xs font-medium text-brand-neutral-650">{linkOnly ? "Google Drive link to its file" : "Or paste a Google Drive link to its file"}
               <span className="mt-0 flex items-center gap-2">
                 <input value={link} onChange={(e) => { setLink(e.target.value); setLinkError(""); }} className="field field-sm min-w-0 flex-1 font-normal" placeholder="https://drive.google.com/file/d/…" />
@@ -131,7 +131,7 @@ export function MapToDam({ adName, review, linkOnly = false, campaigns = [], cam
           </form>
           {state === "error" && <p role="alert" className="text-sm text-brand-red-500">Couldn&apos;t save that. Try again.</p>}
         </div>
-        <div className="flex justify-end gap-2 border-t border-brand-neutral-200 p-4">
+        <div className="flex justify-end gap-2 border-t border-line p-4">
           <button type="button" onClick={close} className="btn btn-sm btn-ghost">Not now</button>
           {!linkOnly && <button type="button" onClick={save} disabled={!picked || state === "saving"} className="btn btn-sm btn-primary">{state === "saving" ? "Saving…" : "Use this DAM ad"}</button>}
         </div>

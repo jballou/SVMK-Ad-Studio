@@ -31,9 +31,9 @@ export function DeleteAd({ name }: { name: string }) {
   return (
     <>
       <button type="button" onClick={() => { setTyped(""); setError(""); dialog.current?.showModal(); }} className="btn btn-sm btn-secondary shrink-0 text-brand-red-500"><Trash2 aria-hidden className="size-4" />Delete ad</button>
-      <dialog ref={dialog} aria-labelledby="delete-ad-title" className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
+      <dialog ref={dialog} aria-labelledby="delete-ad-title" className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-loose border border-line bg-card p-0 text-ink backdrop:bg-black/40">
         <form onSubmit={confirm}>
-          <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+          <div className="flex items-center justify-between border-b border-line p-4">
             <h2 id="delete-ad-title" className="text-base font-semibold">Delete this ad?</h2>
             <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden className="size-4" /></button>
           </div>
@@ -45,7 +45,7 @@ export function DeleteAd({ name }: { name: string }) {
             </label>
             {error && <p role="alert" className="text-brand-red-500">{error}</p>}
           </div>
-          <div className="flex justify-end gap-2 border-t border-brand-neutral-200 p-4">
+          <div className="flex justify-end gap-2 border-t border-line p-4">
             <button type="button" onClick={close} className="btn btn-md btn-secondary">Cancel</button>
             <button type="submit" disabled={typed !== "Delete" || pending} className="btn btn-md btn-primary bg-brand-red-500">{pending ? "Deleting…" : "Delete ad"}</button>
           </div>

@@ -175,7 +175,7 @@ export function Gallery({ tabs, initial, stats, dataPlatforms = [], boosted = []
         <div className="overflow-x-auto card">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">Ads</caption>
-            <thead className="border-b border-brand-neutral-200 text-xs text-brand-neutral-650">
+            <thead className="border-b border-line text-xs text-brand-neutral-650">
               <tr><th className="px-4 py-2 font-medium">Creative</th><th className="px-2 font-medium">Name</th><th className="px-2 font-medium">Platform</th><th className="px-2 font-medium">Launched</th><th className="px-2 text-right font-medium">Impr.</th><th className="px-2 text-right font-medium">CTR</th><th className="px-2 font-medium">Tags</th><th className="px-4 font-medium">Status</th></tr>
             </thead>
             <tbody className="divide-y divide-brand-neutral-150">

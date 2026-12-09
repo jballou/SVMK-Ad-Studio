@@ -77,8 +77,8 @@ function ImportDamInner() {
   return (
     <>
       <button type="button" onClick={() => { setStage({ name: "idle" }); dialog.current?.showModal(); }} className="btn btn-sm btn-secondary"><Upload aria-hidden className="size-4" /> Import from the DAM sheet</button>
-      <dialog ref={dialog} aria-labelledby="dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
-        <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+      <dialog ref={dialog} aria-labelledby="dam-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-line bg-card p-0 text-ink backdrop:bg-black/40">
+        <div className="flex items-center justify-between border-b border-line p-4">
           <h2 id="dam-title" className="text-lg font-semibold">Import from the DAM sheet</h2>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden /></button>
         </div>

@@ -23,7 +23,7 @@ async function Body({ searchParams }: { searchParams: Promise<{ ms?: string }> }
       <h1 className="text-lg font-semibold">Loadable timing</h1>
       <p className="text-sm text-brand-neutral-650">Pick a load time. Under ~150ms no loader should appear; otherwise it should play for 1.5s in total, fade out, then show the content.</p>
       <Probe key={ms} />
-      <div id="region" className="min-h-16 rounded-loose border border-brand-neutral-200 bg-white p-4">
+      <div id="region" className="min-h-16 card p-4">
         <Loadable key={ms}><Slow ms={ms} /></Loadable>
       </div>
     </main>

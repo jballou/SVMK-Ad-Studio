@@ -36,7 +36,7 @@ export function LpGrid({ pages, initial = {} }: { pages: LpCardData[]; initial?:
   const label = "text-xs font-medium text-brand-neutral-650";
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+      <div className="flex flex-wrap items-end gap-4 card p-4">
         <label className={label}>Search
           <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Page or URL" className={`${selectCls} w-48 pl-8`} /></span>
         </label>

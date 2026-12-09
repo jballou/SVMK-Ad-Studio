@@ -45,7 +45,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ range?: strin
       <div className="flex flex-wrap items-center justify-between gap-4">
         <nav aria-label="Group by" className="flex flex-wrap gap-2">
           {Object.entries(DIMS).map(([k, d]) => (
-            <Link key={k} href={href(k)} aria-current={k === dimKey ? "true" : undefined} className={`rounded-round border px-4 py-0 text-xs font-medium ${k === dimKey ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : "border-brand-neutral-250 bg-white text-brand-neutral-750 hover:bg-brand-neutral-100"}`}>{d.label}</Link>
+            <Link key={k} href={href(k)} aria-current={k === dimKey ? "true" : undefined} className={`chip ${k === dimKey ? "border-brand bg-brand-soft" : ""}`}>{d.label}</Link>
           ))}
         </nav>
         <RangePicker current={range} basePath="/performance/creatives" extra={{ by: dimKey }} />

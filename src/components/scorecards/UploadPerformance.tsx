@@ -33,7 +33,7 @@ function Working({ text }: { text: string }) {
 
 /** Rows per request. Server actions cap the body at 4 MB, so big files go up in parts. */
 const CHUNK_ROWS = 10_000;
-const sel = "h-10 w-full rounded-tight border border-control bg-card px-4 text-sm text-ink";
+const sel = "field";
 
 type Stage =
   | { name: "idle" }
@@ -151,8 +151,8 @@ function UploadPerformanceInner({ label = "Upload performance", variant = "secon
   return (
     <>
       <button type="button" onClick={open} className={`btn btn-sm ${variant === "primary" ? "btn-primary" : "btn-secondary"}`}><Upload aria-hidden className="size-4" /> {label}</button>
-      <dialog ref={dialog} aria-labelledby="upload-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-brand-neutral-200 bg-card p-0 text-ink backdrop:bg-black/40">
-        <div className="flex items-center justify-between border-b border-brand-neutral-200 p-4">
+      <dialog ref={dialog} aria-labelledby="upload-title" className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-loose border border-line bg-card p-0 text-ink backdrop:bg-black/40">
+        <div className="flex items-center justify-between border-b border-line p-4">
           <h2 id="upload-title" className="text-lg font-semibold">Upload performance</h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-sm btn-ghost"><X aria-hidden /></button>
         </div>
@@ -164,7 +164,7 @@ function UploadPerformanceInner({ label = "Upload performance", variant = "secon
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }}
                 onDragLeave={() => setOver(false)}
                 onDrop={(e) => { e.preventDefault(); setOver(false); void onFiles(e.dataTransfer.files); }}
-                className={`flex cursor-pointer flex-col items-center gap-2 rounded-loose border-2 border-dashed p-8 text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-periwinkle-500 ${over ? "border-brand-green-600 bg-brand-neutral-100" : "border-brand-neutral-250"}`}
+                className={`flex cursor-pointer flex-col items-center gap-2 rounded-loose border-2 border-dashed p-8 text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-periwinkle-500 ${over ? "border-brand-green-600 bg-brand-neutral-100" : "border-control"}`}
               >
                 <FileUp className="size-8 text-muted" aria-hidden />
                 <span className="text-sm font-medium">Drop your exports here, or click to choose files</span>

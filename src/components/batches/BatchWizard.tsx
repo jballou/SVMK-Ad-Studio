@@ -24,7 +24,7 @@ import { PLATFORM_LABEL } from "@/lib/ui/colors";
 const STEPS = ["Concepts", "Copy deck", "Platforms", "Preview", "Review"] as const;
 type CopyEdit = Pick<DeckRowData, "platformHeadline" | "intro">;
 
-const field = "h-9 w-full rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40";
+const field = "field";
 
 export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { existing: string[]; defaultMonth: string; customRequestUrl: string }) {
   const [step, setStep] = useState(0);
@@ -134,7 +134,7 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
         <ol className="flex flex-wrap gap-2" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li key={s}>
-              <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className={`flex items-center gap-2 rounded-round border px-4 py-2 text-sm font-medium disabled:cursor-not-allowed ${i === step ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : i < step ? "border-brand-neutral-250 bg-white text-brand-neutral-800 hover:bg-brand-neutral-100" : "border-brand-neutral-200 bg-brand-neutral-100 text-brand-neutral-550"}`}>
+              <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className={`flex items-center gap-2 rounded-round border px-4 py-2 text-sm font-medium disabled:cursor-not-allowed ${i === step ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : i < step ? "border-control bg-card text-brand-neutral-800 hover:bg-brand-neutral-100" : "border-line bg-brand-neutral-100 text-brand-neutral-550"}`}>
                 <span className={`grid size-5 place-items-center rounded-round text-xs ${i < step ? "bg-brand-green-600 text-white" : "bg-brand-neutral-200 text-brand-neutral-800"}`}>{i < step ? <Check className="size-3" aria-hidden /> : i + 1}</span>{s}
               </button>
             </li>
@@ -153,7 +153,7 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
             <p className="mb-4 flex items-center gap-2 text-xs text-brand-neutral-650"><FileSpreadsheet className="size-4" aria-hidden />Linked by {deck.linkedBy}. Edits below apply to this batch only; update the sheet to keep them.</p>
             <div className="space-y-4">
               {checks.map(({ row, issues }) => (
-                <div key={row.adBase} className="rounded-loose border border-brand-neutral-200 p-4">
+                <div key={row.adBase} className="rounded-loose border border-line p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold">{row.adBase}</span>
                     {issues.length === 0 ? <span className="inline-flex items-center gap-2 text-xs text-brand-green-600"><CircleCheck className="size-4" aria-hidden />Ready</span> : <span className="flex flex-wrap gap-2">{issues.map((i) => <span key={i.message} className={`inline-flex items-center gap-2 text-xs ${i.severity === "error" ? "text-brand-red-500" : "text-brand-orange-600"}`}>{i.severity === "error" ? <CircleX className="size-4" aria-hidden /> : <AlertTriangle className="size-4" aria-hidden />}{i.message}</span>)}</span>}
@@ -188,7 +188,7 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
                   <legend className="mb-2 text-sm font-semibold">{PLATFORM_LABEL[pf]}</legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {allPlacements().filter((p) => p.platform === pf).map((p) => (
-                      <label key={p.key} className={`flex cursor-pointer items-start gap-4 rounded-loose border p-4 ${placements.includes(p.key) ? "border-brand-green-600 bg-brand-green-100/40" : "border-brand-neutral-200 hover:bg-brand-neutral-50"}`}>
+                      <label key={p.key} className={`flex cursor-pointer items-start gap-4 rounded-loose border p-4 ${placements.includes(p.key) ? "border-brand-green-600 bg-brand-green-100/40" : "border-line hover:bg-brand-neutral-50"}`}>
                         <input type="checkbox" checked={placements.includes(p.key)} onChange={() => setPlacements(toggle(placements, p.key))} className="mt-0 accent-brand-green-600" />
                         <span className="min-w-0 text-sm"><span className="block font-medium">{p.label}</span><span className="block text-xs text-brand-neutral-650">{p.sizes.map((s) => `${s.w}×${s.h}`).join(", ")}</span>{p.verifiedOn === null && <span className="mt-0 block text-xs text-brand-orange-600">Spec not yet verified</span>}{p.notes && <span className="block text-xs text-brand-neutral-650">{p.notes}</span>}</span>
                       </label>
@@ -203,7 +203,7 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
         {step === 3 && pc && previewRow && (
           <Card title="Preview and design" description="Edit each concept's imagery and text, then check it in the platform UI. Checks run for every size you selected." actions={
             <label className="flex items-center gap-2 text-xs font-medium text-brand-neutral-650">Concept
-              <select value={pc} onChange={(e) => setPreviewConcept(e.target.value)} className="h-9 w-48 shrink-0 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm focus-visible:border-brand-green-400 focus-visible:outline-2 focus-visible:outline-brand-green-400/40">
+              <select value={pc} onChange={(e) => setPreviewConcept(e.target.value)} className="field w-48 shrink-0">
                 {picked.map((k) => { const n = qa.get(k); return <option key={k} value={k}>{k}{n?.errors ? ` (${n.errors} error${n.errors === 1 ? "" : "s"})` : n?.warnings ? ` (${n.warnings} warning${n.warnings === 1 ? "" : "s"})` : ""}</option>; })}
               </select>
             </label>
@@ -218,10 +218,10 @@ export function BatchWizard({ existing, defaultMonth, customRequestUrl }: { exis
               <label className="text-xs font-medium text-brand-neutral-650">Batch name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName} className={`${field} mt-0`} /></label>
               <label className="text-xs font-medium text-brand-neutral-650">Launch month<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${field} mt-0`} /></label>
             </div>
-            <div className="overflow-x-auto rounded-tight border border-brand-neutral-200">
+            <div className="overflow-x-auto rounded-tight border border-line">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Ads this batch will create</caption>
-                <thead className="border-b border-brand-neutral-200 text-xs text-brand-neutral-650"><tr><th className="px-4 py-2 font-medium">Ad name</th><th className="px-4 font-medium">Platform</th><th className="px-4 font-medium">Size</th><th className="px-4 font-medium">Result</th></tr></thead>
+                <thead className="border-b border-line text-xs text-brand-neutral-650"><tr><th className="px-4 py-2 font-medium">Ad name</th><th className="px-4 font-medium">Platform</th><th className="px-4 font-medium">Size</th><th className="px-4 font-medium">Result</th></tr></thead>
                 <tbody className="divide-y divide-brand-neutral-150">
                   {plan.map((p) => (
                     <tr key={p.name}><td className="px-4 py-2 font-medium">{p.name}</td><td className="px-4 text-brand-neutral-750">{PLATFORM_LABEL[p.platform]}</td><td className="px-4 tabular-nums text-brand-neutral-750">{p.width}×{p.height}</td><td className="px-4">{p.exists ? <span className="text-xs text-brand-orange-600">Already exists, skipped</span> : <span className="text-xs text-brand-green-600">New draft</span>}</td></tr>

@@ -27,7 +27,7 @@ export function PreviewSwitcher({ ad }: { ad: Pick<AdRecord, "art" | "copy" | "w
       {options.length > 1 && (
         <div role="group" aria-label="Preview placement" className="flex flex-wrap gap-2">
           {options.map((p) => (
-            <button key={p.key} type="button" aria-pressed={p.key === placement} onClick={() => setPlacement(p.key)} className={`rounded-round border px-4 py-0 text-xs font-medium ${p.key === placement ? "border-brand-green-600 bg-brand-green-100 text-brand-green-800" : "border-brand-neutral-250 bg-white text-brand-neutral-750 hover:bg-brand-neutral-100"}`}>{p.label}</button>
+            <button key={p.key} type="button" aria-pressed={p.key === placement} onClick={() => setPlacement(p.key)} className={`chip ${p.key === placement ? "border-brand bg-brand-soft" : ""}`}>{p.label}</button>
           ))}
         </div>
       )}
@@ -35,7 +35,7 @@ export function PreviewSwitcher({ ad }: { ad: Pick<AdRecord, "art" | "copy" | "w
         {over > 0 && (
           <span className="absolute right-2 top-2 z-10">
             <Tip label={`${over} characters over LinkedIn's ${introMax}-character intro limit. The red part is cut off in the feed.`} className="[&>span:last-child]:!left-auto [&>span:last-child]:right-0 [&>span:last-child]:!translate-x-0 [&>span:last-child]:whitespace-normal [&>span:last-child]:w-64">
-              <span role="img" aria-label={`Intro is ${over} characters over the ${introMax}-character limit`} tabIndex={0} className="flex size-8 items-center justify-center rounded-round bg-white text-brand-orange-600 shadow-sm"><TriangleAlert aria-hidden className="size-4" /></span>
+              <span role="img" aria-label={`Intro is ${over} characters over the ${introMax}-character limit`} tabIndex={0} className="flex size-8 items-center justify-center rounded-round bg-card text-brand-orange-600 shadow-sm"><TriangleAlert aria-hidden className="size-4" /></span>
             </Tip>
           </span>
         )}

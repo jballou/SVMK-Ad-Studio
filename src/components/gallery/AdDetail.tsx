@@ -163,7 +163,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
       </header>
 
       {dataMissing && (
-        <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
+        <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-card p-4 text-sm">
           <TrendingDown aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">Data missing.</strong> Other {platformLabel(ad.platform)} ads have performance numbers, but none are linked to this one. Its numbers may be filed under a different name in the report: use Link data to pick the report ad that is this ad.</p>
           <CanEdit><LinkData adName={ad.name} /></CanEdit>
@@ -171,7 +171,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
       )}
 
       {ad.tags.damMissing && (
-        <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-white p-4 text-sm">
+        <div role="note" className="mb-6 flex items-start gap-2 rounded-tight border border-brand-orange-600 bg-card p-4 text-sm">
           <ImageOff aria-hidden className="mt-0 size-4 shrink-0 text-brand-orange-600" />
           <p className="min-w-0 flex-1"><strong className="font-semibold">DAM entry missing.</strong> This ad comes from an uploaded performance report, and no single ad in the DAM sheet matches its name ({ad.name}) by concept, month and dimensions or duration. {ad.tags.damReview ? "Some DAM ads look close; use Sync ad to choose the right one or paste its Drive link." : "Add it to the Ad Repository and click Reload, or use Sync ad to pick its DAM ad or paste its Drive link."}</p>
           <CanEdit><MapToDam adName={ad.name} review={!!ad.tags.damReview} campaigns={campaignNames} campaign={ad.campaign ?? ""} /></CanEdit>
@@ -190,7 +190,7 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
               <ul className="flex flex-wrap items-end gap-4">
                 {siblings.map((s) => (
                   <li key={s.id} className="w-24"><Link href={adPath(origin, s.name, qs)} className="block space-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-periwinkle-500">
-                    <span className="block overflow-hidden rounded-tight border border-brand-neutral-200"><AdArt art={s.art} copy={s.copy} width={s.width} height={s.height} showCta={false} composition={s.composition} placementKey={s.placement} imageUrl={s.imageUrl} /></span>
+                    <span className="block overflow-hidden rounded-tight border border-line"><AdArt art={s.art} copy={s.copy} width={s.width} height={s.height} showCta={false} composition={s.composition} placementKey={s.placement} imageUrl={s.imageUrl} /></span>
                     <span className="block truncate text-xs text-brand-neutral-650" title={s.name}>{s.width}×{s.height} · {s.platform}</span>
                   </Link></li>
                 ))}

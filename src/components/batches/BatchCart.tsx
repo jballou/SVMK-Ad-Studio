@@ -24,7 +24,7 @@ export function BatchCart({ picked, onRemove, onClear, adsToCreate, alreadyExist
 }) {
   const single = picked.length === 1;
   return (
-    <aside aria-label="Your batch" className="h-fit rounded-loose border border-brand-neutral-200 bg-white p-4 text-sm lg:sticky lg:top-20">
+    <aside aria-label="Your batch" className="h-fit card p-4 text-sm lg:sticky lg:top-20">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{single ? "Your ad" : "Your batch"} <span className="font-normal text-brand-neutral-650">({picked.length})</span></h2>
         {picked.length > 0 && <button type="button" onClick={onClear} className="inline-flex items-center gap-2 text-xs font-medium text-brand-neutral-650 hover:text-brand-red-500"><Trash2 className="size-3" aria-hidden />Clear</button>}
@@ -38,7 +38,7 @@ export function BatchCart({ picked, onRemove, onClear, adsToCreate, alreadyExist
             const c = conceptByKey(k);
             const intent = STARTER_TEMPLATES.find((t) => t.slug === conceptIntent(k))?.name;
             return (
-              <li key={k} className="flex items-center gap-2 rounded-tight border border-brand-neutral-150 p-2">
+              <li key={k} className="flex items-center gap-2 rounded-tight border border-line p-2">
                 <span className="block w-12 shrink-0 overflow-hidden rounded-tight">{c && <ConceptThumb concept={c} />}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{k}</span><span className="block truncate text-xs text-brand-neutral-650">{intent}</span></span>
                 <button type="button" onClick={() => onRemove(k)} aria-label={`Remove ${k}`} className="grid size-6 shrink-0 place-items-center rounded-tight text-brand-neutral-650 hover:bg-brand-neutral-100 hover:text-brand-red-500"><X className="size-3.5" aria-hidden /></button>
@@ -48,7 +48,7 @@ export function BatchCart({ picked, onRemove, onClear, adsToCreate, alreadyExist
         </ul>
       )}
 
-      <div className="mt-4 border-t border-brand-neutral-150 pt-4">
+      <div className="mt-4 border-t border-line pt-4">
         {step >= 2 && <p className="mb-0 text-xs text-brand-neutral-650">{placements} placement{placements === 1 ? "" : "s"} selected</p>}
         <p className="text-xs text-brand-neutral-650">{step >= 2 ? "Ads to create" : "Dimensions are chosen in the Platforms step"}</p>
         {step >= 2 && <p className="text-2xl font-semibold tabular-nums">{adsToCreate}</p>}

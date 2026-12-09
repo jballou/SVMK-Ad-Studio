@@ -12,7 +12,7 @@ export function noDataReason(ws: { ads: unknown[]; daily: unknown[]; dummy: bool
 
 export function NoData({ reason }: { reason: { title: string; body: string; href?: string } }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-loose border border-dashed border-brand-neutral-250 p-8 text-center" role="status">
+    <div className="flex flex-col items-center gap-4 rounded-loose border border-dashed border-control p-8 text-center" role="status">
       <h2 className="text-lg font-semibold">{reason.title}</h2>
       <p className="max-w-xl text-sm text-muted">{reason.body}</p>
       <div className="flex gap-2"><UploadPerformance variant="primary" />{reason.href && <Link href={reason.href} className="btn btn-md btn-secondary">View by period</Link>}</div>

@@ -33,7 +33,7 @@ const CRITERIA: { key: Criterion; label: string; manual?: boolean }[] = [
 const BANDS: Band[] = ["keep-scale", "monitor-optimize", "optimize-test", "refresh-pause"];
 const markLabel = (v: boolean | null) => (v === null ? "not applicable" : v ? "met" : "not met");
 const PAGE = 12;
-const sel = "h-9 rounded-tight border border-brand-neutral-250 bg-white px-2 text-sm";
+const sel = "field w-auto";
 
 /** Where a manual criterion's answer came from, in a line under it. */
 function noteFor(human: boolean | undefined, auto?: Assessments[ManualCriterion]): string {
@@ -137,14 +137,14 @@ export function Scorecards({ ads, benchmarks, totals, checks, assess, today, gat
           router.refresh();
         };
         return (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 card p-4">
             {rating.endsWith("…") ? <Working text={rating} /> : <p className="text-sm text-brand-neutral-650" role="status">{rating || "Campaign comes from the DAM. The AI rates landing page, CTA and ICP from each ad's copy, landing page and targeting. Anything you tick or untick overrides it."}</p>}
             <Button variant="outline" onClick={run} disabled={!todo.length || (!!rating && rating.endsWith("…"))}>Rate {todo.length || ""} unrated with AI</Button>
           </div>
         );
       })()}
 
-      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+      <div className="flex flex-wrap items-end gap-4 card p-4">
         <label className="text-xs font-medium text-brand-neutral-650">Platform<select value={platform} onChange={(e) => { setPlatform(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{platformKeys().map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Status<select value={status} onChange={(e) => { setStatus(e.target.value); reset(); }} className={`${sel} mt-0 block capitalize`}><option value="">All</option>{["live", "paused", "retired"].map((p) => <option key={p}>{p}</option>)}</select></label>
         <label className="text-xs font-medium text-brand-neutral-650">Band<select value={band} onChange={(e) => { setBand(e.target.value); reset(); }} className={`${sel} mt-0 block`}><option value="">All</option>{BANDS.map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}<option value="too-early">Too early</option><option value="no-data">No data available</option></select></label>
@@ -156,7 +156,7 @@ export function Scorecards({ ads, benchmarks, totals, checks, assess, today, gat
 
       <div className="grid gap-4 xl:grid-cols-2">
         {visible.map(({ ad, card }) => (
-          <article key={ad.id} className="min-w-0 space-y-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+          <article key={ad.id} className="min-w-0 space-y-4 card p-4">
             <header className="flex items-start gap-4">
               <Link href={`/gallery/${ad.name}`} className="shrink-0" aria-label={`Open ${ad.name}`}><AdThumb ad={ad} w={72} h={56} /></Link>
               <div className="min-w-0 flex-1">
