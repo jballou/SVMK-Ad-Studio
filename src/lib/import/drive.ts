@@ -90,12 +90,12 @@ export async function downloadDrive(id: string): Promise<{ bytes: Uint8Array; na
   }
 }
 
-/** An audio file's bytes, for transcribing. */
+/** An audio or video file's bytes, for transcribing. */
 export async function downloadDriveAudio(id: string, maxBytes = 15 * 1024 * 1024): Promise<{ bytes: Uint8Array; name: string; mimeType: string } | null> {
   const c = await client();
   try {
     const meta = await c.request<{ name: string; mimeType: string; size?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=name,mimeType,size&${COMMON}` });
-    if (!meta.data.mimeType.startsWith("audio/")) throw new AssetError(`"${meta.data.name}" isn't an audio file.`, 415);
+    if (!/^(audio|video)\//.test(meta.data.mimeType)) throw new AssetError(`"${meta.data.name}" isn't an audio or video file.`, 415);
     if (meta.data.size && Number(meta.data.size) > maxBytes) return null;
     const res = await c.request<ArrayBuffer>({ url: `${API}/${encodeURIComponent(id)}?alt=media&${COMMON}`, responseType: "arraybuffer" });
     return { bytes: new Uint8Array(res.data), name: meta.data.name, mimeType: meta.data.mimeType };

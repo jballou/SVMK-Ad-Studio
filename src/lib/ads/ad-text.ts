@@ -16,7 +16,15 @@ export const adDriveId = (a: { driveFileId?: string; imageUrl?: string }) => a.d
 export async function loadAdTexts(): Promise<Map<string, string>> {
   const db = await getDb();
   const rows = await db.select().from(t.appSettings).where(like(t.appSettings.key, `${PREFIX}%`));
-  return new Map(rows.map((r) => [r.key.slice(PREFIX.length), (r.value as { text?: string })?.text ?? ""]));
+  const texts = new Map(rows.map((r) => [r.key.slice(PREFIX.length), (r.value as { text?: string })?.text ?? ""]));
+  // What's spoken in audio and video ads, from their kept transcripts, joins the words on screen.
+  const spoken = await db.select().from(t.appSettings).where(like(t.appSettings.key, "transcript:%"));
+  for (const r of spoken) {
+    const id = r.key.slice("transcript:".length);
+    const words = ((r.value as { captions?: { text?: string }[] })?.captions ?? []).map((c) => c.text ?? "").join(" ");
+    if (words) texts.set(id, `${texts.get(id) ?? ""} ${words}`.trim());
+  }
+  return texts;
 }
 
 async function readText(driveId: string): Promise<string> {

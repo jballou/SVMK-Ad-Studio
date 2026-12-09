@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, like, sql } from "drizzle-orm";
+import { and, eq, isNotNull, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
 import { generateText, Output } from "ai";
@@ -26,7 +26,7 @@ export async function getTranscript(driveId: string): Promise<{ captions: Captio
   const { output } = await generateText({
     model: google(process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"),
     messages: [{ role: "user", content: [
-      { type: "text", text: "Transcribe the speech in this audio. Return phrases of a sentence or less, each with its start and end time in seconds from the beginning. Skip music and silence. If there is no speech, return an empty list." },
+      { type: "text", text: "Transcribe the speech in this audio or video. Return phrases of a sentence or less, each with its start and end time in seconds from the beginning. Skip music and silence. If there is no speech, return an empty list." },
       { type: "file", data: bytes, mediaType: mimeType },
     ] }],
     output: Output.array({ element: z.object({ start: z.number(), end: z.number(), text: z.string() }) }),
@@ -49,7 +49,7 @@ export async function warmTranscripts(limit = 2): Promise<number> {
   if (!transcriptionConfigured()) return 0;
   const db = await getDb();
   const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
-    .where(and(isNotNull(t.ads.driveFileId), like(t.ads.fileMime, "audio/%"), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId})`))
+    .where(and(isNotNull(t.ads.driveFileId), or(like(t.ads.fileMime, "audio/%"), like(t.ads.fileMime, "video/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId})`))
     .groupBy(t.ads.driveFileId);
   let done = 0;
   for (const { id } of rows) {
