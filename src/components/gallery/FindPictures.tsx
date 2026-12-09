@@ -7,6 +7,13 @@ import { RefreshCw } from "lucide-react";
 import { LogoLoader } from "@/components/ui/logo-loader";
 import { detectFileTypesAction, findDrivePicturesAction, indexAdTextAction, syncDamSheetAction } from "@/app/actions";
 
+/** Runs one server call, trying again twice if it throws (a dropped connection, or a deploy landing mid-run). */
+async function retry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let n = 0; ; n += 1) {
+    try { return await fn(); } catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+  }
+}
+
 /** Re-reads the DAM sheet (ads, file links, Campaign Index), then looks in Drive for any creative still without a picture. Safe to repeat. */
 function ReloadInner() {
   const router = useRouter();
@@ -14,33 +21,34 @@ function ReloadInner() {
   const run = async () => {
     setState({ working: true, text: "Reading the DAM sheet…" });
     try {
-      const sheet = await syncDamSheetAction();
+      const sheet = await retry(() => syncDamSheetAction());
       if (!sheet.ok) return setState({ working: false, text: sheet.error });
       let after = 0, found = 0;
       for (let i = 0; i < 200; i += 1) {
         setState({ working: true, text: `Sheet read (${sheet.created + sheet.updated} ads). Looking in Drive for the rest…` });
-        const r = await findDrivePicturesAction(after);
+        const r = await retry(() => findDrivePicturesAction(after));
         if (!r.ok) break;
         found += r.found; after = r.nextAfter;
         if (r.done) break;
       }
       for (let i = 0; i < 400; i += 1) {
         setState({ working: true, text: "Checking each linked file's type in Drive…" });
-        const r = await detectFileTypesAction();
+        const r = await retry(() => detectFileTypesAction());
         if (!r.ok || !r.checked || !r.remaining) break;
         setState({ working: true, text: `Checking each linked file's type in Drive (${r.remaining} to go)…` });
       }
       let failed = 0;
       for (let i = 0; i < 600 && failed < 3; i += 1) {
-        const r = await indexAdTextAction(i === 0);
+        const r = await retry(() => indexAdTextAction(i === 0));
         if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
         if (!r.ok || !r.remaining) break;
         setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go)…` });
       }
       setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}.` });
       router.refresh();
-    } catch {
-      setState({ working: false, text: "Something went wrong. Running it again is safe." });
+    } catch (e) {
+      const why = e instanceof Error && e.message ? ` (${e.message.slice(0, 80)})` : "";
+      setState({ working: false, text: `Something went wrong${why}. Running it again is safe.` });
     }
   };
   return (

@@ -2,7 +2,8 @@
 
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronsDown, ChevronsUp, Search, X } from "lucide-react";
+import { ArrowUpDown, ChevronsDown, ChevronsUp, FileImage, Funnel, Globe, Layers, RadioTower, Search, Tag, ToggleRight, TrendingUpDown, User, X } from "lucide-react";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { MEDIA, mediaOf } from "@/components/ads/badges";
 import { Button } from "@/components/ui/button-1";
 import { DateRangeFilter, type DateRange } from "@/components/ui/DateRangeFilter";
@@ -62,8 +63,6 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
 /** The search and filters in one box, with `children` beside it (the Ad gallery's Grid / Gallery / List switch). */
 export function AdFilterBar({ ads, filters, showMedia = true, range, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; /** A date range filter row; the page re-reads the numbers for the range. */ range?: { value: DateRange | null; quarters: Quarter[]; onChange: (r: DateRange | null) => void }; children?: ReactNode }) {
   const { f, set, active, clear } = filters;
-  const label = "block text-xs font-medium text-brand-neutral-650";
-  const sel = `${selectCls} mt-2`;
   const [open, setOpen] = useState(true);
   const topics = useMemo(() => distinct(ads, (a) => (a.content ? [a.content.topic] : [])), [ads]);
   const geos = useMemo(() => distinct(ads, (a) => a.tags.geo ?? []), [ads]);
@@ -78,18 +77,18 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
             {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : active ? "Filters on" : "Filters"}
           </button>
         </div>
-        <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} grid-cols-2 items-end gap-4 sm:grid-cols-4`}>
+        <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} items-start gap-4 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]`}>
           {range && <div className="col-span-full"><DateRangeFilter value={range.value} quarters={range.quarters} onChange={range.onChange} /></div>}
-          <div className={label}>Platform<MultiSelect label="Platform" value={f.platform} onChange={(v) => set({ platform: v })} options={distinct(ads, (a) => [a.platform]).map((p) => ({ value: p, label: PLATFORM_LABEL[p] ?? p }))} /></div>
-          {showMedia && <div className={label}>Media<MultiSelect label="Media" value={f.media} onChange={(v) => set({ media: v })} options={MEDIA.map((m) => ({ value: m, label: m }))} /></div>}
-          <label className={label}>Status<select value={f.status} onChange={(e) => set({ status: e.target.value })} className={`${sel} capitalize`}><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className={label}>Persona<select value={f.persona} onChange={(e) => set({ persona: e.target.value })} className={sel}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</select></label>
-          <div className={label}>Funnel<MultiSelect label="Funnel" value={f.funnel} onChange={(v) => set({ funnel: v })} options={distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => ({ value: p, label: p }))} /></div>
-          {geos.length > 0 && <div className={label}>Geo<MultiSelect label="Geo" value={f.geo} onChange={(v) => set({ geo: v })} options={geos.map((g) => ({ value: g, label: g }))} /></div>}
-          {topics.length > 0 && <label className={label}>Topic<select value={f.topic} onChange={(e) => set({ topic: e.target.value })} className={sel}><option value="">All</option>{topics.map((p) => <option key={p}>{p}</option>)}</select></label>}
-          {types.length > 0 && <label className={label}>Type<select value={f.type} onChange={(e) => set({ type: e.target.value })} className={sel}><option value="">All</option>{types.map((p) => <option key={p}>{p}</option>)}</select></label>}
-          <label className={label}>Performance data<select value={f.data} onChange={(e) => set({ data: e.target.value })} className={sel}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></select></label>
-          <label className={label}>Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value })} className={sel}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <MultiSelect icon={RadioTower} label="Platform" value={f.platform} onChange={(v) => set({ platform: v })} options={distinct(ads, (a) => [a.platform]).map((p) => ({ value: p, label: PLATFORM_LABEL[p] ?? p }))} />
+          {showMedia && <MultiSelect icon={FileImage} label="Media" value={f.media} onChange={(v) => set({ media: v })} options={MEDIA.map((m) => ({ value: m, label: m }))} />}
+          <FilterSelect icon={ToggleRight} label="Status" value={f.status} onChange={(v) => set({ status: v })} className="capitalize"><option value="">All</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</FilterSelect>
+          <FilterSelect icon={User} label="Persona" value={f.persona} onChange={(v) => set({ persona: v })}><option value="">All</option>{distinct(ads, (a) => a.tags.persona).map((p) => <option key={p}>{p}</option>)}</FilterSelect>
+          <MultiSelect icon={Funnel} label="Funnel" value={f.funnel} onChange={(v) => set({ funnel: v })} options={distinct(ads, (a) => (a.tags.funnel ? [a.tags.funnel] : [])).map((p) => ({ value: p, label: p }))} />
+          {geos.length > 0 && <MultiSelect icon={Globe} label="Geo" value={f.geo} onChange={(v) => set({ geo: v })} options={geos.map((g) => ({ value: g, label: g }))} />}
+          {topics.length > 0 && <FilterSelect icon={Tag} label="Topic" value={f.topic} onChange={(v) => set({ topic: v })}><option value="">All</option>{topics.map((p) => <option key={p}>{p}</option>)}</FilterSelect>}
+          {types.length > 0 && <FilterSelect icon={Layers} label="Type" value={f.type} onChange={(v) => set({ type: v })}><option value="">All</option>{types.map((p) => <option key={p}>{p}</option>)}</FilterSelect>}
+          <FilterSelect icon={TrendingUpDown} label="Performance data" value={f.data} onChange={(v) => set({ data: v })}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></FilterSelect>
+          <FilterSelect icon={ArrowUpDown} label="Sort" value={f.sort} onChange={(v) => set({ sort: v })}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</FilterSelect>
           {active && <div><Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button></div>}
         </div>
       </div>

@@ -1,12 +1,14 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { FilterTag } from "@/components/ui/filter-select";
 
 export interface MultiOption { value: string; label: string }
 
 /** A dropdown that takes several choices, shown as tags in the field. `value` is the picked values joined by commas ("" = all). */
-export function MultiSelect({ value, onChange, options, placeholder = "All", label }: { value: string; onChange: (v: string) => void; options: MultiOption[]; placeholder?: string; label: string }) {
+export function MultiSelect({ value, onChange, options, placeholder = "All", label, icon }: { value: string; onChange: (v: string) => void; options: MultiOption[]; placeholder?: string; label: string; /** Shown inside the field with the label, in place of a label above it. */ icon?: LucideIcon }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useId();
@@ -24,9 +26,10 @@ export function MultiSelect({ value, onChange, options, placeholder = "All", lab
   }, [open]);
 
   return (
-    <div ref={root} className="relative mt-2">
+    <div ref={root} className="relative">
       <button type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={list} onClick={() => setOpen((o) => !o)} className="field flex items-center gap-2 text-left">
         <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          {icon && <FilterTag icon={icon} label={label} />}
           {picked.length === 0 ? <span className="text-ink">{placeholder}</span> : picked.map((v) => <span key={v} className="shrink-0 rounded-round bg-n-150 px-2 text-xs font-medium leading-5 text-ink">{labelOf(v)}</span>)}
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-n-700" />
