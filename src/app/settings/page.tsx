@@ -178,7 +178,7 @@ async function Content({ flag }: { flag?: string }) {
       <Card title="Ignored ads" description="Report lines dismissed from Unmatched ads, and ads deleted in Ad Studio. Restore one to bring it back."><IgnoredAds items={ignored} /></Card>
 
       <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} icon={connected ? LinkInterlocked : LinkBroken} chevron={false}>{connected ? "Connected" : "Not connected"}</Chip>}>
-        <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Reading as ${person.email} until a service account is set up.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
+        <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Connected as ${person.email}. Ad Studio reads Drive and the DAM sheet as this account; use Reconnect to switch accounts.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>
         {flag && GOOGLE_MSG[flag] && <p className="mt-2 text-sm" role="status">{GOOGLE_MSG[flag]}</p>}
         {!driveConfigured() && <AdminOnly><a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a></AdminOnly>}
       </Card>
