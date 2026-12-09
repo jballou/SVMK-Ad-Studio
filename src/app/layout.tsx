@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { MovedNotice } from "@/components/shell/MovedNotice";
 import { AppShell } from "@/components/shell/AppShell";
 import "./globals.css";
+import "./skin-tile.css";
 
 export const metadata: Metadata = {
   title: "Ad Studio",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" data-skin={process.env.NEXT_PUBLIC_SKIN ?? "tile"} className="h-full antialiased">
       <head>
         {/* National 2, the same face and files as Brand Creative Hub (declared in globals.css). */}
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous" href="https://prod.smassets.net/assets/static/fonts/national2/regular.woff2" />

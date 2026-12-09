@@ -1,0 +1,100 @@
+/* ---- Tile skin ----
+   A quiet, tonal look taken from Foundra's style: floating frame, borderless tinted tiles, one dark anchor
+   (the active nav pill), calm staggered entrances. Same colors, type and behavior as before.
+
+   Rollback, easiest first:
+   1. Set NEXT_PUBLIC_SKIN=classic (Vercel env or .env.local) and redeploy: this whole file stops applying.
+   2. Delete the import of this file in layout.tsx.
+   3. git revert the restyle commits.
+
+   Everything here is scoped to :root[data-skin="tile"] and unlayered, so it wins over component utilities
+   without !important. Controls keep their outlines (WCAG): only cards and panels lose theirs. */
+
+:root[data-skin="tile"] {
+  --tile: #efede9;          /* card fill on the paper panel */
+  --tile-hi: #e8e5e0;       /* hover */
+  --tile-well: #e4e1db;     /* a recessed area inside a tile */
+  --frame-gap: 16px;
+  --stagger: 40ms;
+}
+:root[data-skin="tile"][data-theme="dark"] {
+  --tile: #1d2622;
+  --tile-hi: #232d28;
+  --tile-well: #161d1a;
+}
+
+/* Frame: the content panel floats on the shell with a wider margin and no outline. */
+:root[data-skin="tile"] .shell {
+  margin: var(--frame-gap) var(--frame-gap) var(--frame-gap) 0;
+  min-height: calc(100vh - var(--frame-gap) * 2);
+  border-color: transparent;
+  border-radius: 28px;
+  box-shadow: 0 2px 6px rgb(30 40 35 / 0.05), 0 34px 70px -34px rgb(30 40 35 / 0.28);
+}
+:root[data-skin="tile"] .shell > header { border-bottom-color: transparent; }
+:root[data-skin="tile"] .paper { background-image: none; }
+
+/* Tiles: any rounded-loose card with a solid border (not drop zones, not the frame) becomes a borderless tint. */
+:root[data-skin="tile"] .card,
+:root[data-skin="tile"] .rounded-loose.border:not(.border-dashed, .shell) {
+  background-color: var(--tile);
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-skin="tile"] .card-hover:hover,
+:root[data-skin="tile"] a.rounded-loose.border:not(.border-dashed):hover {
+  background-color: var(--tile-hi);
+  border-color: transparent;
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+:root[data-skin="tile"] .card-hover,
+:root[data-skin="tile"] a.rounded-loose.border {
+  transition: background-color var(--motion-dur) var(--motion-ease), transform var(--motion-dur) var(--motion-ease);
+}
+
+/* The gray picture well inside gallery and detail cards recesses a step further. */
+:root[data-skin="tile"] .group\/well { background-color: var(--tile-well); }
+
+/* One dark anchor: the current page in the sidebar. */
+:root[data-skin="tile"] nav[aria-label="Main"] a[aria-current="page"] {
+  background-color: var(--color-ink);
+  color: var(--color-n-50);
+  box-shadow: none;
+}
+:root[data-skin="tile"][data-theme="dark"] nav[aria-label="Main"] a[aria-current="page"] {
+  background-color: var(--color-brand);
+  color: #fff;
+}
+:root[data-skin="tile"] nav[aria-label="Main"] a {
+  border-radius: var(--radius-round);
+  transition: background-color var(--motion-dur) var(--motion-ease), color var(--motion-dur) var(--motion-ease);
+}
+:root[data-skin="tile"] nav[aria-label="Main"] .border-t { border-top-color: transparent; }
+
+/* Entrances: tiles fade up 8px, staggered. Backwards fill only, so hover transforms still work afterwards. */
+@keyframes tile-in { from { opacity: 0; transform: translateY(8px); } }
+:root[data-skin="tile"] main .card,
+:root[data-skin="tile"] main .rounded-loose.border:not(.border-dashed) {
+  animation: tile-in 420ms var(--motion-ease) backwards;
+}
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+:root[data-skin="tile"] main :is(.grid, .flex-col, ul, ol) > :nth-child(n+7) { animation-delay: calc(var(--stagger) * 6); }
+
+/* Sidebar expands and collapses smoothly (width already transitions; this adds the label fade). */
+:root[data-skin="tile"] nav[aria-label="Main"] { transition-duration: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="tile"] main .card,
+  :root[data-skin="tile"] main .rounded-loose.border { animation: none; }
+  :root[data-skin="tile"] .card-hover:hover,
+  :root[data-skin="tile"] a.rounded-loose.border:hover { transform: none; }
+}
+@media print {
+  :root[data-skin="tile"] .shell { margin: 0; box-shadow: none; border-radius: 0; }
+  :root[data-skin="tile"] main .card, :root[data-skin="tile"] main .rounded-loose.border { animation: none; }
+}
