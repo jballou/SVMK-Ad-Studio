@@ -1,0 +1,59 @@
+import "server-only";
+import { and, eq, isNotNull, like, not, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import * as t from "@/db/schema";
+import { generateText } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { driveThumbnail } from "@/lib/import/drive";
+
+const PREFIX = "adtext:";
+export const adTextConfigured = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
+/** The Drive file an ad's picture comes from: its linked file, else the id in its image URL. */
+export const adDriveId = (a: { driveFileId?: string; imageUrl?: string }) => a.driveFileId || /^\/api\/drive\/([\w-]+)/.exec(a.imageUrl ?? "")?.[1];
+
+/** Words read off each ad's picture, by Drive file id. Read once (see warmAdText) and kept, so search can match copy that only exists in the image. */
+export async function loadAdTexts(): Promise<Map<string, string>> {
+  const db = await getDb();
+  const rows = await db.select().from(t.appSettings).where(like(t.appSettings.key, `${PREFIX}%`));
+  return new Map(rows.map((r) => [r.key.slice(PREFIX.length), (r.value as { text?: string })?.text ?? ""]));
+}
+
+async function readText(driveId: string): Promise<string> {
+  const img = await driveThumbnail(driveId, 1280);
+  if (!img) return "";
+  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
+  const { text } = await generateText({
+    model: google(process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"),
+    messages: [{ role: "user", content: [
+      { type: "text", text: "Read every word of text visible in this ad: headline, body, buttons, labels, small print. Return only that text as plain words separated by spaces, with no commentary. If there is no text, return nothing." },
+      { type: "image", image: img.bytes, mediaType: img.type },
+    ] }],
+    maxRetries: 3,
+    abortSignal: AbortSignal.timeout(60_000),
+  });
+  return text.replace(/\s+/g, " ").trim();
+}
+
+const inFlight = new Set<string>();
+
+/** Reads the text of pictures and videos that haven't been read yet, a few at a time. Does nothing when all are done. */
+export async function warmAdText(limit = 20): Promise<number> {
+  if (!adTextConfigured()) return 0;
+  const db = await getDb();
+  const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), not(like(t.ads.fileMime, "audio/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = ${PREFIX} || ${t.ads.driveFileId})`))
+    .groupBy(t.ads.driveFileId);
+  let done = 0;
+  for (const { id } of rows) {
+    if (!id || inFlight.has(id)) continue;
+    if (done >= limit) break;
+    inFlight.add(id);
+    try {
+      const text = await readText(id);
+      await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text }, updatedAt: new Date() } });
+      done++;
+    } catch (e) { console.error("ad text failed", id, e); } finally { inFlight.delete(id); }
+  }
+  return done;
+}

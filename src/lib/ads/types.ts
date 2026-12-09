@@ -37,6 +37,8 @@ export interface AdRecord {
   content?: { id: string; topic: string; type: string; keywords: string };
   slides?: { n: number; fileId?: string; url?: string; label?: string }[];
   copy?: AdCopy;
+  /** Words read off the ad's picture, so search finds copy that only exists in the image. */
+  copyText?: string;
   art?: AdArtSpec;
   composition?: Composition;
   /** Demo data from the seed; hidden when the Dummy data switch is off. */

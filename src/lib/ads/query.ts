@@ -15,7 +15,7 @@ export function filterAds(ads: AdRecord[], f: AdFilters): AdRecord[] {
   const q = f.q?.trim().toLowerCase();
   return ads.filter(
     (a) =>
-      (!q || a.name.toLowerCase().includes(q) || a.conceptKey.toLowerCase().includes(q) || !!a.content?.keywords.toLowerCase().includes(q) || !!a.content?.topic.toLowerCase().includes(q)) &&
+      (!q || a.name.toLowerCase().includes(q) || a.conceptKey.toLowerCase().includes(q) || !!a.content?.keywords.toLowerCase().includes(q) || !!a.content?.topic.toLowerCase().includes(q) || !!a.copyText?.toLowerCase().includes(q) || !!a.copy && [a.copy.headline, a.copy.intro, a.copy.platformHeadline, a.copy.cta].some((c) => c?.toLowerCase().includes(q))) &&
       (!f.topic || a.content?.topic === f.topic) &&
       (!f.type || a.content?.type === f.type) &&
       (!f.platform || f.platform.split(",").includes(a.platform)) &&

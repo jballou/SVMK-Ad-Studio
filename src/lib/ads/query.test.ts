@@ -37,4 +37,8 @@ describe("distinct", () => {
   it("lists persona tags", () => {
     expect(distinct(FIXTURE_ADS, (a) => a.tags.persona)).toEqual(["CX", "Enterprise", "IT", "Marketing"]);
   });
+  it("search matches words read off the ad's picture", () => {
+    const ads = [{ ...FIXTURE_ADS[0], copyText: "Built for businesses, loved by users and admins." }, FIXTURE_ADS[1]];
+    expect(filterAds(ads, { q: "Loved by users" })).toHaveLength(1);
+  });
 });

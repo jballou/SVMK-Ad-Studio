@@ -4,6 +4,7 @@ import { groupBy } from "@/lib/analytics/aggregate";
 import type { DailyPoint } from "@/lib/analytics/aggregate";
 import type { AdRecord } from "@/lib/ads/types";
 import { dummyDataOn } from "@/lib/dummy-mode";
+import { adDriveId, loadAdTexts } from "@/lib/ads/ad-text";
 import { listContentTags } from "@/lib/content-tags/repo";
 import { countPeriodRows } from "./periods";
 import { getBenchmarks, getDailyMetrics, getGate, getTaxonomy, listAds } from "./repo";
@@ -40,6 +41,8 @@ export async function loadWorkspace() {
     const c = library.get(id);
     if (c) a.content = { id: c.id, topic: c.topic, type: c.type, keywords: c.keywords };
   }
+  const texts = await loadAdTexts().catch(() => new Map<string, string>());
+  for (const a of ads) { const id = adDriveId(a); const text = id ? texts.get(id) : undefined; if (text) a.copyText = text; }
   const adsByName = new Map<string, AdRecord>(ads.map((a) => [a.name, a]));
   const today = new Date().toLocaleDateString("en-CA");
   // Reports are anchored to the newest data so windows ("last 30 days") are never empty.

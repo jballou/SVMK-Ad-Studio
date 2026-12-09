@@ -38,6 +38,7 @@ function ViewTabs({ view }: { view: "all" | "campaigns" }) {
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await connection();
   after(() => warmTranscripts().catch(() => {}));
+  after(() => import("@/lib/ads/ad-text").then((m) => m.warmAdText()).catch(() => {}));
   const [params, ws] = await Promise.all([searchParams, loadWorkspace()]);
   if (params.view === "campaigns") {
     const index = await listCampaignIndex(ws.db ?? (await getDb()));
