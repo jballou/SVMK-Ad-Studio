@@ -41,7 +41,7 @@ export function DeleteAd({ name }: { name: string }) {
             <p><span className="break-all font-medium">{name}</span> will be removed from the gallery, scorecards and reports in Ad Studio.</p>
             <p className="text-brand-neutral-650">Its Status in each connected DAM is set to Deleted, so Reload won&apos;t bring it back. A DAM Ad Studio can&apos;t edit is left as it is, and Ad Studio keeps the ad hidden anyway. Its performance data stays in the database and your original reports; the app just stops showing it.</p>
             <label className="block text-xs font-medium text-brand-neutral-650">Type Delete to confirm
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="mt-2 block h-10 w-full rounded-tight border border-brand-neutral-250 bg-white px-4 text-sm font-normal text-ink" />
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="field mt-2 font-normal" />
             </label>
             {error && <p role="alert" className="text-brand-red-500">{error}</p>}
           </div>

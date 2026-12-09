@@ -24,7 +24,7 @@ function plain(reason: string): string {
   return reason;
 }
 
-const control = "h-8 min-w-0 rounded-tight border border-control bg-card px-4 text-sm placeholder:text-muted";
+const control = "field field-sm !w-auto";
 
 function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; onDismissed: (i: UnmatchedAd) => void }) {
   const router = useRouter();
@@ -81,7 +81,7 @@ function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; on
                   <p className="text-xs font-medium text-brand-neutral-650">Likely matches</p>
                   <div className="flex flex-wrap gap-2">
                     {item.suggestions.map((s) => (
-                      <button key={s} type="button" aria-pressed={pick === s} onClick={() => setPick(s)} className={`inline-flex h-8 items-center gap-2 rounded-round border px-4 text-xs font-medium ${pick === s ? "border-brand bg-brand text-n-50" : "border-control bg-card text-ink hover:bg-n-150"}`}>{pick === s && <Check className="size-3.5" aria-hidden />}{s}</button>
+                      <button key={s} type="button" aria-pressed={pick === s} onClick={() => setPick(s)} className="chip">{pick === s && <Check className="size-3.5" aria-hidden />}{s}</button>
                     ))}
                   </div>
                 </div>
@@ -187,16 +187,16 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
   return (
     <div className="space-y-4">
       {Object.entries(adsByPlatform).map(([p, names]) => <datalist key={p} id={`ads-${p}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>)}
-      <div className="flex flex-wrap items-end gap-4 rounded-loose border border-brand-neutral-200 bg-white p-4">
+      <div className="card flex flex-wrap items-end gap-4 p-4">
         <label className={label}>Search
-          <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Ad name or campaign" className={`${selectCls} w-64 pl-8`} /></span>
+          <span className="relative mt-0 block"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-brand-neutral-550" /><input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Ad name or campaign" className="field !w-64 pl-10" /></span>
         </label>
         <div className={label}>Show
-          <div role="group" aria-label="Show" className="seg mt-0 flex w-fit !h-9">
+          <div role="group" aria-label="Show" className="seg seg-md mt-0 flex w-fit">
             {TYPES.map(([v, l]) => <button key={v} type="button" aria-pressed={type === v} onClick={() => reset(() => setType(v))} className="seg-item">{l} {counts[v]}</button>)}
           </div>
         </div>
-        {platforms.length > 1 && <label className={label}>Platform<select value={platform} onChange={(e) => reset(() => setPlatform(e.target.value))} className={`${selectCls} mt-0 block`}><option value="">All</option>{platforms.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}</select></label>}
+        {platforms.length > 1 && <label className={label}>Platform<select value={platform} onChange={(e) => reset(() => setPlatform(e.target.value))} className={`${selectCls} mt-0 !w-auto`}><option value="">All</option>{platforms.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}</select></label>}
         {active && <button type="button" className="btn btn-md btn-ghost" onClick={() => reset(() => { setQ(""); setType(""); setPlatform(""); })}><X aria-hidden /> Clear</button>}
       </div>
       <p className="text-sm text-brand-neutral-650" aria-live="polite">{shown.length.toLocaleString("en-US")} of {items.length.toLocaleString("en-US")} ads{impressions > 0 ? ` · ${fmtCompact(impressions)} impressions not counted yet` : ""}</p>

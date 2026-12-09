@@ -58,7 +58,7 @@ export function LinkData({ adName }: { adName: string }) {
           ) : (
             <>
               <label className="block text-xs font-medium text-brand-neutral-650">Search the report ads
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Part of the name" className="mt-0 block h-8 w-full rounded-tight border border-brand-neutral-300 bg-white px-2 text-sm font-normal text-ink" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Part of the name" className="field field-sm mt-0 font-normal" />
               </label>
               {shown.length === 0 ? <p className="text-sm text-brand-neutral-650">Nothing matches &ldquo;{q}&rdquo;.</p> : (
                 <ul className="max-h-80 divide-y divide-brand-neutral-200 overflow-auto rounded-tight border border-brand-neutral-200">
