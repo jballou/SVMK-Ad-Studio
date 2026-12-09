@@ -1,14 +1,13 @@
 import { connection } from "next/server";
-import { mediaOf, MEDIA } from "@/components/ads/badges";
+import { MEDIA } from "@/components/ads/badges";
 import { LineChart } from "@/components/charts/LineChart";
 import { ReportActions } from "@/components/report/ReportActions";
 import { ReportForm } from "@/components/report/ReportForm";
 import { DataTable, PageHeader } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { dateRangeParams, recentQuarters } from "@/lib/analytics/range";
-import { buildReport, type Report, type ReportRow } from "@/lib/analytics/report";
-import { getDb } from "@/db";
-import { getPeriodMetrics } from "@/lib/db/periods";
+import { type Report, type ReportRow } from "@/lib/analytics/report";
+import { reportFor } from "@/lib/report/select";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { fmtCompact, fmtDate, fmtInt, fmtMoney, fmtPct } from "@/lib/format";
 import { platformLabel } from "@/lib/specs/platforms";
@@ -62,13 +61,11 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
 
   let body: React.ReactNode = null;
   if (range) {
-    const ads = live.filter((a) => (!media || mediaOf(a) === media) && (!platformsPicked.length || platformsPicked.includes(a.platform)) && (!funnel || a.tags.funnel === funnel));
-    const period = await getPeriodMetrics(ws.db ?? (await getDb()));
-    const r = buildReport({ ads, daily: ws.daily, period, from: range.from, to: range.to, mediaOf, platformLabel });
-    const scope = [media || "All creative types", platformsPicked.length ? platformsPicked.map(platformLabel).join(", ") : "All platforms", funnel ? `${funnel} funnel` : "All funnel stages"].join(" · ");
+    const built = (await reportFor(ws, { from: range.from, to: range.to, media, platform: platformsPicked.join(","), funnel }))!;
+    const r = built.report, scope = built.scope;
     body = (
       <article id="report" aria-label="Report" className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 print:hidden"><h2 className="text-lg font-semibold text-ink">Your report</h2><ReportActions summary={summaryText(r, scope)} /></div>
+        <div className="flex flex-wrap items-end justify-between gap-4 print:hidden"><h2 className="text-lg font-semibold text-ink">Your report</h2><ReportActions summary={summaryText(r, scope)} report={r} scope={scope} asOf={ws.asOf} selection={{ from: range.from, to: range.to, media, platform: platformsPicked.join(","), funnel }} /></div>
         <div className="card space-y-8 p-8 print:border-0 print:p-0 print:shadow-none">
           <header className="space-y-2 border-b border-line pb-6">
             <p className="text-xs font-medium text-brand-neutral-650">SurveyMonkey Ad Studio</p>

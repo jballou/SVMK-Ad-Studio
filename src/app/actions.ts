@@ -510,6 +510,31 @@ export async function unmatchedForAdAction(adName: unknown) {
   return unmatchedForAd(await getDb(), z.string().min(1).parse(adName));
 }
 
+const reportInput = z.object({ from: z.string().optional(), to: z.string().optional(), media: z.string().optional(), platform: z.string().optional(), funnel: z.string().optional() });
+
+/** Builds the report for a selection as a Google Slides presentation in Drive and shares it with the person who asked. */
+export async function exportReportToSlidesAction(input: unknown): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const me = await guard("contributor", "Exported a report to Google Slides");
+  const sel = reportInput.parse(input);
+  try {
+    const { loadWorkspace } = await import("@/lib/db/workspace");
+    const { reportFor } = await import("@/lib/report/select");
+    const built = await reportFor(await loadWorkspace(), sel);
+    if (!built) return { ok: false, error: "Pick a valid date range first." };
+    const { buildReportDeck, deckName } = await import("@/lib/report/slides");
+    const { createSlidesFromPptx } = await import("@/lib/report/drive-slides");
+    const deck = await buildReportDeck(built.report, built.scope, (await loadWorkspace()).asOf);
+    const buffer = (await deck.write({ outputType: "nodebuffer" })) as Buffer;
+    const file = await createSlidesFromPptx(buffer, deckName(built.report), me.email);
+    return { ok: true, url: file.url };
+  } catch (e) {
+    const status = (e as { response?: { status?: number } })?.response?.status;
+    if (status === 403 || status === 401) return { ok: false, error: "Google Drive wouldn't let Ad Studio create the file. Check the Drive connection in Settings, or use Download .pptx." };
+    if (e instanceof Error && /isn't connected/i.test(e.message)) return { ok: false, error: e.message };
+    return { ok: false, error: "The slides couldn't be created. Try again, or use Download .pptx." };
+  }
+}
+
 /** Puts a dismissed report ad back in the queue. */
 export async function restoreUnmatchedAction(id: unknown): Promise<void> {
   await guard("contributor", "Restored a dismissed ad");
