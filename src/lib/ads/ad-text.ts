@@ -2,12 +2,11 @@ import "server-only";
 import { and, eq, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
-import { generateText } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { driveThumbnail, fileVersions } from "@/lib/import/drive";
 
 const PREFIX = "adtext:";
-export const adTextConfigured = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+/** Reading picture text needs no key: it runs on our own server. */
+export const adTextConfigured = () => true;
 
 /** The Drive file an ad's picture comes from: its linked file, else the id in its image URL. */
 export const adDriveId = (a: { driveFileId?: string; imageUrl?: string }) => a.driveFileId || /^\/api\/drive\/([\w-]+)/.exec(a.imageUrl ?? "")?.[1];
@@ -27,20 +26,36 @@ export async function loadAdTexts(): Promise<Map<string, string>> {
   return texts;
 }
 
+/**
+ * Reads the words on a picture with open-source OCR (tesseract.js) that runs on our own server: free, needs no billing or API key,
+ * and the ad never leaves our infrastructure. A small pool of workers is kept warm between reads.
+ */
+type OcrScheduler = import("tesseract.js").Scheduler;
+let pool: Promise<OcrScheduler> | undefined;
+function ocr(): Promise<OcrScheduler> {
+  pool ??= (async () => {
+    const { createScheduler, createWorker } = await import("tesseract.js");
+    const { join } = await import("node:path");
+    const scheduler = createScheduler();
+    for (let n = 0; n < 3; n += 1) {
+      scheduler.addWorker(await createWorker("eng", 1, {
+        langPath: join(process.cwd(), "node_modules/@tesseract.js-data/eng/4.0.0_best_int"),
+        cachePath: "/tmp",
+      }));
+    }
+    return scheduler;
+  })().catch((e) => { pool = undefined; throw e; });
+  return pool;
+}
+
 async function readText(driveId: string): Promise<string> {
   const img = await driveThumbnail(driveId, 1280);
   if (!img) return "";
-  const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
-  const { text } = await generateText({
-    model: google(process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"),
-    messages: [{ role: "user", content: [
-      { type: "text", text: "Read every word of text visible in this ad: headline, body, buttons, labels, small print. Return only that text as plain words separated by spaces, with no commentary. If there is no text, return nothing." },
-      { type: "image", image: img.bytes, mediaType: img.type },
-    ] }],
-    maxRetries: 3,
-    abortSignal: AbortSignal.timeout(60_000),
-  });
-  return text.replace(/\s+/g, " ").trim();
+  const sharp = (await import("sharp")).default;
+  // A bigger copy reads small print better. (Greyscale or contrast changes made it worse.)
+  const png = await sharp(Buffer.from(img.bytes)).flatten({ background: "#ffffff" }).resize({ width: 2000, height: 2000, fit: "inside" }).png().toBuffer();
+  const { data } = await (await ocr()).addJob("recognize", png);
+  return data.text.replace(/\s+/g, " ").trim();
 }
 
 /** Pictures only for now: files known to be audio or video are left out (an unchecked file type counts as a picture). */
@@ -70,7 +85,7 @@ export async function warmAdText(limit = 20): Promise<number> {
       await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text, v } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text, v }, updatedAt: new Date() } });
       done++;
       if (text) last.sample = text.slice(0, 80);
-    } catch (e) { console.error("ad text failed", id, e); const msg = e instanceof Error ? e.message : String(e); last.error = msg.slice(0, 160); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
+    } catch (e) { console.error("ad text failed", id, e); const msg = e instanceof Error ? e.message : String(e); last.error = msg.slice(0, 400); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
   }));
   return done;
 }

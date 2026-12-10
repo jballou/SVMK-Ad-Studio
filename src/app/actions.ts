@@ -673,7 +673,7 @@ export async function indexAdTextAction(checkChanged = false) {
     const { warmAdText, pendingIndex, lastRead } = await import("@/lib/ads/ad-text");
     const { unflagChanged } = await import("@/lib/ads/ad-text");
     if (checkChanged) await unflagChanged();
-    const a = await warmAdText(3), b = 0;
+    const a = await warmAdText(6), b = 0;
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");
     return { ok: true as const, done: a + b, remaining, ...lastRead() };
