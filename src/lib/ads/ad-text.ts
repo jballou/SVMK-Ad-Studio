@@ -44,18 +44,22 @@ async function readText(driveId: string): Promise<string> {
 }
 
 const inFlight = new Set<string>();
+/** What went wrong in the latest read and what the latest read found, so Reload can show whether the reader works. */
+const last: { error?: string; sample?: string } = {};
+export const lastRead = () => ({ ...last });
 
 /** Reads the text of pictures and videos that haven't been read yet, a few at a time. Does nothing when all are done. */
 export async function warmAdText(limit = 20): Promise<number> {
-  if (!adTextConfigured()) return 0;
+  last.error = undefined; last.sample = undefined;
+  if (!adTextConfigured()) { last.error = "GOOGLE_GENERATIVE_AI_API_KEY isn't set on this server"; return 0; }
   const db = await getDb();
   const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
     .where(and(isNotNull(t.ads.driveFileId), not(like(t.ads.fileMime, "audio/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = ${PREFIX} || ${t.ads.driveFileId})`))
     .groupBy(t.ads.driveFileId);
+  const batch = rows.map((r) => r.id).filter((id): id is string => !!id && !inFlight.has(id)).slice(0, limit);
   let done = 0;
-  for (const { id } of rows) {
-    if (!id || inFlight.has(id)) continue;
-    if (done >= limit) break;
+  // Read the batch side by side: one at a time would take hours for a big library.
+  await Promise.all(batch.map(async (id) => {
     inFlight.add(id);
     try {
       const v = (await fileVersions([id])).get(id);
@@ -63,8 +67,9 @@ export async function warmAdText(limit = 20): Promise<number> {
       // The flag: this ad's file is indexed, as of version `v`. It stays until the file changes or the ad's file link does (a new file id has no flag).
       await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text, v } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text, v }, updatedAt: new Date() } });
       done++;
-    } catch (e) { console.error("ad text failed", id, e); } finally { inFlight.delete(id); }
-  }
+      if (text) last.sample = text.slice(0, 80);
+    } catch (e) { console.error("ad text failed", id, e); last.error = (e instanceof Error ? e.message : String(e)).slice(0, 160); } finally { inFlight.delete(id); }
+  }));
   return done;
 }
 

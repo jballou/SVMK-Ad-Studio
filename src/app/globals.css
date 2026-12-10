@@ -162,6 +162,7 @@ html { scrollbar-gutter: stable; }
   /* ---- Fields: inputs, selects and textareas share one look and two heights ----
      .field is 40px (default, sits beside btn-md). .field-sm is 32px (sits beside btn-sm, chips and seg). */
   .field { display: block; height: 40px; width: 100%; min-width: 0; padding: 0 16px; border: 1px solid var(--color-control); border-radius: var(--radius-tight); background: var(--card); color: var(--color-ink); font-size: 14px; line-height: 24px; transition: border-color var(--motion-dur) var(--motion-ease); }
+  .field::-webkit-search-cancel-button { appearance: none; display: none; }
   .field::placeholder { color: var(--color-n-650); }
   .field:hover:not(:disabled, [readonly]) { border-color: var(--color-brand); }
   .field:disabled { opacity: 0.4; cursor: default; }

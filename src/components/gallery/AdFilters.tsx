@@ -56,13 +56,17 @@ export function useAdFilters(ads: AdRecord[], stats: Record<string, AdStat>, ini
     return sortAds(filtered, f.sort as SortKey);
   }, [ads, f, stats]);
   const active = !!(f.q || f.topic || f.type || f.platform || f.media || f.status || f.persona || f.funnel || f.geo || f.data);
+  /** Any filter besides the search box. */
+  const filtersOn = !!(f.topic || f.type || f.platform || f.media || f.status || f.persona || f.funnel || f.geo || f.data);
   const clear = () => { setF({ ...EMPTY, sort: f.sort }); onChange?.(); };
-  return { f, set, shown, active, clear, qs };
+  /** Clears the filters but keeps the search. */
+  const clearFilters = () => { setF({ ...EMPTY, q: f.q, sort: f.sort }); onChange?.(); };
+  return { f, set, shown, active, filtersOn, clear, clearFilters, qs };
 }
 
 /** The search and filters in one box, with `children` beside it (the Ad gallery's Grid / Gallery / List switch). */
 export function AdFilterBar({ ads, filters, showMedia = true, range, children }: { ads: AdRecord[]; filters: ReturnType<typeof useAdFilters>; showMedia?: boolean; /** A date range filter row; the page re-reads the numbers for the range. */ range?: { value: DateRange | null; quarters: Quarter[]; onChange: (r: DateRange | null) => void }; children?: ReactNode }) {
-  const { f, set, active, clear } = filters;
+  const { f, set, filtersOn, clearFilters } = filters;
   const [open, setOpen] = useState(true);
   const topics = useMemo(() => distinct(ads, (a) => (a.content ? [a.content.topic] : [])), [ads]);
   const geos = useMemo(() => distinct(ads, (a) => a.tags.geo ?? []), [ads]);
@@ -72,9 +76,9 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
       <div className="min-w-0 flex-1 basis-[32rem] space-y-4 card p-4">
         <label className="sr-only" htmlFor="ad-search">Search ads</label>
         <div className="flex items-center gap-2">
-          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept, keyword or ad copy" className="field pl-10" /></span>
+          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept, keyword or ad copy" className="field pl-10 pr-32" />{f.q && <button type="button" onClick={() => set({ q: "" })} className="btn btn-sm btn-ghost absolute right-1 top-1/2 -translate-y-1/2"><X aria-hidden />Clear search</button>}</span>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ad-filter-grid" className="btn btn-md btn-secondary shrink-0">
-            {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : active ? "Filters on" : "Filters"}
+            {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : filtersOn ? "Filters on" : "Filters"}
           </button>
         </div>
         <div id="ad-filter-grid" className={`${open ? "grid" : "hidden"} items-start gap-4 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]`}>
@@ -89,7 +93,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
           {types.length > 0 && <FilterSelect icon={Layers} label="Type" value={f.type} onChange={(v) => set({ type: v })}><option value="">All</option>{types.map((p) => <option key={p}>{p}</option>)}</FilterSelect>}
           <FilterSelect icon={TrendingUpDown} label="Performance data" value={f.data} onChange={(v) => set({ data: v })}><option value="">All</option><option value="with">With data</option><option value="none">No data</option></FilterSelect>
           <FilterSelect icon={ArrowUpDown} label="Sort" value={f.sort} onChange={(v) => set({ sort: v })}>{SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</FilterSelect>
-          {active && <div><Button variant="ghost" size="md" onClick={clear}><X /> Clear</Button></div>}
+          {filtersOn && <div><Button variant="ghost" size="md" onClick={clearFilters}><X /> Clear filters</Button></div>}
         </div>
       </div>
       {children}

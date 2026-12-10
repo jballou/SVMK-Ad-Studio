@@ -670,16 +670,16 @@ export async function detectFileTypesAction() {
 export async function indexAdTextAction(checkChanged = false) {
   await guard("contributor", "Index ad text");
   try {
-    const { warmAdText, pendingIndex } = await import("@/lib/ads/ad-text");
+    const { warmAdText, pendingIndex, lastRead } = await import("@/lib/ads/ad-text");
     const { warmTranscripts } = await import("@/lib/ads/transcript");
     const { unflagChanged } = await import("@/lib/ads/ad-text");
     if (checkChanged) await unflagChanged();
-    const [a, b] = await Promise.all([warmAdText(4), warmTranscripts(2)]);
+    const [a, b] = await Promise.all([warmAdText(12), warmTranscripts(2)]);
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");
-    return { ok: true as const, done: a + b, remaining };
-  } catch {
-    return { ok: false as const, done: 0, remaining: 0 };
+    return { ok: true as const, done: a + b, remaining, ...lastRead() };
+  } catch (e) {
+    return { ok: false as const, done: 0, remaining: 0, error: (e instanceof Error ? e.message : String(e)).slice(0, 160), sample: undefined };
   }
 }
 

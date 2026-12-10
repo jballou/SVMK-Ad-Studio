@@ -128,7 +128,7 @@ export async function fileMimeTypes(ids: string[]): Promise<Map<string, string>>
   await Promise.all(Array.from({ length: 16 }, async () => {
     for (let id = queue.pop(); id; id = queue.pop()) {
       try {
-        const r = await c.request<{ mimeType?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=mimeType&${COMMON}` });
+        const r = await c.request<{ mimeType?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=mimeType&${COMMON}`, timeout: 15_000 });
         out.set(id, r.data.mimeType ?? "");
       } catch (e) {
         const status = (e as { response?: { status?: number } })?.response?.status;
@@ -147,7 +147,7 @@ export async function fileVersions(ids: string[]): Promise<Map<string, string>> 
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let id = queue.pop(); id; id = queue.pop()) {
       try {
-        const r = await c.request<{ md5Checksum?: string; modifiedTime?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=md5Checksum,modifiedTime&${COMMON}` });
+        const r = await c.request<{ md5Checksum?: string; modifiedTime?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=md5Checksum,modifiedTime&${COMMON}`, timeout: 15_000 });
         const v = r.data.md5Checksum ?? r.data.modifiedTime;
         if (v) out.set(id, v);
       } catch { /* leave it flagged: only a confirmed change clears the flag */ }

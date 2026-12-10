@@ -31,19 +31,29 @@ function ReloadInner() {
         found += r.found; after = r.nextAfter;
         if (r.done) break;
       }
+      /** Reads the words in the ads, showing what it found (or why it can't) so a broken reader is visible. */
+      let read = 0, issue = "", sample = "";
+      const readWords = async (first: boolean) => {
+        let failed = 0;
+        for (let i = 0; i < 600 && failed < 3; i += 1) {
+          const r = await retry(() => indexAdTextAction(first && i === 0));
+          read += r.done;
+          if (r.sample) sample = r.sample;
+          issue = r.error ?? "";
+          if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
+          if (!r.ok || !r.remaining) break;
+          setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go, ${read} read${sample ? `, latest: “${sample}”` : ""})…` });
+        }
+      };
+      await readWords(true);
+      if (issue) return setState({ working: false, text: `Couldn't read the words in the ads: ${issue}` });
       for (let i = 0; i < 400; i += 1) {
         setState({ working: true, text: "Checking each linked file's type in Drive…" });
         const r = await retry(() => detectFileTypesAction());
         if (!r.ok || !r.checked || !r.remaining) break;
         setState({ working: true, text: `Checking each linked file's type in Drive (${r.remaining} to go)…` });
       }
-      let failed = 0;
-      for (let i = 0; i < 600 && failed < 3; i += 1) {
-        const r = await retry(() => indexAdTextAction(i === 0));
-        if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
-        if (!r.ok || !r.remaining) break;
-        setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go)…` });
-      }
+      await readWords(false);
       setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}.` });
       router.refresh();
     } catch (e) {
