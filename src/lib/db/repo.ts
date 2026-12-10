@@ -320,6 +320,9 @@ async function putSetting(db: Db, key: string, value: object) {
   await db.insert(t.appSettings).values({ key, value }).onConflictDoUpdate({ target: t.appSettings.key, set: { value, updatedAt: new Date() } });
 }
 
+/** Whether the demo ads and numbers show for everyone. Off unless an admin turns it on. */
+export const getDummyData = async (db: Db) => (await getSetting<{ on: boolean }>(db, "dummy_data", { on: false })).on;
+export const saveDummyData = (db: Db, on: boolean) => putSetting(db, "dummy_data", { on });
 export const getGate = (db: Db) => getSetting<LearningGate>(db, SETTING_KEYS.gate, DEFAULT_GATE);
 export const saveGate = (db: Db, gate: LearningGate) => putSetting(db, SETTING_KEYS.gate, gate);
 export const getTaxonomy = (db: Db) => getSetting<Taxonomy>(db, SETTING_KEYS.taxonomy, DEFAULT_TAXONOMY);

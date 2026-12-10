@@ -53,8 +53,9 @@ Tick each box once you can open it. **If you can't, ask the current owner to add
 | GitHub repos | | |
 | Google Cloud project | | |
 | Atlassian app | | |
+| Whose Atlassian token the Hub uses | | |
 | Figma token account | | |
-| The Google account Ad Studio reads Drive as | | |
+| The service account Ad Studio reads Drive as | | |
 
 ---
 
@@ -103,11 +104,12 @@ Tick each box once you can open it. **If you can't, ask the current owner to add
 |---|---|---|---|---|
 | `FIGMA_TOKEN` | Ad Studio | **Yes, 90 days max** | The date passes | Step A |
 | `FIGMA_ACCESS_TOKEN` | Hub | **Yes, 90 days max** | The date passes | Step A |
-| Ad Studio's Google connection (a saved refresh token) | Ad Studio | No timer | The person who connected leaves, their account is suspended, or they revoke access | Step B |
+| Ad Studio's Google connection (a saved refresh token) | Ad Studio | No timer | The service account's password or access changes, or someone revokes its access | Step B |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Both | No | Someone deletes or resets the OAuth client | Step C |
+| The Creative Hub's Atlassian token | Hub | Tied to a person | That employee leaves or loses Atlassian access. Moves to the service account once IT approves it | Step D |
 | Hub people's Atlassian sign-in | Hub | Sessions renew on use. After about 90 days of **not** using the app, Atlassian's refresh token lapses ([Atlassian community](https://community.developer.atlassian.com/t/updated-31-january-2022-action-required-deprecating-persistent-refresh-tokens/54172)). I couldn't confirm the exact figure in Atlassian's current docs. | Long inactivity | The person just signs in again |
 | `AUTH_ATLASSIAN_SECRET` | Hub | No scheduled expiry that I know of *(verify in the console)* | Someone resets it | Step D |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Both (AI features) | No | **Quota or billing**, not age. See "Known loose ends" | Step E |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Ad Studio | No | **Quota or billing**, not age. Only AI matching and AI scorecard rating use it | Step E |
 | `DATABASE_URL`, `POSTGRES_*`, `NEON_*` | Ad Studio | No | Reconnecting the integration rotates them for you | Vercel → Storage → the database |
 | `KV_REST_API_*`, `REDIS_URL` | Hub | No | Same, via Upstash | Vercel → Storage → the database |
 | `BLOB_READ_WRITE_TOKEN` | Both | No | Blob store suspended (Hub's is) | Vercel → Storage |
@@ -142,17 +144,17 @@ Each card: **You need** → **Do** → **Check**.
 
 ---
 
-### Step B. Reconnect Google in Ad Studio ⏱ 5 min
+### Step B. Check the Google Drive connection ⏱ 5 min
 
-**Why this matters most:** Ad Studio reads Drive and the DAM sheet **as one person's Google account**. If that person leaves, Ad Studio goes blind. Do this on that person's last week.
+**Why this matters:** Ad Studio reads Drive and the DAM sheet **through a shared service account**, not a person, so staff changes won't break it. Check it every quarter, and reconnect it if its password or access ever changes.
 
-**You need:** to be an Ad Studio **admin**, signed in with your company Google account, with access to the DAM sheet and the ad folders.
+**You need:** to be an Ad Studio **admin**. To reconnect, you also need the service account's sign-in from its owner (see "Who owns what").
 
 1. Open Ad Studio → **Settings** → **Data sources**.
-2. Find the **Google Drive** card. It says "Connected as (email)".
-3. Click **Reconnect Google**.
-4. Choose your company Google account. **Tick both boxes** (Drive and Sheets). Click **Continue**.
-5. You land back on Settings. The card now shows your email.
+2. Find the **Google Drive** card. It should say "Connected" and name the shared service account, not a person.
+3. Only if it says **Not connected**, or Reload shows Drive errors: click **Reconnect Google**.
+4. Sign in as the **service account**, not your own account. **Tick both boxes** (Drive and Sheets), then click **Continue**.
+5. You land back on Settings. The card shows the service account's email.
 
 **Check:** Settings → Data sources → click **Reload**. Pictures and ads load without errors.
 
@@ -174,6 +176,10 @@ Each card: **You need** → **Do** → **Check**.
 
 ### Step D. Studio Hub: Atlassian sign-in ⏱ 10 min
 
+> ⚠ **The Creative Hub's Atlassian token belongs to one employee, not to the service account.** IT has not approved the service account for Atlassian yet. Today that token is being moved from one employee to another. That fixes this week, but **not the failure point**: if that employee leaves or loses Atlassian access, the Hub stops reaching Jira.
+
+**When IT approves the service account:** someone with the service account's sign-in generates the **permanent token** then, puts it in Vercel (Step A, steps 6 and 7), redeploys, and checks the Hub. After that, nobody's employment can break it.
+
 1. Open **developer.atlassian.com/console/myapps** → **Brand Creative Hub**.
 2. **Settings** shows the Client ID and Secret. Treat the secret like a password.
 3. **Authorization** → OAuth 2.0 (3LO) → **Configure**. Callback URL must be `https://<hub live address>/api/auth/callback/atlassian`.
@@ -184,15 +190,15 @@ Make sure **two** people are owners of this app, or it disappears when its one o
 
 ---
 
-### Step E. The AI key (Gemini) ⏱ 10 min
+### Step E. The AI key (Gemini), optional ⏱ 10 min
 
-Used by both apps for AI features (matching, scorecard assessment, reports, tag suggestions). It has no expiry date, but it stops with a **"usage limit reached"** message if the Google project has no billing.
+Ad Studio uses this key for two buttons only: **AI matching** of performance rows and **AI scorecard rating**. It has no expiry date, but it stops with a **"usage limit reached"** message if the Google project has no billing.
 
 1. **console.cloud.google.com** → project **2026 Brand Migrator** → **Billing**.
 2. Left menu → **APIs & Services** → **Enabled APIs & services** → **Generative Language API** → **Quotas & System Limits**.
 3. To replace the key: **Credentials** → **Create credentials** → **API key** → restrict it to *Generative Language API* → copy it → Vercel (Step A pattern) as `GOOGLE_GENERATIVE_AI_API_KEY` → redeploy.
 
-Searching ad copy in images and transcribing audio/video does **not** use this key anymore. Those are free and built in.
+Reload, ad-copy search and audio and video transcripts do **not** use this key. They run on our own server.
 
 ---
 
@@ -203,7 +209,7 @@ Searching ad copy in images and transcribing audio/video does **not** use this k
 **Studio Hub:** **Preferences** → **Team & access**.
 - "Locked admins" are set in Vercel as `ADMIN_EMAILS`. Keep **at least two**. To change them: Vercel → project → **Settings** → **Environment Variables** → edit `ADMIN_EMAILS` → redeploy.
 
-**When someone leaves**, also check: the Google connection (Step B), the Figma token account (Step A), Vercel and GitHub membership, and the Atlassian app owners (Step D). In the Hub, delete that person's private notes by hand. There's no button yet.
+**When someone leaves**, also check: the Figma token account (Step A), Vercel and GitHub membership, and the Atlassian app owners (Step D). In the Hub, delete that person's private notes by hand. There's no button yet.
 
 ---
 
@@ -277,10 +283,10 @@ Change the database shape (Ad Studio): edit `src/db/schema.ts` → `npm run db:g
 
 | What you see | Most likely cause | Do this |
 |---|---|---|
-| Reload says "Google's usage limit was reached" | The AI key's Google project has no billing | Step E. Picture and audio reading don't need it |
-| Ads have no pictures, or Reload says it can't reach Drive | The Google connection broke (person left, access revoked) | Step B |
+| AI matching or AI scorecard rating says "usage limit" or "needs GOOGLE_GENERATIVE_AI_API_KEY" | The AI key's Google project has no billing, or the key isn't set | Step E. Reload and search don't need it |
+| Ads have no pictures, or Reload says it can't reach Drive | The Google connection broke (service account password or access changed) | Step B |
 | Figma frame picker shows a message, or Library "Check a Figma template" fails | Figma token expired | Step A |
-| Hub: "can't sign in" for everyone | Atlassian app callback URL or secret changed | Step D |
+| Hub: can't sign in, or Jira data stops loading | Atlassian app settings changed, or the token's owner left | Step D |
 | Hub: My Day calendar empty | The person's Google connection lapsed | They click **Connect Google** on My Day |
 | Everyone suddenly signed out | `AUTH_SECRET` or `SESSION_SECRET` changed | Put the old value back |
 | The site shows old content after a change | The deploy didn't finish, or secrets weren't redeployed | Step I, then redeploy |
@@ -292,16 +298,17 @@ If it still isn't clear: **take a screenshot, copy the exact message, and look a
 
 ---
 
-## 8. Known loose ends (honest list)
+## 8. Loose ends
 
-1. **Both repos are on a personal GitHub account** (`jballou`). Transfer them to a company organisation: repo → **Settings** → **Danger Zone** → **Transfer**. Then reconnect Vercel's Git link.
-2. **Studio Hub may still be on a personal Vercel team.** Ad Studio is already on `svmk-core-product`. Moving the Hub is described in `Studio Hub/docs/TRANSFER_OWNERSHIP.md`.
-3. **Ad Studio reads Drive as one person's Google account** (Step B). The lasting fix is a **service account**, owned by the team (`GOOGLE_SERVICE_ACCOUNT_JSON`). Until then, treat Step B as a handoff duty.
-4. **The Google AI project has no billing and none is planned.** AI matching and scorecard assessment hit usage limits. Ad text search and transcripts avoid this.
-5. **Ad Studio's README is out of date.** It says the app runs on dummy data and has no sign-in. Today it uses real data and Google sign-in.
-6. **Hub's Vercel Blob store is suspended.** Uploads go through Redis.
-7. **`CRON_SECRET` is not set** (Step H).
-8. **Video text:** only the poster frame is read for on-screen words, not every frame.
+1. **The Hub's Atlassian token is tied to an employee.** The service account isn't approved for Atlassian yet, so the token moves from one employee to another and keeps the same failure point. When IT approves the service account, generate the permanent token then (Step D).
+2. **Both repos are on a personal GitHub account** (`jballou`). Transfer them to a company organisation: repo → **Settings** → **Danger Zone** → **Transfer**. Then reconnect Vercel's Git link.
+3. **Studio Hub may still be on a personal Vercel team.** Ad Studio is already on `svmk-core-product`. Moving the Hub is described in `Studio Hub/docs/TRANSFER_OWNERSHIP.md`.
+4. **Drive runs on a shared service account** (Step B). For a sturdier setup, use a key-based **service account**, owned by the team (`GOOGLE_SERVICE_ACCOUNT_JSON`). Until then, make sure two people know the service account's sign-in.
+5. **The Google AI project has no billing and none is planned.** AI matching and AI scorecard rating in Ad Studio may hit usage limits. Reload, search and transcripts are not affected.
+6. **Ad Studio's README is out of date.** It says the app runs on dummy data and has no sign-in. Today it uses real data and Google sign-in.
+7. **Hub's Vercel Blob store is suspended.** Uploads go through Redis.
+8. **`CRON_SECRET` is not set** (Step H).
+9. **Video text:** only the poster frame is read for on-screen words, not every frame.
 
 ---
 

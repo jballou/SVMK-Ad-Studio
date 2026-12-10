@@ -12,7 +12,6 @@ import { signOut } from "@/app/login/actions";
 import { Logo } from "@/components/ui/logo";
 import { SegIndicator } from "@/components/ui/seg-indicator";
 import { NAV, SETTINGS_ITEM, isActive, type NavItem } from "./nav";
-import { DummyToggle } from "@/components/ui/dummy-toggle";
 import { refreshUnmatched, useUnmatchedCount } from "./unmatched";
 
 const PREF_KEY = "sidebar-pref-v1";
@@ -186,7 +185,6 @@ function Shell({ children }: { children: ReactNode }) {
           <div id="page-footer" className="sticky bottom-0 z-30 empty:hidden" />
         </main>
       </div>
-      <DummyToggle />
     </div>
   );
 }

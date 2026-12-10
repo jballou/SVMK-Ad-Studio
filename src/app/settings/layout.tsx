@@ -15,7 +15,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
         { href: "/settings/specs", label: "Ad specs", icon: "specs" },
         { href: "/settings/tags", label: "Tags", icon: "tags" },
         { href: "/settings/content-tags", label: "Content tags", icon: "hash" },
-        { href: "/settings/team", label: "Team", icon: "team" },
+        { href: "/settings/team", label: "Team", icon: "team", adminOnly: true },
         { href: "/settings/activity", label: "Activity", icon: "activity", adminOnly: true },
       ]} />
       <EditGate>{children}</EditGate>

@@ -49,6 +49,8 @@ export async function listUsers() {
   return (await getDb()).select().from(users).orderBy(sql`case ${users.role} when 'admin' then 0 when 'contributor' then 1 else 2 end`, users.name);
 }
 
-export async function listActivity(limit = 200) {
-  return (await getDb()).select().from(activityLog).orderBy(desc(activityLog.at), desc(activityLog.id)).limit(limit);
+/** One page of the log, newest first. Asks for one extra row so the caller knows whether there is more. */
+export async function listActivity(limit = 25, offset = 0) {
+  const rows = await (await getDb()).select().from(activityLog).orderBy(desc(activityLog.at), desc(activityLog.id)).limit(limit + 1).offset(offset);
+  return { rows: rows.slice(0, limit), more: rows.length > limit };
 }

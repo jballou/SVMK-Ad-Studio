@@ -7,15 +7,14 @@ describe("noDataReason", () => {
   it("is null when there are daily numbers", () => {
     expect(noDataReason({ ads: [{}], daily: [{}], dummy: false })).toBeNull();
   });
-  it("says there are no ads, and that dummy data is off", () => {
+  it("says there are no ads", () => {
     const r = noDataReason({ ads: [], daily: [], dummy: false })!;
     expect(r.title).toBe("No ads yet");
-    expect(r.body).toMatch(/Dummy data is off/);
+    expect(r.body).not.toMatch(/Dummy data/);
   });
   it("says ads exist but have no numbers", () => {
     const r = noDataReason({ ads: [{}, {}], daily: [], dummy: true })!;
     expect(r.title).toBe("No performance numbers yet");
     expect(r.body).toMatch(/2 ads/);
-    expect(r.body).not.toMatch(/Dummy data is off/);
   });
 });

@@ -19,6 +19,7 @@ import { RecentUploads } from "@/components/settings/RecentUploads";
 import { Reload } from "@/components/gallery/FindPictures";
 import { listDams } from "@/lib/dams/repo";
 import { DamSources } from "@/components/settings/DamSources";
+import { DummyDataSwitch } from "@/components/settings/DummyDataSwitch";
 import { UploadFolders } from "@/components/settings/UploadFolders";
 import { getRoots } from "@/lib/assets/drive-roots";
 import { ImportDam } from "@/components/settings/ImportDam";
@@ -227,6 +228,12 @@ async function Content({ flag }: { flag?: string }) {
       </Card>
 
       <Card title="Ignored ads" description="Report lines dismissed from Unmatched ads, and ads deleted in Ad Studio. Restore one to bring it back."><IgnoredAds items={ignored} /></Card>
+
+      <AdminOnly>
+        <Card title="Demo data" description="Sample ads and numbers for demos. Off by default. Turning it on shows them to everyone, beside the real ads.">
+          <DummyDataSwitch on={ws.dummy} />
+        </Card>
+      </AdminOnly>
 
       <Card title="Google Drive" description="Lets Ad Studio read the DAM sheet and show pictures from Drive." actions={<Chip variant={connected ? "completed" : "information"} icon={connected ? LinkInterlocked : LinkBroken} chevron={false}>{connected ? "Connected" : "Not connected"}</Chip>}>
         <p className="text-sm text-brand-neutral-750">{driveConfigured() ? "Using the service account." : person ? `Connected as ${person.email}. Ad Studio reads Drive and the DAM sheet as this account; use Reconnect to switch accounts.` : "Connect your Google account to load pictures and reload from the sheet. Only files you can open appear."}</p>

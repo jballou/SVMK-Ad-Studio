@@ -1,14 +1,15 @@
 import { connection } from "next/server";
-import { Card, DataTable } from "@/components/ui/primitives";
+import { Card, DataTable, EmptyState } from "@/components/ui/primitives";
 import { Loadable } from "@/components/ui/loadable";
 import { AddPerson, RoleCell } from "@/components/settings/TeamAdmin";
-import { listUsers } from "@/lib/auth/access";
+import { currentUser, listUsers } from "@/lib/auth/access";
 import { fmtDate } from "@/lib/format";
 
 export const metadata = { title: "Team · Ad Studio" };
 
 async function People() {
   await connection();
+  if ((await currentUser())?.role !== "admin") return <EmptyState title="Admins only" body="Ask an admin if you need to change who has access." />;
   const people = await listUsers();
   return (
     <Card title="People" description="Viewers can look but not change anything (the default). Contributors can edit and upload. Admins also manage roles and see Activity." padded={false}>

@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { currentUser, guard } from "@/lib/auth/access";
 import { z } from "zod";
 import { getDb, invalidatePlatforms } from "@/db";
-import { addBenchmark, createBatch, createTemplate, deleteTemplate, setTemplateStatus, getCustomPlatforms, saveCustomPlatforms, deleteBenchmark, importMetricRows, linkExternalAd, listAds, periodFor, saveChecks, saveGate, saveTaxonomy, setAdStatus, setAssetApproved, updateAdTags, type ImportSummary } from "@/lib/db/repo";
+import { addBenchmark, createBatch, createTemplate, deleteTemplate, setTemplateStatus, getCustomPlatforms, saveCustomPlatforms, deleteBenchmark, importMetricRows, linkExternalAd, listAds, periodFor, saveChecks, saveDummyData, saveGate, saveTaxonomy, setAdStatus, setAssetApproved, updateAdTags, type ImportSummary } from "@/lib/db/repo";
 import { planBatch } from "@/lib/batches/plan";
 import { artFor, conceptByKey, conceptImagery, designForConcept } from "@/lib/dummy/library";
 import { resolveComposition } from "@/lib/composition/defaults";
@@ -17,8 +17,6 @@ import { runPerformanceImport, type ImportResult } from "@/lib/db/performance-im
 import { dismissUnmatched, driveFilesForUnmatched, matchUnmatched, matchUnmatchedToDrive, matchUnmatchedToDriveLink, restoreDeletedAd, restoreUnmatched, unmatchedForAd } from "@/lib/db/unmatched";
 import { parseCampaignIndex } from "@/lib/import/dam";
 import { damSuggestions, detectFileTypes, linkAdToDriveFile, setAdCampaign, linkImportedAds, mapAdToDam, searchDamAds, importCalendar, saveLpSite, importDamAds, importLandingPages, importCampaignIndex, attachDrivePictures, replaceAdCopy } from "@/lib/db/dam";
-import { cookies } from "next/headers";
-import { DUMMY_COOKIE } from "@/lib/dummy-mode";
 import { allPlacements, isBuiltin, platformKeys } from "@/lib/specs/platforms";
 import { buildPlatform } from "@/lib/specs/custom";
 import { AssetError } from "@/lib/assets/validate";
@@ -557,10 +555,11 @@ export async function dismissUnmatchedAction(id: unknown): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** Shows or hides the demo ads and numbers for this browser only. */
+/** Shows or hides the demo ads and numbers for everyone. Admins only. */
 export async function setDummyData(on: boolean): Promise<void> {
-  await guard("admin", "Set dummy data");
-  (await cookies()).set(DUMMY_COOKIE, on ? "on" : "off", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  await guard("admin", on ? "Turned dummy data on" : "Turned dummy data off");
+  await saveDummyData(await getDb(), z.boolean().parse(on));
+  revalidatePath("/", "layout");
 }
 
 // ---- DAM sheet import ----

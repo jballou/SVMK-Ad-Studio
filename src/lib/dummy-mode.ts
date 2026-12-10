@@ -1,9 +1,8 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { getDb } from "@/db";
+import { getDummyData } from "@/lib/db/repo";
 
-export const DUMMY_COOKIE = "ad-studio-dummy";
-
-/** Whether this viewer wants the demo data shown. On unless they switched it off; the choice is theirs alone (a cookie). */
+/** Whether the demo ads and numbers show. One switch for everyone, off by default; an admin turns it on in Settings, Data sources. */
 export async function dummyDataOn(): Promise<boolean> {
-  return (await cookies()).get(DUMMY_COOKIE)?.value !== "off";
+  return getDummyData(await getDb());
 }
