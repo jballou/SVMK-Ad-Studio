@@ -240,7 +240,26 @@ async function Content({ flag }: { flag?: string }) {
         {flag && GOOGLE_MSG[flag] && <p className="mt-2 text-sm" role="status">{GOOGLE_MSG[flag]}</p>}
         {!driveConfigured() && <AdminOnly><a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a></AdminOnly>}
       </Card>
+
+      <Card title="Build" description="Which version of Ad Studio is running. After a deploy, refresh and check this matches.">
+        <BuildInfo />
+      </Card>
     </div>
+  );
+}
+
+/** The commit this deployment was built from, so you can tell which version is live. Vercel sets these at build time. */
+function BuildInfo() {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+  const message = process.env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0];
+  if (!sha) return <p className="text-sm text-brand-neutral-750">Not built on Vercel from Git, so there is no commit to show.</p>;
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      <dt className="text-muted">Commit</dt>
+      <dd className="min-w-0"><a href={`https://github.com/jballou/SVMK-Ad-Studio/commit/${sha}`} target="_blank" rel="noreferrer" className="font-mono underline underline-offset-4">{sha.slice(0, 7)}</a>{message ? <span className="text-brand-neutral-750"> · {message}</span> : null}</dd>
+      <dt className="text-muted">Environment</dt>
+      <dd className="text-brand-neutral-750">{process.env.VERCEL_ENV ?? "local"}</dd>
+    </dl>
   );
 }
 
