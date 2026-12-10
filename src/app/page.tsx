@@ -4,7 +4,6 @@ import { AlertTriangle } from "lucide-react";
 import { BandChip, PlatformBadge, UnscoredChip, formatKind } from "@/components/ads/badges";
 import { HBar } from "@/components/charts/HBar";
 import { Sparkline } from "@/components/charts/Sparkline";
-import { UploadPerformance } from "@/components/scorecards/UploadPerformance";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { Filters } from "@/components/dashboard/Filters";
 import { WinnerSections } from "@/components/dashboard/Winners";
@@ -89,7 +88,7 @@ async function Content() {
 
   return (
     <>
-      <PageHeader title="Dashboard" actions={<UploadPerformance />} />
+      <PageHeader title="Dashboard" />
 
       <header className="pb-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Last 90 days through {fmtDate(asOf, { month: "short", day: "numeric", year: "numeric" })} · {groups.length} {groups.length === 1 ? "platform" : "platforms"} · {fmtMoney(spent)} spend</p>
