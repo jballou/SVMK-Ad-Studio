@@ -15,7 +15,7 @@ export function DeniedFiles({ files, email }: { files: Denied[]; email?: string 
     const text = files.map((f) => `${f.campaign || "No campaign"}\t${f.names.join(", ")}\t${f.url}`).join("\n");
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   };
-  if (!files.length) return <p className="text-sm text-brand-neutral-750">None so far. Reload records any file it can&apos;t open and lists it here.</p>;
+  if (!files.length) return <p className="text-sm text-brand-neutral-750">None so far. Index search lists any file it can&apos;t open here.</p>;
   return (
     <div className="space-y-4">
       <p className="text-sm text-brand-neutral-750">

@@ -1,4 +1,4 @@
-import { after, connection } from "next/server";
+import { connection } from "next/server";
 import { customPlatforms, specOverrides } from "@/lib/specs/platforms";
 import { PlatformRegistry } from "@/components/ui/platform-registry";
 import { Gallery, type AdStat } from "@/components/gallery/Gallery";
@@ -36,8 +36,6 @@ function ViewTabs({ view }: { view: "all" | "campaigns" }) {
 
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await connection();
-  // Speech is read by Reload, not on every visit: the speech reader and the picture reader together ran the server out of memory.
-  after(() => import("@/lib/ads/ad-text").then((m) => m.warmAdText()).catch(() => {}));
   const [params, ws] = await Promise.all([searchParams, loadWorkspace()]);
   if (params.view === "campaigns") {
     const index = await listCampaignIndex(ws.db ?? (await getDb()));

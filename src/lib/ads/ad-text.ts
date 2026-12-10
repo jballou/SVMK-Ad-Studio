@@ -150,3 +150,27 @@ export async function listDeniedFiles(): Promise<{ id: string; names: string[]; 
   }
   return [...byFile.values()];
 }
+
+const LAST_KEY = "adtext-last-index";
+/** When the last index ran to the end without trouble (null: never). */
+export async function lastIndexedAt(): Promise<string | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(t.appSettings).where(eq(t.appSettings.key, LAST_KEY));
+  return (row?.value as { at?: string } | undefined)?.at ?? null;
+}
+export async function markIndexed(): Promise<void> {
+  const db = await getDb();
+  const value = { at: new Date().toISOString() };
+  await db.insert(t.appSettings).values({ key: LAST_KEY, value }).onConflictDoUpdate({ target: t.appSettings.key, set: { value, updatedAt: new Date() } });
+}
+
+/** Ads (not files) with a Drive file to read: how many have been read, how many haven't, and how many the service account can't open. */
+export async function indexStats(): Promise<{ total: number; indexed: number; pending: number; denied: number }> {
+  const db = await getDb();
+  const [row] = await db.select({
+    total: sql<number>`count(*)::int`,
+    indexed: sql<number>`count(*) filter (where exists (select 1 from ${t.appSettings} k where (k.key = ${PREFIX} || ${t.ads.driveFileId} and coalesce(k.value->>'denied','') <> 'true') or k.key = 'transcript:' || ${t.ads.driveFileId}))::int`,
+    denied: sql<number>`count(*) filter (where exists (select 1 from ${t.appSettings} k where k.key = ${PREFIX} || ${t.ads.driveFileId} and k.value->>'denied' = 'true'))::int`,
+  }).from(t.ads).where(and(isNotNull(t.ads.driveFileId), eq(t.ads.isSample, false)));
+  return { total: row.total, indexed: row.indexed, denied: row.denied, pending: Math.max(0, row.total - row.indexed - row.denied) };
+}

@@ -30,7 +30,8 @@ import { AmplitudePrompts } from "@/components/landing/AmplitudePrompts";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
 import { driveConfigured, driveServiceEmail } from "@/lib/import/drive";
-import { listDeniedFiles } from "@/lib/ads/ad-text";
+import { indexStats, lastIndexedAt, listDeniedFiles } from "@/lib/ads/ad-text";
+import { IndexSearch } from "@/components/settings/IndexSearch";
 import { DeniedFiles } from "@/components/settings/DeniedFiles";
 import { fmtDate, fmtInt } from "@/lib/format";
 import { CountUp } from "@/components/ui/count-up";
@@ -201,11 +202,15 @@ async function Content({ flag }: { flag?: string }) {
         )}
       </Card>
 
-      <AdminOnly>
-        <Card title="Files Ad Studio can't open" description="Reload couldn't read these Drive files because the service account doesn't have access. Share their folders with it, then Reload again.">
-          <DeniedFiles files={await listDeniedFiles()} email={driveServiceEmail()} />
-        </Card>
-      </AdminOnly>
+      <Card title="Index search" description="Reads the words printed in each ad's picture, and what's said in audio and video ads, so search can find an ad by its copy. Run it after new ads arrive. It can take a while the first time, and it's safe to stop and run again: ads already read are skipped.">
+        <IndexSearch {...await indexStats()} lastAt={await lastIndexedAt()} />
+        <AdminOnly>
+          <div className="mt-8 space-y-2 border-t border-line pt-4">
+            <h3 className="text-sm font-semibold text-ink">Files that couldn&apos;t be opened</h3>
+            <DeniedFiles files={await listDeniedFiles()} email={driveServiceEmail()} />
+          </div>
+        </AdminOnly>
+      </Card>
 
       <DamSources dams={await listDams()} />
 

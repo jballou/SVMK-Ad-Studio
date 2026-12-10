@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { currentUser, guard } from "@/lib/auth/access";
 import { z } from "zod";
 import { getDb, invalidatePlatforms } from "@/db";
@@ -669,7 +668,7 @@ export async function detectFileTypesAction() {
 export async function indexAdTextAction(checkChanged = false) {
   await guard("contributor", "Index ad text");
   try {
-    const { warmAdText, pendingIndex, lastRead } = await import("@/lib/ads/ad-text");
+    const { warmAdText, pendingIndex, lastRead, markIndexed } = await import("@/lib/ads/ad-text");
     const { unflagChanged } = await import("@/lib/ads/ad-text");
     const { warmTranscripts, lastTranscript } = await import("@/lib/ads/transcript");
     if (checkChanged) await unflagChanged();
@@ -679,6 +678,7 @@ export async function indexAdTextAction(checkChanged = false) {
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");
     const read = lastRead();
+    if (!remaining && !read.error) await markIndexed();
     return { ok: true as const, done: a + b, remaining, ...read, error: read.error ?? lastTranscript.error };
   } catch (e) {
     return { ok: false as const, done: 0, remaining: 0, error: (e instanceof Error ? e.message : String(e)).slice(0, 160), sample: undefined, quota: undefined };
@@ -701,7 +701,6 @@ export async function findDrivePicturesAction(afterId: number) {
 /** Reads the DAM sheet through Google (no CSVs): ads with their Drive files, and the Campaign Index. */
 export async function syncDamSheetAction() {
   await guard("contributor", "Sync dam sheet");
-  after(() => import("@/lib/ads/transcript").then((m) => m.warmTranscripts(1)).catch(() => {}));
   try {
     const { readDamSheet } = await import("@/lib/google/sheets");
     const { listDams } = await import("@/lib/dams/repo");
@@ -761,7 +760,6 @@ export async function syncVideoFolderAction(input?: string) {
 /** Adds ads from the Asset management form: the same path as a sheet row, so names, tags and pictures work identically. */
 export async function createAssetsAction(fields: import("@/lib/assets/naming").AssetFields, files: import("@/lib/assets/naming").AssetFile[]) {
   await guard("contributor", "Create assets");
-  after(() => import("@/lib/ads/transcript").then((m) => m.warmTranscripts(1)).catch(() => {}));
   try {
     const { checkFields, checkFile, fileName, adName } = await import("@/lib/assets/naming");
     const { parseDriveId } = await import("@/lib/import/drive");
