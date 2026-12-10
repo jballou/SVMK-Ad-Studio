@@ -671,10 +671,9 @@ export async function indexAdTextAction(checkChanged = false) {
   await guard("contributor", "Index ad text");
   try {
     const { warmAdText, pendingIndex, lastRead } = await import("@/lib/ads/ad-text");
-    const { warmTranscripts } = await import("@/lib/ads/transcript");
     const { unflagChanged } = await import("@/lib/ads/ad-text");
     if (checkChanged) await unflagChanged();
-    const [a, b] = await Promise.all([warmAdText(12), warmTranscripts(2)]);
+    const a = await warmAdText(12), b = 0;
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");
     return { ok: true as const, done: a + b, remaining, ...lastRead() };

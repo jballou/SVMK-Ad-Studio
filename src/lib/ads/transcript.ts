@@ -20,7 +20,11 @@ export async function getTranscript(driveId: string): Promise<{ captions: Captio
   if (!transcriptionConfigured()) return null;
 
   const file = await downloadDriveAudio(driveId);
-  if (!file) return null; // too large to send inline
+  if (!file) {
+    // Too large to send inline: keep an empty transcript so it isn't tried again on every pass.
+    await db.insert(t.appSettings).values({ key: key(driveId), value: { captions: [], skipped: "too large" } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { captions: [], skipped: "too large" }, updatedAt: new Date() } });
+    return null;
+  }
   const { bytes, mimeType } = file;
   const google = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY });
   const { output } = await generateText({
@@ -56,7 +60,7 @@ export async function warmTranscripts(limit = 2): Promise<number> {
     if (!id || inFlight.has(id)) continue;
     if (done >= limit) break;
     inFlight.add(id);
-    try { await getTranscript(id); done++; } catch (e) { console.error("warm transcript failed", id, e); } finally { inFlight.delete(id); }
+    try { if (await getTranscript(id)) done++; } catch (e) { console.error("warm transcript failed", id, e); } finally { inFlight.delete(id); }
   }
   return done;
 }

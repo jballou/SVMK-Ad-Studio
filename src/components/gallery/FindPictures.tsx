@@ -42,7 +42,7 @@ function ReloadInner() {
           issue = r.error ?? "";
           if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
           if (!r.ok || !r.remaining) break;
-          setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go, ${read} read${sample ? `, latest: “${sample}”` : ""})…` });
+          setState({ working: true, text: `Reading the words in each ad (${r.remaining} to go, ${read} read${sample ? `, latest: “${sample}”` : ""}${issue ? `, trouble: ${issue}` : ""})…` });
         }
       };
       await readWords(true);
