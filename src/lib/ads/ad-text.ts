@@ -37,7 +37,7 @@ function ocr(): Promise<OcrScheduler> {
     const { createScheduler, createWorker } = await import("tesseract.js");
     const { join } = await import("node:path");
     const scheduler = createScheduler();
-    for (let n = 0; n < 3; n += 1) {
+    for (let n = 0; n < 2; n += 1) {
       scheduler.addWorker(await createWorker("eng", 1, {
         langPath: join(process.cwd(), "node_modules/@tesseract.js-data/eng/4.0.0_best_int"),
         cachePath: "/tmp",
@@ -53,7 +53,7 @@ async function readText(driveId: string): Promise<string> {
   if (!img) return "";
   const sharp = (await import("sharp")).default;
   // A bigger copy reads small print better. (Greyscale or contrast changes made it worse.)
-  const png = await sharp(Buffer.from(img.bytes)).flatten({ background: "#ffffff" }).resize({ width: 2000, height: 2000, fit: "inside" }).png().toBuffer();
+  const png = await sharp(Buffer.from(img.bytes)).flatten({ background: "#ffffff" }).resize({ width: 1600, height: 1600, fit: "inside" }).png().toBuffer();
   const { data } = await (await ocr()).addJob("recognize", png);
   return data.text.replace(/\s+/g, " ").trim();
 }
@@ -66,7 +66,7 @@ const last: { error?: string; sample?: string; quota?: boolean } = {};
 export const lastRead = () => ({ ...last });
 
 /** Reads the text of pictures and videos that haven't been read yet, a few at a time. Does nothing when all are done. */
-export async function warmAdText(limit = 20): Promise<number> {
+export async function warmAdText(limit = 4): Promise<number> {
   last.error = undefined; last.sample = undefined; last.quota = undefined;
   if (!adTextConfigured()) { last.error = "GOOGLE_GENERATIVE_AI_API_KEY isn't set on this server"; return 0; }
   const db = await getDb();
@@ -75,8 +75,10 @@ export async function warmAdText(limit = 20): Promise<number> {
     .groupBy(t.ads.driveFileId);
   const batch = rows.map((r) => r.id).filter((id): id is string => !!id && !inFlight.has(id)).slice(0, limit);
   let done = 0;
-  // Read the batch side by side: one at a time would take hours for a big library.
-  await Promise.all(batch.map(async (id) => {
+  // Two at a time. More, plus the speech reader, ran the function out of memory (the server killed it mid-run).
+  let next = 0;
+  const lane = async () => { while (next < batch.length) await readOne(batch[next++]); };
+  const readOne = async (id: string) => {
     inFlight.add(id);
     try {
       const v = (await fileVersions([id])).get(id);
@@ -86,7 +88,8 @@ export async function warmAdText(limit = 20): Promise<number> {
       done++;
       if (text) last.sample = text.slice(0, 80);
     } catch (e) { console.error("ad text failed", id, e); const msg = e instanceof Error ? e.message : String(e); last.error = msg.slice(0, 400); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
-  }));
+  };
+  await Promise.all([lane(), lane()]);
   return done;
 }
 

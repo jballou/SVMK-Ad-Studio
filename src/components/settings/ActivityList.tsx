@@ -37,7 +37,7 @@ export function ActivityList({ first, more: firstMore }: { first: ActivityRow[];
       <div className="mt-4 flex flex-col items-center gap-2">
         {more && <button type="button" onClick={load} disabled={pending} className="btn btn-md btn-secondary">{pending ? "Loading…" : "Load more"}</button>}
         {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
-        {!more && rows.length > 25 && <p className="text-xs text-muted">That's everything.</p>}
+        {!more && rows.length > 25 && <p className="text-xs text-muted">That&apos;s everything.</p>}
       </div>
     </>
   );
