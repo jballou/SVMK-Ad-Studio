@@ -54,20 +54,23 @@ async function readText(driveId: string): Promise<string> {
   const sharp = (await import("sharp")).default;
   // A bigger copy reads small print better. (Greyscale or contrast changes made it worse.)
   const png = await sharp(Buffer.from(img.bytes)).flatten({ background: "#ffffff" }).resize({ width: 1600, height: 1600, fit: "inside" }).png().toBuffer();
-  const { data } = await (await ocr()).addJob("recognize", png);
-  return data.text.replace(/\s+/g, " ").trim();
+  const { data } = await (await ocr()).addJob("recognize", png, {}, { text: true, blocks: true });
+  // Keep the words the reader is sure of. Photos and textures otherwise come back as junk like "3 E— pe ey 4 BE a =", which would clutter search.
+  const words = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
+  if (!words.length) return data.text.replace(/\s+/g, " ").trim();
+  return words.filter((w) => w.confidence >= 55 && /[A-Za-z0-9]{2,}/.test(w.text)).map((w) => w.text).join(" ");
 }
 
 /** Anything with a picture to read: images, and the poster frame of a video. Audio has none. (An unchecked file type counts as a picture.) */
 const isPicture = or(isNull(t.ads.fileMime), not(like(t.ads.fileMime, "audio/%")));
 const inFlight = new Set<string>();
 /** What went wrong in the latest read and what the latest read found, so Reload can show whether the reader works. */
-const last: { error?: string; sample?: string; quota?: boolean } = {};
+const last: { error?: string; sample?: string; quota?: boolean; denied?: number } = {};
 export const lastRead = () => ({ ...last });
 
 /** Reads the text of pictures and videos that haven't been read yet, a few at a time. Does nothing when all are done. */
 export async function warmAdText(limit = 4): Promise<number> {
-  last.error = undefined; last.sample = undefined; last.quota = undefined;
+  last.error = undefined; last.sample = undefined; last.quota = undefined; last.denied = undefined;
   if (!adTextConfigured()) { last.error = "GOOGLE_GENERATIVE_AI_API_KEY isn't set on this server"; return 0; }
   const db = await getDb();
   const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
@@ -87,7 +90,17 @@ export async function warmAdText(limit = 4): Promise<number> {
       await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text, v } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text, v }, updatedAt: new Date() } });
       done++;
       if (text) last.sample = text.slice(0, 80);
-    } catch (e) { console.error("ad text failed", id, e); const msg = e instanceof Error ? e.message : String(e); last.error = msg.slice(0, 400); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // A file the service account can't open: note it and move on, so it doesn't stall the count or get retried every pass. The next Reload tries these again (they may have been shared since).
+      if (/Couldn't open that Drive item/i.test(msg)) {
+        await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text: "", denied: true } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text: "", denied: true }, updatedAt: new Date() } });
+        last.denied = (last.denied ?? 0) + 1;
+        done++;
+        return;
+      }
+      console.error("ad text failed", id, e);
+      last.error = msg.slice(0, 400); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
   };
   await Promise.all([lane(), lane()]);
   return done;
@@ -110,7 +123,9 @@ export async function pendingIndex(): Promise<number> {
 export async function unflagChanged(): Promise<number> {
   const db = await getDb();
   const rows = await db.select().from(t.appSettings).where(like(t.appSettings.key, `${PREFIX}%`));
-  const kept = rows.map((r) => ({ id: r.key.slice(PREFIX.length), v: (r.value as { v?: string })?.v }));
+  // Files the service account couldn't open last time get another try (they may have been shared since).
+  for (const r of rows) if ((r.value as { denied?: boolean })?.denied) await db.delete(t.appSettings).where(eq(t.appSettings.key, r.key));
+  const kept = rows.filter((r) => !(r.value as { denied?: boolean })?.denied).map((r) => ({ id: r.key.slice(PREFIX.length), v: (r.value as { v?: string })?.v }));
   const now = await fileVersions(kept.map((k) => k.id));
   const changed = kept.filter((k) => k.v && now.get(k.id) && now.get(k.id) !== k.v).map((k) => k.id);
   for (const id of changed) {
@@ -118,4 +133,20 @@ export async function unflagChanged(): Promise<number> {
     await db.delete(t.appSettings).where(eq(t.appSettings.key, `transcript:${id}`));
   }
   return changed.length;
+}
+
+/** Ads whose Drive file the service account couldn't open on its last try (recorded by Reload), so someone can share them. */
+export async function listDeniedFiles(): Promise<{ id: string; names: string[]; platform: string; campaign: string; url: string }[]> {
+  const db = await getDb();
+  const rows = await db.select({ id: t.ads.driveFileId, name: t.ads.name, platform: t.ads.platform, campaign: t.ads.campaign, fileUrl: t.ads.fileUrl }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), eq(t.ads.isSample, false), sql`exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = ${PREFIX} || ${t.ads.driveFileId} and ${t.appSettings.value}->>'denied' = 'true')`))
+    .orderBy(t.ads.campaign, t.ads.name);
+  const byFile = new Map<string, { id: string; names: string[]; platform: string; campaign: string; url: string }>();
+  for (const r of rows) {
+    const id = r.id!;
+    const f = byFile.get(id);
+    if (f) f.names.push(r.name);
+    else byFile.set(id, { id, names: [r.name], platform: r.platform, campaign: r.campaign ?? "", url: r.fileUrl || `https://drive.google.com/file/d/${id}/view` });
+  }
+  return [...byFile.values()];
 }

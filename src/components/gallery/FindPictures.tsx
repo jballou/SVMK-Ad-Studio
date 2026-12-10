@@ -32,7 +32,7 @@ function ReloadInner() {
         if (r.done) break;
       }
       /** Reads the words in the ads, showing what it found (or why it can't) so a broken reader is visible. */
-      let read = 0, issue = "", sample = "";
+      let read = 0, issue = "", sample = "", denied = 0;
       const readWords = async (first: boolean) => {
         let failed = 0, waits = 0, stuckWaits = 0, readAtWait = -1;
         for (let i = 0; i < 1500 && failed < 3; i += 1) {
@@ -51,6 +51,7 @@ function ReloadInner() {
             continue;
           }
           read += r.done;
+          denied += (r as { denied?: number }).denied ?? 0;
           if (r.sample) sample = r.sample;
           issue = r.error ?? "";
           if (!r.ok || (!r.done && r.remaining)) failed += 1; else failed = 0;
@@ -67,7 +68,7 @@ function ReloadInner() {
         setState({ working: true, text: `Checking each linked file's type in Drive (${r.remaining} to go)…` });
       }
       await readWords(false);
-      setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}.` });
+      setState({ working: false, text: `${sheet.created} ads added, ${sheet.updated} updated, ${sheet.pictures} with a file link, ${sheet.copyRows} copy lines${found ? `, ${found} more found in Drive` : ""}${denied ? `. ${denied} file${denied === 1 ? "" : "s"} the service account can't open were skipped; share them with it (Viewer is enough) and Reload again` : ""}.` });
       router.refresh();
     } catch (e) {
       const why = e instanceof Error && e.message ? ` (${e.message.slice(0, 80)})` : "";

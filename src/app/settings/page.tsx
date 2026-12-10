@@ -29,7 +29,9 @@ import { UploadAmplitude } from "@/components/landing/UploadAmplitude";
 import { AmplitudePrompts } from "@/components/landing/AmplitudePrompts";
 import { loadWorkspace } from "@/lib/db/workspace";
 import { getDriveConnection, oauthConfigured } from "@/lib/google/oauth";
-import { driveConfigured } from "@/lib/import/drive";
+import { driveConfigured, driveServiceEmail } from "@/lib/import/drive";
+import { listDeniedFiles } from "@/lib/ads/ad-text";
+import { DeniedFiles } from "@/components/settings/DeniedFiles";
 import { fmtDate, fmtInt } from "@/lib/format";
 import { CountUp } from "@/components/ui/count-up";
 
@@ -198,6 +200,12 @@ async function Content({ flag }: { flag?: string }) {
           </div>
         )}
       </Card>
+
+      <AdminOnly>
+        <Card title="Files Ad Studio can't open" description="Reload couldn't read these Drive files because the service account doesn't have access. Share their folders with it, then Reload again.">
+          <DeniedFiles files={await listDeniedFiles()} email={driveServiceEmail()} />
+        </Card>
+      </AdminOnly>
 
       <DamSources dams={await listDams()} />
 
