@@ -34,9 +34,18 @@ function ReloadInner() {
       /** Reads the words in the ads, showing what it found (or why it can't) so a broken reader is visible. */
       let read = 0, issue = "", sample = "";
       const readWords = async (first: boolean) => {
-        let failed = 0;
-        for (let i = 0; i < 600 && failed < 3; i += 1) {
+        let failed = 0, waits = 0;
+        for (let i = 0; i < 1500 && failed < 3; i += 1) {
           const r = await retry(() => indexAdTextAction(first && i === 0));
+          if (r.quota && waits < 30) {
+            // Google's limit: wait a minute for it to reset, then carry on. Doesn't count as a failure.
+            waits += 1;
+            for (let s = 60; s > 0; s -= 1) {
+              setState({ working: true, text: `Google's usage limit was reached. Waiting ${s}s, then carrying on (${r.remaining} to go, ${read} read)…` });
+              await new Promise((res) => setTimeout(res, 1000));
+            }
+            continue;
+          }
           read += r.done;
           if (r.sample) sample = r.sample;
           issue = r.error ?? "";

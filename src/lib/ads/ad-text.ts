@@ -47,12 +47,12 @@ async function readText(driveId: string): Promise<string> {
 const isPicture = or(isNull(t.ads.fileMime), like(t.ads.fileMime, "image/%"));
 const inFlight = new Set<string>();
 /** What went wrong in the latest read and what the latest read found, so Reload can show whether the reader works. */
-const last: { error?: string; sample?: string } = {};
+const last: { error?: string; sample?: string; quota?: boolean } = {};
 export const lastRead = () => ({ ...last });
 
 /** Reads the text of pictures and videos that haven't been read yet, a few at a time. Does nothing when all are done. */
 export async function warmAdText(limit = 20): Promise<number> {
-  last.error = undefined; last.sample = undefined;
+  last.error = undefined; last.sample = undefined; last.quota = undefined;
   if (!adTextConfigured()) { last.error = "GOOGLE_GENERATIVE_AI_API_KEY isn't set on this server"; return 0; }
   const db = await getDb();
   const rows = await db.select({ id: t.ads.driveFileId }).from(t.ads)
@@ -70,7 +70,7 @@ export async function warmAdText(limit = 20): Promise<number> {
       await db.insert(t.appSettings).values({ key: PREFIX + id, value: { text, v } }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: { text, v }, updatedAt: new Date() } });
       done++;
       if (text) last.sample = text.slice(0, 80);
-    } catch (e) { console.error("ad text failed", id, e); last.error = (e instanceof Error ? e.message : String(e)).slice(0, 160); } finally { inFlight.delete(id); }
+    } catch (e) { console.error("ad text failed", id, e); const msg = e instanceof Error ? e.message : String(e); last.error = msg.slice(0, 160); if (/quota|rate.?limit|429|resource.?exhausted/i.test(msg)) last.quota = true; } finally { inFlight.delete(id); }
   }));
   return done;
 }
