@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, like, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, like, not, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as t from "@/db/schema";
 import { driveThumbnail, fileVersions } from "@/lib/import/drive";
@@ -58,8 +58,8 @@ async function readText(driveId: string): Promise<string> {
   return data.text.replace(/\s+/g, " ").trim();
 }
 
-/** Pictures only for now: files known to be audio or video are left out (an unchecked file type counts as a picture). */
-const isPicture = or(isNull(t.ads.fileMime), like(t.ads.fileMime, "image/%"));
+/** Anything with a picture to read: images, and the poster frame of a video. Audio has none. (An unchecked file type counts as a picture.) */
+const isPicture = or(isNull(t.ads.fileMime), not(like(t.ads.fileMime, "audio/%")));
 const inFlight = new Set<string>();
 /** What went wrong in the latest read and what the latest read found, so Reload can show whether the reader works. */
 const last: { error?: string; sample?: string; quota?: boolean } = {};
@@ -90,12 +90,14 @@ export async function warmAdText(limit = 20): Promise<number> {
   return done;
 }
 
-/** How many pictures still have no words read. (Audio and video transcripts are left out for now.) */
+/** How many ads still have no words read: picture text for images and video posters, a transcript for audio and video. */
 export async function pendingIndex(): Promise<number> {
   const db = await getDb();
   const [{ n: pics }] = await db.select({ n: sql<number>`count(distinct ${t.ads.driveFileId})::int` }).from(t.ads)
     .where(and(isNotNull(t.ads.driveFileId), isPicture, eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = ${PREFIX} || ${t.ads.driveFileId})`));
-  return pics;
+  const [{ n: speech }] = await db.select({ n: sql<number>`count(distinct ${t.ads.driveFileId})::int` }).from(t.ads)
+    .where(and(isNotNull(t.ads.driveFileId), or(like(t.ads.fileMime, "audio/%"), like(t.ads.fileMime, "video/%")), eq(t.ads.isSample, false), sql`not exists (select 1 from ${t.appSettings} where ${t.appSettings.key} = 'transcript:' || ${t.ads.driveFileId} and coalesce(${t.appSettings.value}->>'skipped', '') <> 'too large')`));
+  return pics + speech;
 }
 
 /**

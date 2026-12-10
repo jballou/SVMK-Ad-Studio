@@ -91,7 +91,7 @@ export async function downloadDrive(id: string): Promise<{ bytes: Uint8Array; na
 }
 
 /** An audio or video file's bytes, for transcribing. */
-export async function downloadDriveAudio(id: string, maxBytes = 15 * 1024 * 1024): Promise<{ bytes: Uint8Array; name: string; mimeType: string } | null> {
+export async function downloadDriveAudio(id: string, maxBytes = 150 * 1024 * 1024): Promise<{ bytes: Uint8Array; name: string; mimeType: string } | null> {
   const c = await client();
   try {
     const meta = await c.request<{ name: string; mimeType: string; size?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=name,mimeType,size&${COMMON}` });

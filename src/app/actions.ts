@@ -672,11 +672,13 @@ export async function indexAdTextAction(checkChanged = false) {
   try {
     const { warmAdText, pendingIndex, lastRead } = await import("@/lib/ads/ad-text");
     const { unflagChanged } = await import("@/lib/ads/ad-text");
+    const { warmTranscripts, lastTranscript } = await import("@/lib/ads/transcript");
     if (checkChanged) await unflagChanged();
-    const a = await warmAdText(6), b = 0;
+    const [a, b] = await Promise.all([warmAdText(6), warmTranscripts(2)]);
     const remaining = await pendingIndex();
     if (a + b) revalidatePath("/", "layout");
-    return { ok: true as const, done: a + b, remaining, ...lastRead() };
+    const read = lastRead();
+    return { ok: true as const, done: a + b, remaining, ...read, error: read.error ?? lastTranscript.error };
   } catch (e) {
     return { ok: false as const, done: 0, remaining: 0, error: (e instanceof Error ? e.message : String(e)).slice(0, 160), sample: undefined, quota: undefined };
   }

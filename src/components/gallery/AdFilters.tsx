@@ -76,7 +76,7 @@ export function AdFilterBar({ ads, filters, showMedia = true, range, children }:
       <div className="min-w-0 flex-1 basis-[32rem] space-y-4 card p-4">
         <label className="sr-only" htmlFor="ad-search">Search ads</label>
         <div className="flex items-center gap-2">
-          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept, keyword or ad copy" className="field pl-10 pr-32" />{f.q && <button type="button" onClick={() => set({ q: "" })} className="btn btn-sm btn-ghost absolute right-1 top-1/2 -translate-y-1/2"><X aria-hidden />Clear search</button>}</span>
+          <span className="relative block min-w-0 flex-1"><Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-brand-neutral-550" /><input id="ad-search" type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by ad, concept, keyword or ad copy" className="field pl-10 pr-32" />{f.q && <Button variant="ghost" size="sm" onClick={() => set({ q: "" })} className="absolute right-1 top-1/2 -translate-y-1/2"><X /> Clear search</Button>}</span>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ad-filter-grid" className="btn btn-md btn-secondary shrink-0">
             {open ? <ChevronsUp aria-hidden /> : <ChevronsDown aria-hidden />}{open ? "Collapse" : filtersOn ? "Filters on" : "Filters"}
           </button>
