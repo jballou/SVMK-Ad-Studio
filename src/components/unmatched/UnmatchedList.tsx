@@ -48,15 +48,15 @@ function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; on
   const known = ads.includes(pick);
 
   return (
-    <li className="card overflow-hidden">
-      <div className="flex flex-wrap items-start gap-4 p-4 sm:flex-nowrap">
+    <li className="card p-4">
+      <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
         <span className="grid size-8 shrink-0 place-items-center rounded-tight bg-n-150" title={platformLabel(item.platform)}><PlatformLogo platform={item.platform} /></span>
         <div className="min-w-0 flex-1 basis-80">
           <Flag type="asset" />
           <p className="mt-2 break-words text-sm font-semibold text-ink" title={item.fileName ? `From ${item.fileName}` : undefined}>{item.name}</p>
           <p className="mt-2 text-sm text-muted">{plain(item.reason)}</p>
         </div>
-        <dl className="flex shrink-0 items-start gap-6 border-l border-line pl-6 text-right max-sm:hidden">
+        <dl className="flex shrink-0 items-start gap-6 text-right max-sm:hidden">
           {item.kind === "performance" && <div><dt className="text-xs text-muted">Impressions</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtCompact(item.impressions)}</dd></div>}
           {item.kind === "performance" && <div><dt className="text-xs text-muted">Spend</dt><dd className="text-sm font-semibold tabular-nums text-ink">{fmtMoney(item.spend)}</dd></div>}
           <div><dt className="text-xs text-muted">{item.period === "daily" ? "Days" : "Periods"}</dt><dd className="text-sm font-semibold tabular-nums text-ink">{item.days}</dd></div>
@@ -65,13 +65,13 @@ function Item({ item, ads, onDismissed }: { item: UnmatchedAd; ads: string[]; on
       </div>
 
       {canEdit && (
-        <div className="space-y-4 border-t border-line bg-n-50 p-4">
+        <div className="mt-4 space-y-4 pl-12 max-sm:pl-0">
           <div className="flex flex-wrap items-center gap-4">
-            <p className="text-sm font-medium text-ink">Fix it by matching to</p>
-          <div role="group" aria-label="Match with" className="seg">
-            <button type="button" aria-pressed={mode === "ad"} onClick={() => setMode("ad")} className="seg-item">Ad Studio ad</button>
-            <button type="button" aria-pressed={mode === "drive"} onClick={() => setMode("drive")} className="seg-item"><DriveIcon className="size-4" /> Google Drive</button>
-          </div>
+            <p className="text-xs font-medium text-brand-neutral-650">Match it to</p>
+            <div role="group" aria-label="Match with" className="seg">
+              <button type="button" aria-pressed={mode === "ad"} onClick={() => setMode("ad")} className="seg-item">Ad Studio ad</button>
+              <button type="button" aria-pressed={mode === "drive"} onClick={() => setMode("drive")} className="seg-item"><DriveIcon className="size-4" /> Google Drive</button>
+            </div>
           </div>
 
           {mode === "ad" ? (
@@ -185,7 +185,7 @@ export function UnmatchedList({ items, adsByPlatform, campaigns, initial = {} }:
   const label = "text-xs font-medium text-brand-neutral-650";
   const reset = (fn: () => void) => { fn(); setLimit(PAGE); };
   return (
-    <div className="space-y-4">
+    <div className="max-w-5xl space-y-4">
       {Object.entries(adsByPlatform).map(([p, names]) => <datalist key={p} id={`ads-${p}`}>{names.map((n) => <option key={n} value={n} />)}</datalist>)}
       <div className="card flex flex-wrap items-end gap-4 p-4">
         <label className={label}>Search
