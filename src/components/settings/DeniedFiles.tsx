@@ -4,6 +4,22 @@ import { useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { platformLabel } from "@/lib/specs/platforms";
 
+const SERVICE_EMAIL = "svc-brandmarketing@surveymonkey.com";
+
+/** The service account's address; click to copy it. */
+function EmailCopy({ email }: { email: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(email); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
+  };
+  return (
+    <button type="button" onClick={copy} title="Copy the address" aria-label={`Copy ${email}`} className="inline-flex items-center gap-2 rounded-tight border border-line bg-brand-neutral-50 px-2 align-middle font-mono text-xs text-ink hover:bg-brand-neutral-100">
+      {email}
+      {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+    </button>
+  );
+}
+
 type Denied = { id: string; names: string[]; platform: string; campaign: string; url: string };
 
 /** The Drive files Reload couldn't open, to share with the service account. Grouped by campaign, since a campaign's files usually sit in one folder. */
@@ -19,8 +35,7 @@ export function DeniedFiles({ files, email }: { files: Denied[]; email?: string 
   return (
     <div className="space-y-4">
       <p className="text-sm text-brand-neutral-750">
-        Open each file in Drive, find its folder, and share the folder with{" "}
-        {email ? <code className="rounded-tight bg-brand-neutral-50 px-2 font-mono text-xs">{email}</code> : "the service account"} (Viewer is enough). Sharing a folder covers every file in it. Then click Reload.
+        Open each file in Drive, find its folder, and share the folder with <EmailCopy email={email || SERVICE_EMAIL} /> (Viewer is enough). Sharing a folder covers every file in it. Then run Index search again.
       </p>
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm font-medium text-ink">{files.length} file{files.length === 1 ? "" : "s"} · {groups.size} campaign{groups.size === 1 ? "" : "s"}</p>
