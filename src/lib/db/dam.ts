@@ -303,6 +303,9 @@ async function applyDamMatch(db: Db, adId: number, dam: MatchRow) {
     fileMime: sql`case when ${t.ads.driveFileId} is null then null else ${t.ads.fileMime} end`,
     tags: sql`(${t.ads.tags} - 'damMissing' - 'damReview') || ${JSON.stringify({ damMatch: dam.name })}::jsonb`,
   }).where(eq(t.ads.id, adId));
+  // The picture follows the file: point the ad's creative at its Drive file so it shows right away.
+  const [now] = await db.select({ creativeId: t.ads.creativeId, driveFileId: t.ads.driveFileId }).from(t.ads).where(eq(t.ads.id, adId));
+  if (now?.driveFileId) await db.update(t.creatives).set({ imageUrl: driveThumb(now.driveFileId) }).where(eq(t.creatives.id, now.creativeId));
 }
 
 /**

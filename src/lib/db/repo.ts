@@ -17,6 +17,9 @@ import { DEFAULT_GATE, DEFAULT_TAXONOMY, SETTING_KEYS, type LearningGate, type T
 // All functions take the db so tests can pass an in-memory instance.
 // An ad's id in the UI is its name (`{ConceptKey}{MMYYYY}_{W}x{H}`), which is unique.
 
+/** The Drive file an ad is linked to: its recorded file ID, else the ID inside its file link. */
+const linkedDriveId = (ad: { driveFileId: string | null; fileUrl: string | null }) => ad.driveFileId || /\/d\/([\w-]{10,})/.exec(ad.fileUrl ?? "")?.[1];
+
 export async function listAds(db: Db): Promise<AdRecord[]> {
   const rows = await db
     .select({ ad: t.ads, creative: t.creatives, concept: t.concepts, template: t.templates })
@@ -41,7 +44,9 @@ export async function listAds(db: Db): Promise<AdRecord[]> {
     geo: ad.geo ?? undefined,
     launchedAt: ad.launchedAt ?? undefined,
     pausedAt: ad.pausedAt ?? undefined,
-    imageUrl: creative.imageUrl?.replace(/^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+).*$/, "/api/drive/$1") ?? undefined,
+    // A creative without a picture of its own shows its ad's linked Drive file (a manual match, a DAM link), except audio.
+    imageUrl: creative.imageUrl?.replace(/^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+).*$/, "/api/drive/$1")
+      ?? (linkedDriveId(ad) && !/^audio\//.test(ad.fileMime ?? "") ? `/api/drive/${linkedDriveId(ad)}` : undefined),
     tags: { ...(ad.tags as AdRecord["tags"]), persona: (ad.tags as Partial<AdRecord["tags"]>)?.persona ?? [] },
     campaign: ad.campaign ?? concept.campaign ?? undefined,
     fileUrl: ad.fileUrl ?? undefined,

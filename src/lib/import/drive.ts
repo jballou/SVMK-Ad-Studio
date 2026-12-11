@@ -108,13 +108,20 @@ export async function downloadDriveAudio(id: string, maxBytes = 150 * 1024 * 102
 export async function driveThumbnail(id: string, size = 640): Promise<{ bytes: Uint8Array; type: string } | null> {
   const c = await client();
   try {
-    const meta = await c.request<{ thumbnailLink?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=thumbnailLink&${COMMON}` });
+    const meta = await c.request<{ thumbnailLink?: string; mimeType?: string; size?: string }>({ url: `${API}/${encodeURIComponent(id)}?fields=thumbnailLink,mimeType,size&${COMMON}` });
     const link = meta.data.thumbnailLink;
-    if (!link) return null;
-    // The link ends in =s220 (a size); the host serves any size up to the original.
-    const res = await fetch(link.replace(/=s\d+$/, `=s${size}`));
-    if (!res.ok) return null;
-    return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "image/jpeg" };
+    if (link) {
+      // The link ends in =s220 (a size); the host serves any size up to the original.
+      const res = await fetch(link.replace(/=s\d+$/, `=s${size}`));
+      if (res.ok) return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "image/jpeg" };
+    }
+    // No thumbnail from Drive (not made yet, or not fetchable): a picture file can be shown as it is.
+    const mime = meta.data.mimeType ?? "";
+    if (/^image\/(png|jpe?g|gif|webp)$/.test(mime) && Number(meta.data.size ?? 0) <= 8 * 1024 * 1024) {
+      const file = await c.request<ArrayBuffer>({ url: `${API}/${encodeURIComponent(id)}?alt=media&${COMMON}`, responseType: "arraybuffer", timeout: 20_000 });
+      return { bytes: new Uint8Array(file.data), type: mime };
+    }
+    return null;
   } catch (e) {
     friendly(e);
   }

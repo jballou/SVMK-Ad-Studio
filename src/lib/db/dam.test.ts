@@ -208,6 +208,9 @@ describe("choosing a DAM ad by hand", () => {
     expect(mapped).toMatchObject({ driveFileId: "PICKFILE123456789", campaign: "Pick Camp" });
     expect(mapped.tags).toMatchObject({ damMatch: parsed.ads[0].name });
     expect(mapped.tags).not.toHaveProperty("damMissing");
+    // The picture shows right away: the ad's creative now points at the matched Drive file.
+    const [pic] = await db.select().from(schema.creatives).where(eq(schema.creatives.id, mapped.creativeId));
+    expect(pic.imageUrl).toContain("PICKFILE123456789");
     // A hand-made match survives the next automatic pass.
     await linkImportedAds(db);
     const [again] = await db.select().from(schema.ads).where(eq(schema.ads.name, "Pick092026_15s"));

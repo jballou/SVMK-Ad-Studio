@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { currentUser, guard } from "@/lib/auth/access";
 import { z } from "zod";
-import { getDb, invalidatePlatforms } from "@/db";
+import { flushDb, getDb, invalidatePlatforms } from "@/db";
 import { addBenchmark, createBatch, createTemplate, deleteTemplate, setTemplateStatus, getCustomPlatforms, saveCustomPlatforms, deleteBenchmark, importMetricRows, linkExternalAd, listAds, periodFor, saveChecks, saveDummyData, saveGate, saveTaxonomy, setAdStatus, setAssetApproved, updateAdTags, type ImportSummary } from "@/lib/db/repo";
 import { planBatch } from "@/lib/batches/plan";
 import { artFor, conceptByKey, conceptImagery, designForConcept } from "@/lib/dummy/library";
@@ -632,7 +632,7 @@ export async function searchDamAdsAction(q: unknown) {
 export async function mapAdToDamAction(adName: unknown, damName: unknown) {
   await guard("contributor", "Map ad to dam");
   const ok = await mapAdToDam(await getDb(), z.string().min(1).max(300).parse(adName), z.string().min(1).max(300).parse(damName));
-  if (ok) revalidatePath("/", "layout");
+  if (ok) { await flushDb(); revalidatePath("/", "layout"); }
   return { ok };
 }
 
@@ -640,7 +640,7 @@ export async function mapAdToDamAction(adName: unknown, damName: unknown) {
 export async function linkAdToDriveAction(adName: unknown, link: unknown) {
   await guard("contributor", "Link ad to drive");
   const error = await linkAdToDriveFile(await getDb(), z.string().min(1).max(300).parse(adName), z.string().max(500).parse(link));
-  if (!error) revalidatePath("/", "layout");
+  if (!error) { await flushDb(); revalidatePath("/", "layout"); }
   return { error };
 }
 

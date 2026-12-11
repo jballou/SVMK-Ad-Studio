@@ -112,7 +112,9 @@ async function Content({ name: raw, origin, qs }: { name: string; origin: Origin
   const copy: AdRecord["copy"] = own.length
     ? { headline: ad.copy?.headline ?? "", intro: sheetIntro?.text ?? ad.copy?.intro ?? "", platformHeadline: sheetHeadline?.text ?? ad.copy?.platformHeadline ?? "", cta: own.find((c) => c.cta)?.cta ?? ad.copy?.cta ?? "", landing: own.find((c) => c.url)?.url ?? ad.copy?.landing ?? "" }
     : ad.copy;
-  const previewAd = { ...ad, copy };
+  // The picture is the ad's own Drive file when the creative has no picture of its own (a manual match, say).
+  const linkedId = driveIdOf(ad.driveFileId) ?? driveIdOf(ad.fileUrl);
+  const previewAd = { ...ad, copy, imageUrl: ad.imageUrl ?? (linkedId && !/^(audio|video)\//.test(ad.fileMime ?? "") ? `/api/drive/${linkedId}` : undefined) };
   const limit = placement?.copyLimits ?? [];
   const lim = (f: string) => limit.find((l) => l.field === f)?.max;
 
