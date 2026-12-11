@@ -13,12 +13,32 @@ import { cleanOverrides } from "@/lib/specs/overrides";
 import { SETTING_KEYS } from "@/lib/settings";
 import * as schema from "./schema";
 import { seedIfEmpty } from "./seed";
+import { KvPglite, kvConfigured, upstashKv, type Kv } from "./kv-store";
+import { ensureStarterTemplates } from "@/lib/db/repo";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-const g = globalThis as unknown as { __adStudioDb?: Promise<Db> };
+const g = globalThis as unknown as { __adStudioDb?: Promise<Db>; __adStudioKv?: KvPglite };
+
+/** Redis-backed database: a Postgres engine in memory whose snapshot is saved to Redis after writes. */
+async function initKv(kv: Kv = upstashKv()): Promise<Db> {
+  const store = new KvPglite(kv);
+  const { fresh } = await store.open();
+  const db = drizzlePglite(store.pg, { schema });
+  await migratePglite(db, { migrationsFolder: "./drizzle" });
+  if (fresh) {
+    // Real data comes from the DAM sheet and uploads, so a new database only needs its starter templates.
+    await ensureStarterTemplates(db as unknown as Db);
+    await store.save();
+  }
+  g.__adStudioKv = store;
+  return db as unknown as Db;
+}
+/** Test hook: opens a Redis-backed database on a supplied key-value store. */
+export const openKvDb = initKv;
 
 async function init(): Promise<Db> {
+  if (kvConfigured()) return initKv();
   const url = process.env.DATABASE_URL;
   if (url) {
     // Hosted Postgres: migrations are applied deliberately with `npm run db:migrate`.
@@ -56,7 +76,15 @@ export async function getDb(): Promise<Db> {
     g.__adStudioDb = undefined; // don't cache a failed startup
     throw e;
   });
-  const db = await g.__adStudioDb;
+  let db = await g.__adStudioDb;
+  // Another instance may have saved newer data to Redis: pick it up.
+  if (g.__adStudioKv && (await g.__adStudioKv.hasNewer().catch(() => false))) {
+    const stale = g.__adStudioKv;
+    setTimeout(() => { stale?.pg.close().catch(() => {}); }, 60_000); // let requests still using it finish
+    g.__adStudioDb = initKv().catch((e) => { g.__adStudioDb = Promise.resolve(db); throw e; });
+    db = await g.__adStudioDb;
+    platformsAt = 0;
+  }
   await refreshPlatforms(db);
   return db;
 }

@@ -4,6 +4,7 @@ import { Forbidden } from "@/lib/auth/access";
 import { driveConfigured, driveServiceEmail } from "@/lib/import/drive";
 import { figmaConfigured } from "@/lib/import/figma";
 import { storageKind } from "@/lib/storage";
+import { kvConfigured } from "@/db/kv-store";
 import type { Capabilities } from "./types";
 
 export function jsonError(e: unknown): Response {
@@ -14,5 +15,5 @@ export function jsonError(e: unknown): Response {
 }
 
 export function capabilities(): Capabilities {
-  return { storage: storageKind(), drive: driveConfigured(), driveEmail: driveServiceEmail(), figma: figmaConfigured(), persistent: !!process.env.DATABASE_URL || !process.env.VERCEL };
+  return { storage: storageKind(), drive: driveConfigured(), driveEmail: driveServiceEmail(), figma: figmaConfigured(), persistent: !!process.env.DATABASE_URL || kvConfigured() || !process.env.VERCEL };
 }

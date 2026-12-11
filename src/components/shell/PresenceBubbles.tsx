@@ -8,9 +8,9 @@ interface Person { email: string; name: string }
 const TINTS = ["bg-brand-red-500", "bg-brand-periwinkle-500", "bg-brand-green-600", "bg-brand-orange-600", "bg-brand-yellow-500", "bg-brand-neutral-750"];
 export const tint = (email: string) => TINTS[[...email].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 const SHOWN = 5;
-const BEAT_MS = 30_000;
+const BEAT_MS = 120_000;
 
-/** Everyone in the app right now, as overlapping initials. Checks in every 30 seconds while this tab is visible. */
+/** Everyone in the app right now, as overlapping initials. Checks in every 2 minutes while this tab is visible. */
 export function PresenceBubbles() {
   const me = useMe();
   const [people, setPeople] = useState<Person[]>([]);
