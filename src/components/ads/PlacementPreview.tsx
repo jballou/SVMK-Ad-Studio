@@ -1,5 +1,5 @@
 import type { AdRecord } from "@/lib/ads/types";
-import { AdArt } from "./AdArt";
+import { AdArt, placeholderFor } from "./AdArt";
 import { formatKind } from "./badges";
 import { DisplayPage } from "@/components/mockups/DisplayPage";
 import { LinkedInFeed } from "@/components/mockups/LinkedInFeed";
@@ -12,7 +12,7 @@ import { NewsletterSlot } from "@/components/mockups/NewsletterSlot";
 export function PlacementPreview({ ad, placement = ad.placement, showSafeZone = true }: { ad: Pick<AdRecord, "art" | "copy" | "width" | "height" | "placement" | "composition" | "imageUrl"> & Partial<Pick<AdRecord, "platform" | "adType">>; placement?: string; showSafeZone?: boolean }) {
   const { width, height } = ad;
   const copy = ad.copy;
-  const art = <AdArt art={ad.art} copy={copy} width={width} height={height} composition={ad.composition} placementKey={placement} imageUrl={ad.imageUrl} adapt={["linkedin-single-image", "facebook-feed", "facebook-link-landscape", "instagram-feed", "threads-feed"].includes(placement)} audio={formatKind({ platform: ad.platform ?? "", adType: ad.adType, placement: ad.placement }) === "Audio"} />;
+  const art = <AdArt art={ad.art} copy={copy} width={width} height={height} composition={ad.composition} placementKey={placement} imageUrl={ad.imageUrl} placeholder={placeholderFor(ad)} adapt={["linkedin-single-image", "facebook-feed", "facebook-link-landscape", "instagram-feed", "threads-feed"].includes(placement)} audio={formatKind({ platform: ad.platform ?? "", adType: ad.adType, placement: ad.placement }) === "Audio"} />;
   const intro = copy?.intro ?? "";
   const headline = copy?.platformHeadline ?? copy?.headline ?? "";
   const cta = copy?.cta;
