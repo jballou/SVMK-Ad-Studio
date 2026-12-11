@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { MovedNotice } from "@/components/shell/MovedNotice";
+import { StorageNotice } from "@/components/shell/StorageNotice";
 import { AppShell } from "@/components/shell/AppShell";
 import "./globals.css";
 import "./skin-tile.css";
@@ -19,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous" href="https://prod.smassets.net/assets/static/fonts/national2/bold.woff2" />
       </head>
       <body className="min-h-full">
-        <AppShell>{children}</AppShell><MovedNotice /></body>
+        <AppShell>{children}</AppShell><MovedNotice /><Suspense fallback={null}><StorageNotice /></Suspense></body>
     </html>
   );
 }

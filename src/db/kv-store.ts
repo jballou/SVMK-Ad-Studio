@@ -68,9 +68,27 @@ async function readSnapshot(kv: Kv): Promise<{ head: Head; blob: Blob } | null> 
   throw new Error("Couldn't read the saved database from Redis (it kept changing). Try again.");
 }
 
+export interface StorageStatus {
+  /** "redis" while saving normally; "temporary" when saved data couldn't be read, so this is an empty stand-in that is never saved. */
+  mode: "redis" | "temporary";
+  /** Set when the last save failed: changes since the last good save are only in memory. */
+  saveError?: string;
+  loadError?: string;
+  lastSavedAt?: number;
+  bytes?: number;
+}
+
 export class KvPglite {
   pg!: PGlite;
   version = 0;
+  /** True for the temporary stand-in: it never writes to Redis, so it can't overwrite saved data. */
+  readonly = false;
+  openedAt = Date.now();
+  loadError?: string;
+  saveError?: string;
+  lastSavedAt?: number;
+  bytes?: number;
+  private backoff = 0;
   private dirty = false;
   private saving: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -87,6 +105,18 @@ export class KvPglite {
     this.prevN = snap?.head.n ?? 0;
     this.watchWrites();
     return { fresh: !snap };
+  }
+
+  /** An empty database used when the saved one can't be read. It is never saved, so the real data is left alone. */
+  async openFallback(reason: unknown): Promise<void> {
+    this.pg = await PGlite.create();
+    this.readonly = true;
+    this.loadError = String((reason as Error)?.message ?? reason).slice(0, 300);
+    this.openedAt = Date.now();
+  }
+
+  status(): StorageStatus {
+    return { mode: this.readonly ? "temporary" : "redis", saveError: this.saveError, loadError: this.loadError, lastSavedAt: this.lastSavedAt, bytes: this.bytes };
   }
 
   /** Marks the database changed whenever a statement writes, so it is saved soon after. */
@@ -114,22 +144,32 @@ export class KvPglite {
   }
 
   /** Call after a write. Saves at most once every few seconds and keeps the request alive until it is saved. */
-  touch() {
+  touch(retry = false) {
+    if (this.readonly) return;
     this.dirty = true;
     if (this.timer || this.saving) return;
-    const wait = Math.max(0, MIN_SAVE_GAP_MS - (Date.now() - this.lastSave));
+    const wait = Math.max(this.backoff, MIN_SAVE_GAP_MS - (Date.now() - this.lastSave), 0);
     const done = new Promise<void>((resolve) => {
       this.timer = setTimeout(async () => {
         this.timer = null;
-        try { await this.save(); } catch (e) { console.error("Saving the database to Redis failed:", e); }
+        try { await this.save(); } catch (e) {
+          // A failed save (a Redis limit, a network blip) must never take the site down: keep serving from memory,
+          // keep the changes marked unsaved, and try again later with a growing pause.
+          console.error("Saving the database to Redis failed:", e);
+          this.dirty = true;
+          this.backoff = Math.min(5 * 60_000, (this.backoff || 15_000) * 2);
+          this.touch(true);
+        }
         resolve();
       }, wait);
     });
-    try { waitUntil(done); } catch { /* not on Vercel: the timer still runs */ }
+    // A retry runs on the warm instance's own timer: holding a request open for minutes would just waste it.
+    if (!retry) { try { waitUntil(done); } catch { /* not on Vercel: the timer still runs */ } }
   }
 
   /** Writes the current database to Redis now. */
   async save(): Promise<void> {
+    if (this.readonly) return;
     if (this.saving) { await this.saving; if (!this.dirty) return; }
     this.saving = (async () => {
       this.dirty = false;
@@ -142,12 +182,16 @@ export class KvPglite {
       await this.kv.set(headKey(), JSON.stringify({ v, n } satisfies Head));
       this.version = v;
       this.lastSave = Date.now();
+      this.lastSavedAt = this.lastSave;
+      this.bytes = Math.round(b64.length * 0.75);
+      this.saveError = undefined;
+      this.backoff = 0;
       if (old) {
         // Remove the previous snapshot's chunks. Its size is unknown here, so read its head count from the key range.
         await this.kv.del(...Array.from({ length: this.prevN }, (_, i) => chunkKey(old, i))).catch(() => {});
       }
       this.prevN = n;
-    })().finally(() => { this.saving = null; });
+    })().catch((e) => { this.saveError = String(e?.message ?? e).slice(0, 300); this.dirty = true; throw e; }).finally(() => { this.saving = null; });
     await this.saving;
   }
   private prevN = 0;

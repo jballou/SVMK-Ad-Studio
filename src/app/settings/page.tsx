@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AdminOnly } from "@/components/auth/me";
 import { LinkBroken, LinkInterlocked } from "lucide-react";
 import { connection } from "next/server";
-import { getDb } from "@/db";
+import { getDb, storageStatus } from "@/db";
 import { Chip } from "@/components/ui/chip";
 import { PlatformLogo } from "@/components/ads/PlatformLogo";
 import { Card } from "@/components/ui/primitives";
@@ -136,6 +136,7 @@ async function Content({ flag }: { flag?: string }) {
   const perDay = (() => {
     const counts = new Map<string, number>();
     for (const p of ws.daily) counts.set(p.day, (counts.get(p.day) ?? 0) + 1);
+    if (!hasData) return Array.from({ length: 30 }, () => 0); // an empty database has no "as of" date yet
     const end = Date.parse(ws.asOf);
     return Array.from({ length: 30 }, (_, i) => counts.get(new Date(end - (29 - i) * 86_400_000).toISOString().slice(0, 10)) ?? 0);
   })();
@@ -254,10 +255,30 @@ async function Content({ flag }: { flag?: string }) {
         {!driveConfigured() && <AdminOnly><a href="/api/google/connect" className="btn btn-md btn-secondary mt-4">{person ? "Reconnect Google" : "Connect Google Drive"}</a></AdminOnly>}
       </Card>
 
+      <AdminOnly>
+        <Card title="Storage" description="Where Ad Studio's data is kept. If the saved copy can't be read or written, the site keeps running and tells everyone.">
+          <StorageInfo />
+        </Card>
+      </AdminOnly>
+
       <Card title="Build" description="Which version of Ad Studio is running. After a deploy, refresh and check this matches.">
         <BuildInfo />
       </Card>
     </div>
+  );
+}
+
+function StorageInfo() {
+  const s = storageStatus();
+  if (!s) return <p className="text-sm text-brand-neutral-750">Using a database server directly, so there is no saved copy to track.</p>;
+  const ok = s.mode === "redis" && !s.saveError;
+  return (
+    <dl className="grid gap-2 text-sm">
+      <div className="flex gap-4"><dt className="w-40 text-muted">Status</dt><dd className="font-semibold">{ok ? "Saving normally" : s.mode === "temporary" ? "Saved data can't be read: showing an empty stand-in" : "Changes aren't being saved"}</dd></div>
+      <div className="flex gap-4"><dt className="w-40 text-muted">Last saved</dt><dd>{s.lastSavedAt ? new Date(s.lastSavedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "Not yet since this server started"}</dd></div>
+      {s.bytes ? <div className="flex gap-4"><dt className="w-40 text-muted">Saved size</dt><dd>{(s.bytes / 1_048_576).toFixed(1)} MB</dd></div> : null}
+      {s.saveError || s.loadError ? <div className="flex gap-4"><dt className="w-40 text-muted">Last error</dt><dd className="break-words">{s.saveError ?? s.loadError}</dd></div> : null}
+    </dl>
   );
 }
 
