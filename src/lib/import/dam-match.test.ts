@@ -22,6 +22,16 @@ describe("damMatches", () => {
     expect(damMatches({ name: "DogWalk042025_6s", platform: "youtube" }, dam).map((d) => d.name)).toEqual(["DogWalk042025_6s_16-9", "DogWalk042025_6s_9-16"]);
     expect(damMatches({ name: "DogWalk042025_1280x720_youtube", platform: "youtube" }, dam)).toHaveLength(1);
   });
+  it("soft-matches the same shape at another scale (300x250 listed, 600x500 filed), but only when no exact size exists", () => {
+    const ttd = [{ name: "Forms092026_600x500", platform: "ttd" }, { name: "Forms092026_728x90", platform: "ttd" }];
+    expect(damMatches({ name: "Forms092026_300x250", platform: "ttd" }, ttd).map((d) => d.name)).toEqual(["Forms092026_600x500"]);
+    expect(damMatches({ name: "Forms092026_600x500", platform: "ttd" }, [{ name: "Forms092026_300x250", platform: "ttd" }]).map((d) => d.name)).toEqual(["Forms092026_300x250"]);
+    // An exact size wins over a scaled one.
+    expect(damMatches({ name: "Forms092026_300x250", platform: "ttd" }, [...ttd, { name: "Forms092026_300x250", platform: "ttd" }])).toHaveLength(1);
+    // A different shape or platform is not a match.
+    expect(damMatches({ name: "Forms092026_300x600", platform: "ttd" }, ttd)).toEqual([]);
+    expect(damMatches({ name: "Forms092026_300x250", platform: "meta" }, ttd)).toEqual([]);
+  });
   it("finds nothing for a different month, length, or (for a size) platform", () => {
     expect(damMatches({ name: "DogWalk052025_6s", platform: "youtube" }, dam)).toEqual([]);
     expect(damMatches({ name: "DogWalk042025_15s", platform: "youtube" }, dam)).toEqual([]);
