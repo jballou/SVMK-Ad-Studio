@@ -48,7 +48,7 @@ export function memoryKv(): Kv & { size(): number } {
 interface Head { v: number; n: number }
 const CHUNK = 600_000; // characters of base64 per key: well under Upstash's request size limit
 const MIN_SAVE_GAP_MS = 10_000;
-const CHECK_GAP_MS = 15_000;
+const CHECK_GAP_MS = 3_000;
 
 const ns = () => `adstudio/${process.env.VERCEL_ENV ?? "local"}`;
 const headKey = () => `${ns()}/head`;
@@ -92,6 +92,7 @@ export class KvPglite {
   private dirty = false;
   private saving: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerDone: (() => void) | null = null;
   private lastSave = 0;
   private lastCheck = Date.now();
 
@@ -150,8 +151,10 @@ export class KvPglite {
     if (this.timer || this.saving) return;
     const wait = Math.max(this.backoff, MIN_SAVE_GAP_MS - (Date.now() - this.lastSave), 0);
     const done = new Promise<void>((resolve) => {
+      this.timerDone = resolve;
       this.timer = setTimeout(async () => {
         this.timer = null;
+        this.timerDone = null;
         try { await this.save(); } catch (e) {
           // A failed save (a Redis limit, a network blip) must never take the site down: keep serving from memory,
           // keep the changes marked unsaved, and try again later with a growing pause.
@@ -165,6 +168,13 @@ export class KvPglite {
     });
     // A retry runs on the warm instance's own timer: holding a request open for minutes would just waste it.
     if (!retry) { try { waitUntil(done); } catch { /* not on Vercel: the timer still runs */ } }
+  }
+
+  /** Saves any unsaved changes now and waits for it. Use after a write the very next request must be able to see. */
+  async flush(): Promise<void> {
+    if (this.readonly) return;
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; this.timerDone?.(); this.timerDone = null; }
+    if (this.dirty || this.saving) await this.save();
   }
 
   /** Writes the current database to Redis now. */

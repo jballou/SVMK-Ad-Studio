@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { flushDb, getDb } from "@/db";
 import { users } from "@/db/schema";
 import { guard } from "@/lib/auth/access";
 import { ROLE_LABEL, isRole } from "@/lib/auth/roles";
@@ -23,6 +23,7 @@ export async function setUserRole(email: unknown, role: unknown): Promise<{ ok: 
   await db.update(users).set({ role }).where(eq(users.email, email));
   const { logActivity } = await import("@/lib/auth/access");
   await logActivity(me, "Changed role", `${target.name} (${email}): ${ROLE_LABEL[target.role]} to ${ROLE_LABEL[role]}`);
+  await flushDb(); // the refreshed list may be served by another server
   revalidatePath("/settings/team");
   return { ok: true };
 }
@@ -39,6 +40,7 @@ export async function addUser(emailIn: unknown, roleIn: unknown): Promise<{ ok: 
   await db.insert(users).values({ email: v.user.email, name: v.user.email.split("@")[0], role });
   const { logActivity } = await import("@/lib/auth/access");
   await logActivity(me, "Added person", `${v.user.email} as ${ROLE_LABEL[role]}`);
+  await flushDb(); // the refreshed list may be served by another server
   revalidatePath("/settings/team");
   return { ok: true };
 }

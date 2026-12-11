@@ -49,6 +49,11 @@ async function initKv(kv: Kv = upstashKv(), orNull = false): Promise<Db | null> 
 export const openKvDb = (kv: Kv) => initKv(kv);
 
 /** How the database is being kept right now, for the notice and the Storage card. Null when not on Redis. */
+/** Waits until every change so far is saved to Redis. A no-op on a plain Postgres database. */
+export async function flushDb(): Promise<void> {
+  await g.__adStudioKv?.flush();
+}
+
 export function storageStatus(): StorageStatus | null {
   return g.__adStudioKv?.status() ?? null;
 }

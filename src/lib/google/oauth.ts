@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { OAuth2Client } from "google-auth-library";
-import { getDb } from "@/db";
+import { flushDb, getDb } from "@/db";
 import * as t from "@/db/schema";
 
 // Placeholder until a service account exists: one person connects their Google account and the app reads Drive as them.
@@ -23,6 +23,7 @@ export async function getDriveConnection(): Promise<DriveConnection | null> {
 
 export async function saveDriveConnection(c: DriveConnection) {
   await (await getDb()).insert(t.appSettings).values({ key: KEY, value: c }).onConflictDoUpdate({ target: t.appSettings.key, set: { value: c, updatedAt: new Date() } });
+  await flushDb(); // the redirect right after sign-in may land on another server, which has to see this
 }
 
 export async function oauthDriveClient(): Promise<OAuth2Client | null> {

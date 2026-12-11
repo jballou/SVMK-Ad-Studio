@@ -63,3 +63,21 @@ describe("when Redis fails", () => {
     await s.pg.close();
   }, 120_000);
 });
+
+describe("flushDb", () => {
+  it("saves pending changes before returning, so the next request on another server sees them", async () => {
+    const { openKvDb, flushDb } = await import("./index");
+    const { KvPglite } = await import("./kv-store");
+    const kv = memoryKv();
+    const db = await openKvDb(kv);
+    await db.insert(users).values({ email: "flush@example.com", name: "Flush", role: "viewer" });
+    await flushDb();
+    const other = new KvPglite(kv);
+    await other.open();
+    const r = await other.pg.query<{ email: string }>("select email from users where email = 'flush@example.com'");
+    expect(r.rows).toHaveLength(1);
+    await other.pg.close();
+    const g = globalThis as unknown as { __adStudioKv: { pg: { close(): Promise<void> } } };
+    await g.__adStudioKv.pg.close();
+  }, 120_000);
+});
